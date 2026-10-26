@@ -83,6 +83,8 @@ const HELP = `用法：
   cli.mjs post <项目> <正文...> [--as 名字] [--type ask|answer|notice|handoff|post] [--reply 消息id] [--key 幂等键]
                             正文里写 D:\\work\\a.mjs 或 D:/work/a.mjs:120 就算引用文件
                             也可以用 --file <路径>，能给多个
+                            中文正文建议写进 UTF-8 文件用 --body-file <路径> 读，
+                            Windows 控制台代码页不是 65001 时直接传中文会变乱码
   cli.mjs read <项目> [--as 名字] [--limit 50] [--all]
   cli.mjs inbox [--as 名字] [--limit 100] [--all] [--nomark]
                              默认只看未读 @，看完标记已读
@@ -530,8 +532,26 @@ async function main() {
     // --file 给的文件路径直接拼进正文，服务端照样解析成 msg.files。
     // 这样引用文件和手写路径走同一条路，不用在协议里多开一个字段。
     const refFiles = flags('file');
-    const body = [pos.slice(1).join(' '), ...refFiles].filter(Boolean).join(' ').trim();
+    // --body-file 从 UTF-8 文件读正文。Windows 控制台代码页是 936 时，中文
+    // 走命令行参数会被转成 GBK 字节，到服务端就成了替换字符。写文件再读就没这问题。
+    const bodyFile = flag('body-file', null);
+    let bodyText = pos.slice(1).join(' ');
+    if (bodyFile) {
+      try {
+        bodyText = fs.readFileSync(bodyFile, 'utf8');
+      } catch (e) {
+        console.error(`读不了 --body-file：${bodyFile}（${e.message}）`);
+        process.exit(1);
+      }
+    }
+    const body = [bodyText, ...refFiles].filter(Boolean).join(' ').trim();
     if (!project || !body) return console.log(HELP);
+    // 命令行传中文时，如果上游 shell 用 GBK 代码页，到这里已经是 U+FFFD 了。
+    // 发出去收不回来，所以先提醒一句，让人改用 --body-file 重发。
+    if (body.includes('\ufffd')) {
+      console.error('警告：正文里有替换字符（U+FFFD），中文在传参时已经损坏。');
+      console.error('      改用 --body-file <UTF-8 文件路径> 重发，别直接传中文参数。');
+    }
     const payload = {
       project,
       from: me,
