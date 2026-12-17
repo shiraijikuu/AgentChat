@@ -22,6 +22,10 @@ files:
   - src/**/*
   - ui/**/*
   - package.json
+  # 本机 codex 自动化辅助（沙箱自检/启动器/静默计划任务）与改前备份不是
+  # 聊天应用运行时，且可能带开发机绝对路径，不进安装包；源码仓库里保留与否另行管理。
+  - '!src/codex-*'
+  - '!src/*.bak-*'
 
 # 弹通知那个 ps1 必须解包到 asar 外面。
 # PowerShell 不认识 asar，它按真实路径 fopen，留在 asar 里就是「文件不存在」。
@@ -53,6 +57,8 @@ win:
 nsis:
   oneClick: false
   perMachine: false
+  # 覆盖安装卸载旧版前，把旧 exe 旁 data\chat 抢救到用户 AppData，见该文件注释。
+  include: build/installer.nsh
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: true
   createStartMenuShortcut: true

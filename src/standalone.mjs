@@ -1,8 +1,8 @@
 // 前台跑服务。给命令行和调试用，Electron 走的是自己的主进程。
 import { startServer } from './server.mjs';
-import { resolveDataDir } from './paths.mjs';
+import { resolveDataDir, defaultChatDir } from './paths.mjs';
 
-const dir = resolveDataDir();
+const dir = resolveDataDir(defaultChatDir());
 const port = Number(process.env.AGENT_CHAT_PORT || 7788);
 const host = process.env.AGENT_CHAT_HOST || '127.0.0.1';
 

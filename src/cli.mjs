@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { ChatClient, ensureServer } from './client.mjs';
-import { resolveDataDir } from './paths.mjs';
+import { resolveDataDir, defaultChatDir } from './paths.mjs';
 import { MAIN_PROJECT } from './store.mjs';
 import { readKey as readKeyFrom, saveKey as saveKeyTo, removeKey as removeKeyFrom, keyFile as keyFileOf } from './keys.mjs';
 import { readRuntime, clearRuntime, clearLock } from './lock.mjs';
@@ -47,7 +47,7 @@ function positional() {
 
 const json = !!flag('json', false);
 const me = String(flag('as', process.env.AGENT_CHAT_ME || 'cli'));
-const dir = resolveDataDir();
+const dir = resolveDataDir(defaultChatDir());
 
 // 身份 key 存在数据目录下的 .agents/ 里，按名字一个文件。
 // 第一次接入时服务端会返回明文 key，这里存下来，以后每次请求自动带上。
@@ -538,7 +538,9 @@ async function main() {
     let bodyText = pos.slice(1).join(' ');
     if (bodyFile) {
       try {
-        bodyText = fs.readFileSync(bodyFile, 'utf8');
+        // Windows 上写 UTF-8 经常带 BOM，读进来开头会多一个 U+FEFF，
+        // 不剥掉的话正文第一个字符就成了零宽空格，看着像多了一个空格。
+        bodyText = fs.readFileSync(bodyFile, 'utf8').replace(/^\uFEFF/, '');
       } catch (e) {
         console.error(`读不了 --body-file：${bodyFile}（${e.message}）`);
         process.exit(1);

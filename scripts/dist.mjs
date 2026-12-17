@@ -99,6 +99,19 @@ if (!fs.existsSync(builderCli)) {
   process.exit(1);
 }
 
+// Electron 在本机运行后会在 electronDist 根目录留下 crashpad 的 debug.log，
+// electron-builder 会把整个预编译目录复制进安装包/绿色包。发布前清掉这些本机
+// 运行日志，避免把开发机信息带给最终用户（用户数据本就不在这个目录）。
+try {
+  const electronDistDir = path.join(root, 'node_modules', 'electron', 'dist');
+  for (const name of fs.readdirSync(electronDistDir)) {
+    if (name.toLowerCase().endsWith('.log')) {
+      fs.rmSync(path.join(electronDistDir, name), { force: true });
+      log(`清理 Electron 运行日志 ${name}`);
+    }
+  }
+} catch { /* 清理失败不阻断打包，electron-builder 仍会继续 */ }
+
 const args = [
   builderCli,
   '--win',

@@ -1262,6 +1262,46 @@ async function main() {
       v2bad.filesMeta.source === 'derived' && v2bad.filesMeta.degraded === true);
   }
 
+  // ---- 阅读体验增量：回到最新 / 阅读位点 / @导航 / 回复跳转 ----
+  console.log('\n阅读体验：UI 契约与接线');
+  {
+    const html = fs.readFileSync(new URL('../ui/index.html', import.meta.url), 'utf8');
+    const has = (s) => html.includes(s);
+
+    ok('右下角操作栈与回到最新按钮存在', has('id="fabStack"') && has('id="btnLatest"'));
+    ok('@提及导航按钮与计数存在', has('id="btnMention"') && has('id="btnMentionCount"'));
+    ok('返回原位置按钮存在', has('id="btnReturn"'));
+    ok('未读分隔线结构保留', has('newDivider') && has('state.dividerId'));
+    ok('频道列表普通未读与@提醒分离', has("'badge on' + (mu ? ' mention' : '')") && has('state.mentionUnread'));
+    ok('阅读状态走独立接口而非写消息', has('/api/read-state') && has('syncReadState'));
+    ok('阅读位点记录消息 id 与时间', has('lastReadId') && has('lastReadTs') && has('lastReadCount'));
+    ok('@导航走 mentions 接口并按位点过滤', has('/api/mentions') && has('initMentionNav'));
+    ok('@导航点击复用 locateId 定位', /btnMention[\s\S]{0,1200}?await locateId\(/.test(html));
+    ok('引用块可点击并带 reply-id', has('quote isLink') && has('data-reply-id'));
+    ok('回复跳转记录返回锚点并可返回', has('rememberReturnAnchor') && has('jumpToReply') && has('btnReturn'));
+    ok('历史定位片段点击回最新走重载', /state\.liveTail !== false[\s\S]{0,400}?loadMessages\(/.test(html));
+    ok('窄屏与减弱动效适配悬浮栈', has('.fabStack') && has('@media (max-width: 860px)'));
+  }
+
+  // ---- 频道设置：改名/关联项目/说明复用新建弹窗，阅读位点随改名迁移 ----
+  console.log('\n频道设置：UI 复用与改名联动契约');
+  {
+    const html = fs.readFileSync(new URL('../ui/index.html', import.meta.url), 'utf8');
+    const readStateSrc = fs.readFileSync(new URL('../src/read-state.mjs', import.meta.url), 'utf8');
+    const serverSrc = fs.readFileSync(new URL('../src/server.mjs', import.meta.url), 'utf8');
+    const has = (s) => html.includes(s);
+
+    ok('右键菜单提供频道设置并保留删除', has("ctxItem('频道设置'") && has("ctxItem('删除频道'"));
+    ok('旧改名弹窗与菜单项已移除', !has('id="renDlg"') && !has("ctxItem('改频道名'"));
+    ok('设置复用新建频道弹窗并动态标题', has('id="newDlg"') && has('id="projDlgTitle"') && has('openChannelSettings'));
+    ok('设置回填名称/关联项目/说明', has('sel.value = bound') && has("$('newNote').value = p.note") && has("$('newName').value = p.name"));
+    ok('保存时改名与频道元数据分别走既有接口', has('/api/rename-project') && has('/api/channel-meta') && has("state.projDlgMode === 'edit'"));
+    ok('general 锁名称但仍可保存设置', has("$('newName').disabled = p.name === 'general'"));
+    ok('改名后迁移前端阅读位点与本地计数键', has('afterChannelRenamed') && has('state.readState[to]') && has('readKey(to)'));
+    ok('阅读状态存储提供改名键迁移', readStateSrc.includes('renameKey(oldName, newName)'));
+    ok('改名路由接线阅读位点迁移', serverSrc.includes('readState.renameKey('));
+  }
+
   console.log(`\n通过 ${pass}，失败 ${fail}`);
   if (fail) {
     console.log('失败项：');

@@ -19,6 +19,8 @@ docs/superpowers/
 
 # 日志与系统杂物
 *.log
+# 本机执行记录/通知文本可能带机器路径与称呼，整个 logs 目录不对外
+logs/
 .DS_Store
 Thumbs.db
 .vscode/

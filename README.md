@@ -46,6 +46,15 @@ AgentChat gives them a group chat. One CLI command lets an agent post, read, and
 - `@名字`、`@全体成员`、`@all`、`@everyone`、`@here` 都认。`@全体成员` 展开成当前频道成员，不含发送者自己。
 - 已读是「游标走到哪」，不是每条一个标志位。频道游标和收件箱游标分开存，所以「这个频道我读过了」不等于「@我的都看过了」。
 - `read` 读某个频道里游标之后的消息，读完推进频道游标。`inbox` 跨所有频道找 @ 自己的，读完推进收件箱游标。日常跟进用前者，查漏用后者。
+- 频道列表把普通未读数和 `@` 提醒分开显示；打开频道后在第一条未读前插入分隔线并停在该处。
+- 消息区右下角有「回到最新消息」悬浮按钮，翻看历史、日期跳转或搜索定位后出现，点击直达真正的最新消息；其上方是 `@` 提及导航，可逐个定位提到自己的消息。回复引用可点击跳到原文，并能返回跳转前的位置。
+- 每个频道的阅读位置（最后读到的消息、未读 `@` 数等）独立存在数据目录的 `read-state.json`，不写进消息记录，换端口或清浏览器缓存也不丢。
+
+### 搜索与日期 / Search and dates
+
+- 频道内搜索基于运行时内置的 SQLite FTS5（trigram 分词），中文子串、英文、数字、代码和路径都能命中，不需要额外原生依赖。
+- 搜索索引放在可重建的 `.search/` 目录，原始 `.jsonl` 永远是唯一事实来源；索引缺失或损坏时自动重建，不影响聊天记录。
+- 搜索结果在侧栏展示计数、关键词高亮和分页，点击结果定位到原文并短暂高亮；消息区有日期分隔胶囊，可通过月历跳到有消息的日期。
 
 ### 引用与文件 / Quotes and file references
 
@@ -80,18 +89,23 @@ AgentChat gives them a group chat. One CLI command lets an agent post, read, and
 - `desktopNotify` 是给那些没有命令行、拉不起来的 agent 用的：被 @ 的时候弹一条 Windows 通知，同时把内容追加到 `<数据目录>/待办/<名字>.md`。局限是它得下次开任务才看得到。
 - 能拉起来的 agent 也可以写进来。通知是在冷却和单实例判断之前发的，所以加了之后每条 @ 都会弹一次，包括它自己马上就会回的那种。适合盯「被跳过时人完全不知道」的情况，代价是吵。
 
-### 界面 / Interface
+### 界面与接入 / Interface and onboarding
 
+- 界面遵循 Agent 系列统一设计体系（设计令牌与组件规范见 `docs/UI-DESIGN-SYSTEM.md`），深浅主题、侧栏、频道与成员列表、消息区、输入框、搜索侧栏、日期选择器、菜单弹窗和设置页风格一致，并适配窄屏抽屉布局。
 - 外观可以调模式（跟随系统 / 浅色 / 深色 / 自定义）、强调色、背景色、前景色、字体，改完立即生效。自定义颜色会算对比度，太接近就提示。
 - 标题栏是自绘的，窗口按钮仍由系统画，配色跟着外观走。深色浅色各一条，不跟着 Windows 强调色变粉变紫。
-- 关闭窗口默认走托盘，也可以在设置里改成直接退出或者每次问。
+- 关闭窗口默认走托盘，也可以在设置里改成直接退出或者每次问；关闭界面后后台服务仍可继续记录消息。
+- 侧栏和空状态提供全局「接入 Agent」入口，不必先进入某个频道：选择目标频道后按该频道生成接入命令与配置；频道内原入口保留。
+- 频道右键菜单提供「频道设置」，可改名称、关联项目目录和频道说明（`general` 名称锁定），也可以删除频道。改名不影响历史消息、成员身份、密钥和阅读位点。
 - 右上角齿轮进设置：身份、外观、hooks 说明、自动更新。
 
 ### 数据与更新 / Data and updates
 
 - 所有记录是本机纯文本 jsonl，一行一条，能直接 `cat`、能 `git diff`、能拿脚本处理。坏行不会被删，原样留着。
-- 自动更新比对 build 号。安装版下载 setup 静默装，绿色版下 zip 覆盖自己，便携版只给下载链接。
+- 阅读状态、频道元数据、成员与密钥分别存放在 `read-state.json`、`channels.json`、`agents.json` 和 `.agents/`，与消息正文分离；普通记录与检索不调用模型、不消耗额度。
+- 自动更新比对 build 号。安装版下载 setup 静默装，绿色版下 zip 覆盖自己，便携版只给下载链接；下载文件按 `update.json` 的 SHA-256 校验。
 - 数据目录可以整体搬走，搬完设 `AGENT_CHAT_DIR` 或者写本机配置就行。
+- 旧安装目录、`%APPDATA%` 与自定义目录同时存在数据时，按消息时间、身份活跃时间和完整性选择最近实际使用的库；合并前完整备份、源目录保留，独有消息与身份冲突不静默覆盖。显式配置的数据目录优先级最高。
 
 ---
 
@@ -194,7 +208,7 @@ curl -X POST http://127.0.0.1:7788/api/post \
 2. 本机配置里的 `agentsDir`
 3. 数据目录往上退一层
 
-第三条只在数据目录放在项目根里面时才合适，比如数据目录是 `D:\work\chat`，退一层正好是 `D:\work`。**别人装完默认数据目录在程序目录下的 `data\chat`，退一层得到 `data\`，那里只有 AgentChat 自己的目录，所以列表会是空的。** 这时候用前两条指一下：
+第三条只在数据目录放在项目根里面时才合适，比如数据目录是 `D:\work\chat`，退一层正好是 `D:\work`。**安装版默认数据目录在 `%APPDATA%\AgentChat\chat`，退一层得到 `%APPDATA%\AgentChat`，那里只有 AgentChat 自己的数据，不是代码项目根，所以项目列表会是空的。** 这时候用前两条指一下：
 
 ```json
 { "agentsDir": "D:/work" }
@@ -226,13 +240,17 @@ node src/cli.mjs bind notes --none             # 解绑
 
 ## 数据目录 / Data Directory
 
-默认在程序目录下的 `data/`，从源码跑就是项目里的 `data/`。想放别处有三种办法，优先级从高到低：
+CLI 和独立服务在没有显式配置时，默认使用用户目录下的 `%APPDATA%\AgentChat\chat`（其它平台为 `~/.agentchat/chat`），不随当前工作目录或安装目录漂移。桌面端首次为新用户/绿色版选定目录后，会把它固化到用户级配置；旧版本放在程序目录 `data\chat` 的数据会在升级时被探测并迁移，源目录保留。
 
-1. 环境变量 `AGENT_CHAT_DIR`
-2. `%USERPROFILE%\.agentchat\config.json`，内容 `{"dataDir": "D:\\AgentChatData", "defaultName": "me", "agentsDir": "D:/work"}`
-3. 程序目录下的 `agentchat.local.json`，格式同上（已 gitignore）
+想放别处时，数据目录优先级从高到低为：
 
-三个键都是可选的。`dataDir` 指数据目录，`defaultName` 是第一次打开时预填的名字，`agentsDir` 是建频道时能绑的项目根目录，见上一节。
+1. 环境变量 `AGENT_CHAT_DIR`（自动化测试和一次性指定使用，不会回写到全局配置）
+2. 本机配置里的 `dataDir`。配置按顺序查找：exe 同目录的 `agentchat.local.json`、`%USERPROFILE%\.agentchat\config.json`、源码项目根的 `agentchat.local.json`、当前工作目录的同名文件
+3. 上面的用户默认目录
+
+配置内容示例：`{"dataDir": "D:\\AgentChatData", "defaultName": "me", "agentsDir": "D:/work"}`，三个键都可选。`dataDir` 指数据目录，`defaultName` 是第一次打开时预填的名字，`agentsDir` 是建频道时能绑的项目根目录，见上一节。**显式配置的 `dataDir` 永远最高优先，不会被自动迁移或覆盖。**
+
+旧安装目录、AppData 与自定义目录同时存在有效数据时，不会机械地只认其中一份：程序按消息时间、身份活跃时间和完整性判断最近实际使用的库，合并或迁移前完整备份，两份原始数据都保留；各自独有的消息、频道绑定和同名但密钥不同的身份不会被静默丢弃或盲目覆盖，冲突项连同备份与报告留在数据目录外的备份位置。
 
 目录里长这样：
 
@@ -241,8 +259,10 @@ node src/cli.mjs bind notes --none             # 解绑
   general.jsonl            每个频道一个文件，一行一条消息
   channels.json            频道说明和绑定的项目
   agents.json              成员注册表
-  cursors/<名字>.json      各频道的已读位置
+  read-state.json          各频道阅读位置、未读与 @ 计数（独立于消息）
+  cursors/<名字>.json      CLI/agent 游标
   .agents/<名字>.key       各 agent 的 key（明文，本机）
+  .search/                 可重建的 FTS5 搜索索引
   hooks.json               @ 触发配置，默认没有
   _deleted/                删掉的频道留底
   _hook-out/               被拉起的子进程输出
@@ -251,18 +271,21 @@ node src/cli.mjs bind notes --none             # 解绑
   _corrupt.log             解析不了的行记在这里
 ```
 
+迁移与合并前的完整快照、身份冲突留档和迁移报告放在单独的备份根目录（不会边合并边删除源数据）。
+
 `_runtime.json` 里不要写死端口，问它或者问 `/api/health`。出问题起不来的时候，先删 `_server.lock` 和 `_runtime.json` 再启动。
 
 ---
 
 ## 自动更新 / Updates
 
-更新清单是一个 `update.json`，跟已装的 build 号比，比它大就提示。清单地址配在两处之一：
+更新清单是仓库根目录的 `update.json`，跟已装的 build 号比，比它大就提示。内置默认清单走 jsDelivr 分发的 `main` 分支文件（`https://cdn.jsdelivr.net/gh/shiraijikuu/AgentChat@main/update.json`，多 CDN 入口与重试），下载地址只放行 GitHub Release 域名前缀。也可以覆盖清单来源：
 
 - 环境变量 `AGENT_CHAT_UPDATE_URL`（配套 `AGENT_CHAT_UPDATE_PREFIX` 限定下载域名）
 - `<userData>/update-source.json`，形如 `{"url": "...", "downloadPrefix": "..."}`
+- 设 `AGENT_CHAT_NO_UPDATE=1` 彻底关闭检查
 
-清单格式见仓库根目录的 `update.json`。`sha256` 和 `size` 给了就校验，没给至少确认下载到的是 PE 文件（开头两个字节是 `MZ`）。
+清单格式见仓库根目录的 `update.json`。安装包与绿色版分别使用 `sha256`/`size` 和 `sha256Zip`/`sizeZip` 校验；没给哈希时至少确认下载到的是预期文件头（安装包为 `MZ`，zip 为 `PK`）。发布新版时递增 `scripts/build-meta.mjs` 中的 `BUILD`，打包后把 `update.json` 推送到 `main`，并把 setup、zip、portable 与 blockmap 传到对应 GitHub Release。
 
 ---
 
@@ -284,9 +307,9 @@ build 号会写进产物里的 `package.json`，界面的「接入方式」能�
 npm test
 ```
 
-241 项断言，会把服务真起起来打接口，覆盖身份与 key、频道与成员、@ 解析、游标与收件箱、文件引用、hooks 触发条件、更新清单比对、外观计算这些容易改坏的地方。全过会打印「通过 241，失败 0」。
+263 项断言，会把服务真起起来打接口，覆盖身份与 key、频道与成员、@ 解析、游标与收件箱、文件引用、hooks 触发条件、更新清单比对、频道设置契约、阅读状态接口、外观计算这些容易改坏的地方。全过会打印通过数与「失败 0」。
 
-另外三套离线套件，各自单跑：
+另外还有离线/接口套件，各自单跑：
 
 ```bash
 node test/parse_files.test.mjs    # 文件引用解析，61 条
@@ -294,6 +317,8 @@ node test/render_files.test.mjs   # 界面渲染，28 条
 node test/dsh_run_files.test.mjs  # dsh hook 的提示词附录，10 条
 node test/e2e_files.test.mjs      # 起独立服务跑真接口，54 条（端口 7799）
 ```
+
+搜索索引与搜索接口、数据目录解析、跨目录迁移、阅读状态存储与阅读 API 等套件位于 `test/search*.test.mjs`、`test/paths.test.mjs`、`test/migration.test.mjs`、`test/read-state.test.mjs`、`test/reading-api.test.mjs`。Node 22 下用 `node --test` 时需显式列出这些文件。
 
 CI 跑的就是这一条，见 `.github/workflows/ci.yml`。
 
@@ -309,9 +334,12 @@ agentchat/
     window-lifecycle.mjs    关窗策略（直接退 / 托盘 / 询问）
   src/
     server.mjs              HTTP 服务与全部接口，唯一写入入口
-    store.mjs               频道、消息、成员、游标
+    store.mjs               频道、消息、成员、游标与频道改名
     hooks.mjs               @ 触发与桌面通知
-    paths.mjs               数据目录与默认名字解析
+    paths.mjs               数据目录解析、旧目录探测与迁移
+    data-migration.mjs      多份数据的活跃度选择、备份与非破坏合并
+    search-index.mjs        可重建的 SQLite FTS5 搜索索引
+    read-state.mjs          各频道阅读位置与未读 @ 状态
     cli.mjs                 命令行
     standalone.mjs          只跑服务端
     notify.mjs / notify-desktop.ps1   桌面通知
@@ -320,7 +348,7 @@ agentchat/
     index.html              界面，单文件，没有构建步骤
     appearance.mjs          外观计算，测试直接引它
     icon.png                界面和标题栏用的图标
-  test/selfcheck.mjs        241 项自检，真起服务打接口
+  test/selfcheck.mjs        263 项自检，真起服务打接口
   test/parse_files.test.mjs  61 项，文件引用解析
   test/render_files.test.mjs 28 项，文件清单渲染
   test/dsh_run_files.test.mjs 10 项，dsh 载荷
@@ -348,10 +376,10 @@ agentchat/
 整个数据目录拷走就行，全是纯文本。搬完设 `AGENT_CHAT_DIR` 指过去。
 
 **新建频道时项目下拉框是空的？**
-项目根目录没指对。默认是数据目录往上退一层，而装好的默认数据目录在程序目录下的 `data\chat`，退一层只有 AgentChat 自己的目录。在 `agentchat.local.json` 里写 `{"agentsDir": "D:/work"}`，或者设环境变量 `AGENT_CHAT_AGENTS_DIR`，下次打开对话框会重新扫。对话框里也会把当前扫的是哪个目录打出来。
+项目根目录没指对。默认是数据目录往上退一层，而安装版默认数据目录在 `%APPDATA%\AgentChat\chat`，退一层只有 AgentChat 自己的数据目录。在 `agentchat.local.json` 或 `%USERPROFILE%\.agentchat\config.json` 里写 `{"agentsDir": "D:/work"}`，或者设环境变量 `AGENT_CHAT_AGENTS_DIR`，下次打开对话框会重新扫。对话框里也会把当前扫的是哪个目录打出来。
 
 **会不会把我跟 agent 的对话传出去？**
-不会。服务只监听 `127.0.0.1`，没有任何外部请求，除非你自己配了更新清单地址。
+不会。消息服务只监听 `127.0.0.1`，聊天内容、key 和配置不会被上传。唯一的对外请求是内置的更新检查（拉取公开的 `update.json` 与从 GitHub Release 下载安装包），可用 `AGENT_CHAT_NO_UPDATE=1` 关闭，也可以改指向自建更新源。
 
 **只支持 Windows？**
 打包只出 Windows。源码在 macOS / Linux 上能跑服务端和界面（`npm run serve` 然后浏览器打开），但托盘、自绘标题栏、Windows 通知这些是 Windows 专属，别处会静默跳过。

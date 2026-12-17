@@ -48,6 +48,15 @@ export function isValidName(n) {
   return typeof n === 'string' && n.length > 0 && n.length <= 64 && NAME_RE.test(n);
 }
 
+// 消息 ts（带偏移的 ISO）-> 运行机器本地日期 YYYY-MM-DD。
+// 日期分隔线、按日定位都按浏览者本地日历，而不是写入时的字符串日期。
+export function localDateOf(ts) {
+  const t = Date.parse(ts);
+  if (Number.isNaN(t)) return '';
+  const d = new Date(t);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 // 正文里有没有 @全体
 export function mentionsAllIn(body) {
   const s = String(body ?? '');
@@ -484,7 +493,71 @@ export class Store {
       start = idx >= 0 ? idx + 1 : 0;
     }
     const n = Math.min(Math.max(Number(limit) || 500, 1), 2000);
+    // 带 since 是往前翻新消息，从头切；不带 since 是「看这个频道最近的样子」，
+    // 要切尾巴。以前一律从头切，频道超过 limit 条之后，界面拿到的永远是最旧的那批，
+    // 最新的消息反而看不见，未读也算不清（总数减加载条数，差额永远清不掉）。
+    if (!since) return all.slice(Math.max(0, all.length - n));
     return all.slice(start, start + n);
+  }
+
+  // 定位到某条消息（或某个本地日期的第一条），返回它前后各若干条。
+  // 搜索结果点击跳转用：目标可能不在最近 500 条里，不能只靠 readMessages 的尾巴。
+  readAround(project, { id = null, date = null, before = 15, after = 15 } = {}) {
+    const all = this.readAll(project);
+    const clampN = (v, d) => {
+      const n = Number(v);
+      return Math.min(Math.max(Number.isFinite(n) ? n : d, 0), 200);
+    };
+    const b = clampN(before, 15);
+    const a = clampN(after, 15);
+
+    let idx = -1;
+    if (id) {
+      idx = all.findIndex((m) => m.id === id);
+    } else if (date) {
+      // 按本地日期匹配（与搜索索引 date 列同一口径：先转绝对毫秒再取本地年月日）。
+      idx = all.findIndex((m) => localDateOf(m.ts) === date);
+    }
+
+    if (idx < 0) {
+      return {
+        messages: [], index: -1, total: all.length, targetId: id || null,
+        hasEarlier: false, hasLater: false, oldestId: null, newestId: null,
+      };
+    }
+
+    const start = Math.max(0, idx - b);
+    const end = Math.min(all.length, idx + a + 1);
+    const messages = all.slice(start, end);
+    return {
+      messages,
+      index: idx - start, // 目标在返回窗口内的下标
+      total: all.length,
+      targetId: all[idx].id,
+      hasEarlier: start > 0,
+      hasLater: end < all.length,
+      oldestId: messages[0] ? messages[0].id : null,
+      newestId: messages[messages.length - 1] ? messages[messages.length - 1].id : null,
+    };
+  }
+
+  // 向上翻历史：取 beforeId 之前（不含它）的 limit 条，按时间正序返回。
+  // 前端把这些消息前插到当前列表，并以 oldestId 作为下一次的 before 游标。
+  readHistory(project, { beforeId = null, limit = 50 } = {}) {
+    const all = this.readAll(project);
+    const n = Math.min(Math.max(Number(limit) || 50, 1), 200);
+    let end = all.length;
+    if (beforeId) {
+      const idx = all.findIndex((m) => m.id === beforeId);
+      if (idx >= 0) end = idx;
+    }
+    const start = Math.max(0, end - n);
+    const messages = all.slice(start, end);
+    return {
+      messages,
+      hasEarlier: start > 0,
+      oldestId: messages[0] ? messages[0].id : null,
+    };
   }
 
   // ---------- 频道元数据 ----------

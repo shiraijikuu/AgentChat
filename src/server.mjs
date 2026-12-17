@@ -6,13 +6,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { Store, nowIso, MAIN_PROJECT, isValidName } from './store.mjs';
+import { Store, nowIso, MAIN_PROJECT, isValidName, localDateOf, parseMentions } from './store.mjs';
 import { Hooks } from './hooks.mjs';
 import { listAgentProjects } from './agentsDirs.mjs';
 import { readKey, saveKey } from './keys.mjs';
 import { tryAcquireLock, writeRuntime, clearRuntime, releaseLock, discover } from './lock.mjs';
 import { DEFAULT_APP_SETTINGS } from '../electron/app-settings.mjs';
 import { resolveDefaultName } from './paths.mjs';
+import { SearchIndex, dayStartMs, nextDayStartMs } from './search-index.mjs';
+import { ReadStateStore } from './read-state.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const UI_DIR = path.join(HERE, '..', 'ui');
@@ -137,6 +139,19 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
 
   const store = new Store(dir);
   const hooks = new Hooks(dir);
+  // 每频道阅读位点 / 未读 @ 计数，独立 JSON，不进消息文件与搜索索引。
+  const readState = new ReadStateStore(dir);
+
+  // 派生搜索索引（SQLite FTS5）。放在数据目录下，跟着实际聊天数据走；
+  // 任何异常都不影响消息读写，搜索降级为空结果。后台同步，不阻塞服务监听。
+  const search = new SearchIndex(dir, {
+    store,
+    onError: (where, e) => {
+      try { onLog(`搜索索引${where}异常（不影响聊天）：${(e && e.message) || e}`); } catch {}
+    },
+  });
+  setImmediate(() => { search.syncAll().catch(() => {}); });
+
   // 老数据没把发言记进成员表，启动时补一次，补完写标记，以后不再扫
   try {
     const bf = store.backfillMembership();
@@ -227,10 +242,17 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
       if (p === '/api/rename-project' && req.method === 'POST') {
         const b = await readBody(req);
         const id = identityOf(req, b);
-        const r = store.renameProject(b.project || b.from, b.name || b.to, {
+        const fromName = b.project || b.from;
+        const r = store.renameProject(fromName, b.name || b.to, {
           by: b.by || id.name || null,
         });
+        // 阅读位点按频道名存键，改名后跟着迁，未读分隔与 @ 基线不丢。
+        if (r.renamed) {
+          try { readState.renameKey(fromName, r.project); } catch {}
+        }
         broadcast({ kind: 'refresh' });
+        // 频道改名/删除会改变文件名与 project 字段，防抖全量对账该数据目录。
+        try { search.scheduleSync(120); } catch {}
         return sendJson(res, 200, { ok: true, ...r });
       }
 
@@ -240,7 +262,10 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
         const id = identityOf(req, b);
         if (!b.project) return sendJson(res, 400, { error: '要传 project' });
         const r = store.deleteProject(b.project, { by: b.by || id.name || null });
+        try { readState.remove(b.project); } catch {}
         broadcast({ kind: 'refresh' });
+        // 频道改名/删除会改变文件名与 project 字段，防抖全量对账该数据目录。
+        try { search.scheduleSync(120); } catch {}
         return sendJson(res, 200, { ok: true, ...r });
       }
 
@@ -294,6 +319,121 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
         return sendJson(res, 200, { project, channel: store.channelOf(project), count: messages.length, messages });
       }
 
+      // 向上翻历史：before=<当前最旧消息 id>，取更早的 limit 条（正序）。
+      if (p === '/api/messages/history') {
+        const project = url.searchParams.get('project') || MAIN_PROJECT;
+        const r = store.readHistory(project, {
+          beforeId: url.searchParams.get('before') || null,
+          limit: url.searchParams.get('limit') || 50,
+        });
+        return sendJson(res, 200, { project, ...r });
+      }
+
+      // 定位上下文：按消息 id 或日期取目标前后若干条，供搜索跳转 / 日历跳转。
+      if (p === '/api/messages/around') {
+        const project = url.searchParams.get('project') || MAIN_PROJECT;
+        const date = url.searchParams.get('date');
+        const id = url.searchParams.get('id');
+        if (!id && !date) return sendJson(res, 400, { error: '要传 id 或 date' });
+        const r = store.readAround(project, {
+          id,
+          date,
+          before: url.searchParams.get('before') || 15,
+          after: url.searchParams.get('after') || 15,
+        });
+        return sendJson(res, 200, { project, channel: store.channelOf(project), ...r });
+      }
+
+      // 某频道有消息的日期（日历圆点）。优先索引，索引不可用时回退实时扫描。
+      if (p === '/api/dates') {
+        const project = url.searchParams.get('project') || MAIN_PROJECT;
+        let dates = {};
+        if (search.ready) dates = search.dates(project);
+        if (!search.ready || Object.keys(dates).length === 0) {
+          for (const m of store.readAll(project)) {
+            const d = localDateOf(m.ts);
+            if (d) dates[d] = (dates[d] || 0) + 1;
+          }
+        }
+        return sendJson(res, 200, { project, dates });
+      }
+
+      // 提到某人的消息（@导航用）。纯读消息文件并按阅读位点之后过滤，
+      // 不触发 hooks、不唤醒 Agent、不调用模型；按需查询，不做常驻索引。
+      if (p === '/api/mentions' && req.method === 'GET') {
+        const project = url.searchParams.get('project') || MAIN_PROJECT;
+        const name = String(url.searchParams.get('name') || '').trim();
+        if (!name) return sendJson(res, 400, { error: '要传 name' });
+        const afterId = url.searchParams.get('afterId');
+        const afterTsRaw = url.searchParams.get('afterTs');
+        const afterTs = afterTsRaw ? Date.parse(afterTsRaw) : NaN;
+        const limit = Math.min(200, Math.max(1, Number(url.searchParams.get('limit')) || 50));
+
+        let all = store.readAll(project);
+        if (afterId) {
+          const idx = all.findIndex((m) => m.id === afterId);
+          if (idx >= 0) {
+            all = all.slice(idx + 1);
+          } else if (!Number.isNaN(afterTs)) {
+            // id 对不上（迁移/截断）时退回时间位点，并排除同一条。
+            all = all.filter((m) => m.id !== afterId && Date.parse(m.ts) > afterTs);
+          }
+          // 只给了找不到的 afterId、又没有可用时间：不返回全部历史，避免误报大量未读 @。
+          else {
+            all = [];
+          }
+        } else if (!Number.isNaN(afterTs)) {
+          all = all.filter((m) => Date.parse(m.ts) > afterTs);
+        }
+
+        const hits = all.filter((m) => {
+          if (m.from === name) return false;
+          const ms = Array.isArray(m.mentions) && m.mentions.length
+            ? m.mentions
+            : parseMentions(String(m.body || ''));
+          return ms.includes(name);
+        });
+        const messages = hits.length > limit ? hits.slice(-limit) : hits;
+        return sendJson(res, 200, { project, messages, total: hits.length, truncated: hits.length > limit });
+      }
+
+      // 历史消息搜索。纯读索引：不触发 hooks、不唤醒 Agent、不调用模型、不耗 Token。
+      if (p === '/api/search' && req.method === 'GET') {
+        const sp = url.searchParams;
+        const scope = sp.get('scope') === 'all' ? 'all' : 'current';
+        const project = sp.get('project') || MAIN_PROJECT;
+
+        let projects = null;
+        if (scope === 'all') {
+          projects = store.listProjects().map((x) => x.name);
+        }
+
+        const start = sp.get('start');
+        const end = sp.get('end');
+        const startMs = start ? dayStartMs(start) : null;
+        const endMs = end ? nextDayStartMs(end) : null;
+        if ((start && startMs == null) || (end && endMs == null)) {
+          return sendJson(res, 400, { error: '日期格式应为 YYYY-MM-DD' });
+        }
+
+        const result = search.search({
+          q: sp.get('q') || '',
+          sender: sp.get('sender') || '',
+          project: scope === 'current' ? project : null,
+          projects,
+          startMs,
+          endMs,
+          limit: sp.get('limit') || 50,
+          offset: sp.get('offset') || 0,
+        });
+        return sendJson(res, 200, { scope, project, ...result });
+      }
+
+      // 索引状态/诊断（构建中、消息数、库大小、错误）。
+      if (p === '/api/search/status') {
+        return sendJson(res, 200, search.getStatus());
+      }
+
       if (p === '/api/inbox') {
         const agent = url.searchParams.get('agent');
         if (!agent) return sendJson(res, 400, { error: '要传 agent' });
@@ -327,6 +467,26 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
         return sendJson(res, 200, { ok: true, cursor: c });
       }
 
+      // 界面阅读位点 / 未读 @ 计数。独立于 Agent cursor（那是 CLI 拉取消费位点），
+      // 也不写进消息文件。GET 一次拉全量，POST 按频道 upsert。
+      if (p === '/api/read-state' && req.method === 'GET') {
+        return sendJson(res, 200, { channels: readState.all() });
+      }
+
+      if (p === '/api/read-state' && req.method === 'POST') {
+        const b = await readBody(req);
+        if (!b.project || !isValidName(b.project)) {
+          return sendJson(res, 400, { error: '频道名不合法' });
+        }
+        const cur = readState.upsert(b.project, {
+          lastReadId: b.lastReadId,
+          lastReadTs: b.lastReadTs,
+          lastReadCount: b.lastReadCount,
+          mentionUnread: b.mentionUnread,
+        });
+        return sendJson(res, 200, { ok: true, state: cur });
+      }
+
       if (p === '/api/post' && req.method === 'POST') {
         const b = await readBody(req);
         const id = identityOf(req, b);
@@ -340,6 +500,8 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
           agentKey: id.key,
         });
         if (!deduped) broadcast({ kind: 'message', project: msg.project, msg });
+        // 新消息即时进搜索索引（幂等；失败只影响搜索，不影响发送）。
+        if (!deduped) { try { search.upsertMessage(msg); } catch {} }
         // @ 到配了启动命令的人，就把他的会话拉起来。重复提交不重复拉。
         if (!deduped) {
           try { hooks.fire(msg, store.channelOf(msg.project)); } catch (e) { /* 触发失败不能影响发消息 */ }
@@ -564,6 +726,8 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
       clearTimeout(watchTimer);
       watchTimer = setTimeout(() => {
         try { broadcast({ kind: 'refresh', projects: store.listProjects() }); } catch {}
+        // 外部工具直接改 JSONL / 导入历史 / 备份恢复：文件监听兜底同步索引。
+        try { search.scheduleSync(400); } catch {}
       }, 300);
     });
   } catch {}
@@ -586,6 +750,7 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
   const close = async () => {
     try { if (watcher) watcher.close(); } catch {}
     clearTimeout(watchTimer);
+    try { search.close(); } catch {}
     for (const res of clients) { try { res.end(); } catch {} }
     clients.clear();
     await new Promise((r) => server.close(r));

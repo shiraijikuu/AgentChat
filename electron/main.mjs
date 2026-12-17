@@ -13,11 +13,24 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { startServer } from '../src/server.mjs';
-import { resolveDataDir } from '../src/paths.mjs';
+import { resolveDataDirEx, isWritableDir, looksLikeChatDir, rememberDataDir } from '../src/paths.mjs';
+import { reconcileChatDirs, shouldReconcile, listLegacyBackups } from '../src/data-migration.mjs';
 import { checkForUpdate, downloadUpdate, readUpdateSource } from '../src/update.mjs';
 import { createAppSettings } from './app-settings.mjs';
 import { resolveCloseAction } from './window-lifecycle.mjs';
 import { takeOverFromSourceServer } from './takeover.mjs';
+
+// 从终端或更新器接管的管道启动时，父进程可能先关闭输出读端，
+// 此时写日志会收到 EPIPE。只对“管道已关闭”这一外部情况静默降级，
+// 不吞掉其他真实流错误（保持默认抛出），避免关闭启动终端后弹出异常框。
+for (const stream of [process.stdout, process.stderr]) {
+  if (stream && typeof stream.on === 'function') {
+    stream.on('error', (err) => {
+      if (err && (err.code === 'EPIPE' || err.code === 'ERR_STREAM_DESTROYED')) return;
+      throw err;
+    });
+  }
+}
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
@@ -50,19 +63,42 @@ try {
 // 安装版如果装在 Program Files 这种只读位置，写不进去就保持默认，别因为挪不了起不来。
 const DEFAULT_USER_DATA = app.getPath('userData');
 const appRoot = app.isPackaged ? path.dirname(app.getPath('exe')) : path.join(HERE, '..');
+const exeDir = app.isPackaged ? path.dirname(app.getPath('exe')) : appRoot;
+const isPortableBuild = Boolean(process.env.PORTABLE_EXECUTABLE_DIR);
+const isInstalledBuild = app.isPackaged
+  && fs.existsSync(path.join(exeDir, 'Uninstall AgentChat.exe'));
+const isGreenBuild = app.isPackaged && !isPortableBuild && !isInstalledBuild;
+const exeDataDir = path.join(appRoot, 'data');
+const exeChatDir = path.join(exeDataDir, 'chat');
+
+// 绿色/便携版要整包拷走，或开发态在源码仓库里运行：userData 放在程序旁 data，
+// 缓存、设置、更新源跟着文件夹走。
+//
+// NSIS 安装版刻意不沿用 exe 旁 data：旧版本（build25 及以前）曾把数据放在那里，
+// 但 electron-builder 覆盖安装会先静默卸载旧版并 RMDir /r 整个安装目录，exe 旁
+// 聊天/身份会被一起清掉。安装版统一使用系统用户目录（%APPDATA%/AgentChat），
+// 程序文件与用户数据分离；exe 旁旧 data/chat 仅作为一次性迁移源（见 boot），
+// 安装器脚本也会在卸载前先抢救一份到用户目录。
+const keepDataBesideExe = !isInstalledBuild && (
+  !app.isPackaged
+  || isPortableBuild
+  || isGreenBuild
+  || fs.existsSync(exeDataDir)
+);
 
 let userDataDir = DEFAULT_USER_DATA;
-if (app.isPackaged) {
-  const wanted = path.join(appRoot, 'data');
-  try {
-    fs.mkdirSync(wanted, { recursive: true });
-    fs.accessSync(wanted, fs.constants.W_OK);
-    app.setPath('userData', wanted);
-    userDataDir = wanted;
-  } catch {
-    userDataDir = DEFAULT_USER_DATA;
-  }
+if (keepDataBesideExe && isWritableDir(exeDataDir)) {
+  app.setPath('userData', exeDataDir);
+  userDataDir = exeDataDir;
 }
+
+// 聊天数据的兜底目录：
+//  - 绿色/便携/开发：exe 旁 data/chat 有旧记录就原地沿用，否则随本次 userData；
+//  - 安装版：固定用户目录下的 chat，旧 exe 旁数据由迁移步骤复制进来。
+// AGENT_CHAT_DIR 与 agentchat.local.json / 用户 config 的优先级仍在 resolveDataDirEx 内。
+const chatFallback = !isInstalledBuild && looksLikeChatDir(exeChatDir)
+  ? exeChatDir
+  : path.join(userDataDir, 'chat');
 
 // 下载的更新包也放程序目录下，不用系统临时目录（那在 C 盘）。
 // 留着不删，下次重装或者回退时还能拿到。
@@ -311,11 +347,41 @@ if (!gotLock) {
   });
 
   async function boot() {
-    // 数据目录优先用总库里的固定位置（E 盘），没有才落到程序目录下的 data/chat
-    const dir = resolveDataDir(path.join(appRoot, 'data', 'chat'));
+    // 优先级：AGENT_CHAT_DIR → agentchat.local.json / 用户 config → 上面算好的
+    // 安装版/绿色版兜底目录。首次为新用户选定后写进用户 config，供 CLI 与更新后复用。
+    const { dir, source: dirSource } = resolveDataDirEx(chatFallback);
+    if (dirSource === 'default') {
+      // 安装版使用用户数据目录时，与旧 exe 旁数据、NSIS 抢救快照做非破坏和解：
+      // 独有消息/身份合并，同名身份或频道绑定冲突不覆盖，完整备份并写迁移报告。
+      // 仅在默认兜底目录执行；env/config 显式数据目录由 resolveDataDirEx 优先，不介入。
+      if (shouldReconcile({
+        installed: isInstalledBuild,
+        source: dirSource,
+        dir,
+        fallback: chatFallback,
+      })) {
+        try {
+          const backupRoot = path.join(userDataDir, 'migration-backup');
+          const sources = [exeChatDir, ...listLegacyBackups(backupRoot)];
+          const result = reconcileChatDirs({ target: dir, sources, backupRoot });
+          if (result.action === 'copied') {
+            log(`已把旧版程序目录数据迁移到用户数据目录：${result.selected} -> ${dir}`);
+          } else if (result.action === 'merged') {
+            log(`已合并旧数据：新增消息 ${result.addedMessages}、频道 ${result.addedChannels}、身份 ${result.addedAgents}，冲突 ${result.conflicts.length}，备份 ${result.backupDir}`);
+            for (const c of result.conflicts) log(`  迁移冲突[${c.type}] ${c.name}：保留 ${c.kept}，另一份已备份`);
+          } else if (result.action === 'error') {
+            log(`旧数据迁移异常：${result.error}`);
+          }
+        } catch (e) {
+          log(`旧数据迁移异常：${e?.message || e}`);
+        }
+      }
+      const remembered = rememberDataDir(dir, { source: dirSource });
+      if (remembered.written) log(`已把数据目录写入用户配置：${remembered.file}`);
+    }
     const port = Number(process.env.AGENT_CHAT_PORT || 7788);
     log(`程序目录 ${appRoot}`);
-    log(`数据目录 ${dir}`);
+    log(`数据目录 ${dir}（来源 ${dirSource}）`);
     log(`缓存目录 ${updateCacheDir}${userDataDir === DEFAULT_USER_DATA ? '（程序目录不可写，退回了系统默认位置）' : ''}`);
 
     // 先看一眼端口上是不是蹲着源码态服务。是的话收掉，免得桌面版贴过去之后
@@ -541,7 +607,8 @@ if (!gotLock) {
       createWindow();
       createTray();
     } catch (e) {
-      const dir = resolveDataDir(path.join(app.getPath('userData'), 'data'));
+      let dir = chatFallback;
+      try { dir = resolveDataDirEx(chatFallback).dir; } catch { /* 显式目录不可创建时保留兜底路径用于提示 */ }
       dialog.showErrorBox('群聊服务起不来', `${e.message}\n\n数据目录：${dir}\n\n常见原因：7788 到 7799 都被别的程序占了，或者数据目录没有写权限。`);
       requestQuit();
     }

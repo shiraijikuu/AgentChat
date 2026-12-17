@@ -9,31 +9,60 @@
 <link rel="icon" type="image/png" href="./icon.png">
 <style>
 :root {
-  --bg: #f6f7f9; --panel: #ffffff; --border: #e3e5e9; --soft: #eef0f4;
-  --text: #1c1f24; --muted: #6b7280; --accent: #2563eb;
-  --bubble: #ffffff; --bubble-own: #2563eb; --ok: #16a34a; --bad: #dc2626;
+  /* 颜色令牌与 ui/appearance.mjs、AgentDesktop tokens 同源（浅色派生）。 */
+  --bg: #f5f6f8; --panel: #ffffff; --border: #e3e7ed; --soft: #eef1f5;
+  --text: #1b1f26; --muted: #66707d; --accent: #2563eb; --accent-hover: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, .12);
+  --bubble: #ffffff; --bubble-own: #2563eb;
+  --ok: #16a34a; --bad: #dc2626; --pending: #d97706;
   /* 滚动条滑块。必须是实色，::-webkit-scrollbar-thumb 里不认 color-mix，
      写进去整条声明会被丢掉，滑块就彻底不显示了。 */
-  --scroll: #c9cbd0; --scroll-hover: #a8abb1;
-  --ui-font: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+  --scroll: #cdd3dc; --scroll-hover: #aab2bf;
+  --ui-font: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI",
+    "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  --mono-font: "Cascadia Mono", "Consolas", "Microsoft YaHei UI", monospace;
+
+  /* 尺度：4px 栅格、克制圆角、桌面控件高度。 */
+  --r-xs: 3px; --r-sm: 4px; --r-md: 6px; --r-lg: 8px;
+  --ctl-h-sm: 28px; --ctl-h: 32px; --ctl-h-lg: 36px;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px;
+  --shadow-menu: 0 8px 24px rgba(15, 23, 42, .16);
+  --shadow-modal: 0 18px 48px rgba(15, 23, 42, .22);
+  --focus: #2563eb;
+  --dur-fast: 120ms; --dur-base: 180ms; --ease: cubic-bezier(.2, 0, 0, 1);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0d0f13; --panel: #14171d; --border: #262b34; --soft: #1b1f27;
-    --text: #e6e8eb; --muted: #8b929e; --accent: #5b8def;
-    --bubble: #1a1e26; --bubble-own: #2b4b8f; --ok: #4ade80; --bad: #f87171;
-    --scroll: #3a3f48; --scroll-hover: #565d69;
+    --bg: #0f1113; --panel: #16181b; --border: #30353b; --soft: #23272c;
+    --text: #e9ecef; --muted: #aeb5bd; --accent: #4c8df6; --accent-hover: #6aa1f8;
+    --accent-soft: rgba(76, 141, 246, .14);
+    --bubble: #1d2024; --bubble-own: #2f5bb0;
+    --ok: #2fa97b; --bad: #e5484d; --pending: #d8a31e;
+    --scroll: #3a3f45; --scroll-hover: #4a5159;
+    --shadow-menu: 0 8px 24px rgba(0, 0, 0, .45);
+    --shadow-modal: 0 18px 48px rgba(0, 0, 0, .6);
+    --focus: #7fb0ff;
   }
 }
 [data-theme="light"] {
-  --bg: #f6f7f9; --panel: #ffffff; --border: #e3e5e9; --soft: #eef0f4;
-  --text: #1c1f24; --muted: #6b7280; --bubble: #ffffff;
-  --scroll: #c9cbd0; --scroll-hover: #a8abb1;
+  --bg: #f5f6f8; --panel: #ffffff; --border: #e3e7ed; --soft: #eef1f5;
+  --text: #1b1f26; --muted: #66707d; --bubble: #ffffff;
+  --accent: #2563eb; --accent-hover: #1d4ed8; --accent-soft: rgba(37,99,235,.12);
+  --bubble-own: #2563eb; --ok: #16a34a; --bad: #dc2626; --pending: #d97706;
+  --scroll: #cdd3dc; --scroll-hover: #aab2bf;
+  --shadow-menu: 0 8px 24px rgba(15, 23, 42, .16);
+  --shadow-modal: 0 18px 48px rgba(15, 23, 42, .22);
+  --focus: #2563eb;
 }
 [data-theme="dark"] {
-  --bg: #0d0f13; --panel: #14171d; --border: #262b34; --soft: #1b1f27;
-  --text: #e6e8eb; --muted: #8b929e; --bubble: #1a1e26;
-  --scroll: #3a3f48; --scroll-hover: #565d69;
+  --bg: #0f1113; --panel: #16181b; --border: #30353b; --soft: #23272c;
+  --text: #e9ecef; --muted: #aeb5bd; --bubble: #1d2024;
+  --accent: #4c8df6; --accent-hover: #6aa1f8; --accent-soft: rgba(76,141,246,.14);
+  --bubble-own: #2f5bb0; --ok: #2fa97b; --bad: #e5484d; --pending: #d8a31e;
+  --scroll: #3a3f45; --scroll-hover: #4a5159;
+  --shadow-menu: 0 8px 24px rgba(0, 0, 0, .45);
+  --shadow-modal: 0 18px 48px rgba(0, 0, 0, .6);
+  --focus: #7fb0ff;
 }
 * { box-sizing: border-box; }
 /* 滚动条。默认那套带上下箭头的灰条在浅色背景上很扎眼，换成细的圆角滑块。
@@ -227,6 +256,10 @@ header button.hot { border-color: var(--accent); color: var(--accent); }
   font-size: 11px; color: var(--muted); border-left: 2px solid var(--border);
   padding-left: 8px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.quote.isLink { cursor: pointer; transition: color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease); }
+.quote.isLink:hover { color: var(--accent); border-left-color: var(--accent); }
+.quote.isLink:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; border-radius: 2px; }
+.quote.isLink::before { content: '↩ '; }
 .empty { color: var(--muted); text-align: center; margin-top: 48px; font-size: 13px; line-height: 2; }
 /* 进频道时标出上次看到哪儿，上面是旧的，下面开始是新消息 */
 .newDivider {
@@ -247,7 +280,8 @@ header button.hot { border-color: var(--accent); color: var(--accent); }
 main.no-channel > header,
 main.no-channel > .stream,
 main.no-channel > .composer,
-main.no-channel > .replyBar { display: none; }
+main.no-channel > .replyBar,
+main.no-channel > .fabStack { display: none; }
 main.no-channel > .welcome { display: flex; }
 body.no-channel aside.people { display: none; }
 /* 右栏藏起来之后，网格第三列那 214px 还占着位置，中间这块就短了一截，
@@ -269,6 +303,42 @@ body.no-channel .app { grid-template-columns: 236px 1fr; }
    display: none 顶掉，结果提示条一直挂在顶上不下来。 */
 .newPill[hidden] { display: none; }
 .newPill svg { width: 12px; height: 12px; display: block; }
+
+/* 右下角悬浮操作栈：回到最新 / @提及导航 / 返回跳转前位置。
+   离开底部、处于历史定位片段或发生引用跳转时按需出现，竖排自动收拢。 */
+.fabStack {
+  position: absolute; right: 22px; bottom: 80px; z-index: 31;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.latestFab {
+  position: relative; flex: none;
+  width: 38px; height: 38px; padding: 0; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--border); background: var(--panel); color: var(--muted);
+  box-shadow: var(--shadow-menu); cursor: pointer;
+  transition: color var(--dur-fast) var(--ease), background var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease), opacity var(--dur-fast) var(--ease);
+}
+.latestFab:hover { color: var(--accent); background: var(--soft); }
+.latestFab:active { transform: scale(.94); }
+.latestFab[hidden] { display: none; }
+.latestFab svg { width: 18px; height: 18px; display: block; }
+.latestFab .fabCount {
+  position: absolute; top: -5px; right: -5px; box-sizing: border-box;
+  min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px;
+  background: var(--accent); color: #fff; border: 2px solid var(--panel);
+  font-size: 10px; line-height: 13px; text-align: center; font-weight: 600;
+}
+.latestFab .fabCount[hidden] { display: none; }
+/* @提及导航沿用频道列表 mention 徽标的提醒色，和普通未读区分开。 */
+.latestFab.mention { color: var(--pending); }
+.latestFab.mention:hover {
+  color: var(--pending);
+  background: color-mix(in srgb, var(--pending) 14%, transparent);
+}
+.latestFab.mention .fabCount { background: var(--pending); }
+.latestFab.returnFab { width: auto; padding: 0 13px; gap: 5px; font-size: 12px; }
+.latestFab.returnFab svg { width: 15px; height: 15px; }
 
 /* 输入框上方的引用条。微信那种手感：显示回复谁和原文开头，右边一个取消。 */
 .replyBar {
@@ -523,8 +593,241 @@ details.advanced summary { cursor: pointer; color: var(--muted); padding: 8px 0;
   font: inherit; font-size: 12px; cursor: pointer;
 }
 .ctx button:hover { background: var(--soft); }
-.ctx button.danger { color: #dc2626; }
+.ctx button.danger { color: var(--bad); }
 .ctx .sep { height: 1px; background: var(--border); margin: 4px 2px; }
+
+/* ==========================================================================
+   统一视觉微调（Agent 系列设计体系）
+   只做令牌层之外的定点收敛：选中态、焦点环、圆角、阴影、动效。
+   ========================================================================== */
+.proj.active { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+.proj { border-radius: var(--r-md); transition: background var(--dur-fast) var(--ease); }
+.member { border-radius: var(--r-md); transition: background var(--dur-fast) var(--ease); }
+button { transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease),
+  color var(--dur-fast) var(--ease), box-shadow var(--dur-fast) var(--ease); }
+.composer button { border-radius: var(--r-md); font-weight: 600; }
+.composer textarea, .composer select { border-radius: var(--r-md); }
+dialog { border-radius: var(--r-lg); box-shadow: var(--shadow-modal); }
+.ctx { border-radius: var(--r-md); box-shadow: var(--shadow-menu); }
+.ctx button { border-radius: var(--r-sm); }
+.settingsNav button { border-radius: var(--r-md); }
+.settingCard { border-radius: var(--r-lg); }
+.settingsBtn, dialog .row button { border-radius: var(--r-md); }
+input, select, textarea { font-family: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.proj:focus-visible, .member:focus-visible, button:focus-visible { outline-offset: -1px; }
+
+/* 顶栏图标/日期按钮 */
+header .hbtns { display: flex; align-items: center; gap: 6px; flex: none; }
+.hbtn {
+  height: var(--ctl-h-sm); min-width: var(--ctl-h-sm); padding: 0 10px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  border-radius: var(--r-md); border: 1px solid var(--border);
+  background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer;
+}
+.hbtn:hover { background: var(--soft); color: var(--text); border-color: var(--border); }
+.hbtn svg { width: 14px; height: 14px; display: block; }
+.hbtn.active { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background: var(--accent-soft); }
+.dateBtn .dateLabel { font-variant-numeric: tabular-nums; }
+
+/* 日期分隔线（微信式居中胶囊） */
+.dateSep {
+  flex: none; align-self: center; display: flex; align-items: center; gap: 8px;
+  margin: 6px 0 2px; color: var(--muted); font-size: 11px; line-height: 1;
+  user-select: none;
+}
+.dateSep::before, .dateSep::after {
+  content: ''; width: 34px; height: 1px; background: var(--border);
+}
+.dateSep .dateSepPill {
+  padding: 3px 10px; border-radius: 999px; background: var(--soft);
+  font-variant-numeric: tabular-nums; letter-spacing: .2px;
+}
+
+/* 向上加载更早 */
+.loadEarlier {
+  flex: none; align-self: center; border: 0; background: transparent; color: var(--muted);
+  font: inherit; font-size: 12px; padding: 6px 12px; cursor: pointer; border-radius: var(--r-md);
+}
+.loadEarlier:hover { background: var(--soft); color: var(--text); }
+.loadEarlier[hidden] { display: none; }
+
+/* 定位到原文时目标消息短暂高亮 */
+@keyframes msgFlash {
+  0% { background: var(--accent-soft); box-shadow: 0 0 0 6px var(--accent-soft); }
+  60% { background: var(--accent-soft); box-shadow: 0 0 0 10px transparent; }
+  100% { background: transparent; box-shadow: none; }
+}
+.msg.flash { border-radius: var(--r-md); animation: msgFlash 1.8s var(--ease) 1; }
+.msg.flash .bubble { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); }
+
+/* 日历弹层 */
+.pop {
+  position: absolute; z-index: 65; width: 264px; padding: 12px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-lg);
+  box-shadow: var(--shadow-menu);
+}
+.pop[hidden] { display: none; }
+.calHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.calHead .ym { font-size: 13px; font-weight: 600; }
+.calNav { width: 26px; height: 26px; border: 1px solid var(--border); background: transparent;
+  color: var(--muted); border-radius: var(--r-sm); cursor: pointer; font-size: 13px; line-height: 1; }
+.calNav:hover { background: var(--soft); color: var(--text); }
+.calGrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+.calGrid .wd { text-align: center; font-size: 10px; color: var(--muted); padding: 4px 0; }
+.calDay {
+  position: relative; height: 30px; border: 0; border-radius: var(--r-sm); background: transparent;
+  color: var(--text); font: inherit; font-size: 12px; cursor: pointer;
+}
+.calDay:hover { background: var(--soft); }
+.calDay.muted { color: var(--muted); opacity: .55; }
+.calDay.today { color: var(--accent); font-weight: 700; }
+.calDay.sel { background: var(--accent); color: #fff; }
+.calDay .dot { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%);
+  width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
+.calDay.sel .dot { background: #fff; }
+.calFoot { display: flex; justify-content: space-between; margin-top: 8px; }
+.calFoot button { border: 0; background: transparent; color: var(--accent); font: inherit;
+  font-size: 12px; cursor: pointer; padding: 4px 6px; border-radius: var(--r-sm); }
+.calFoot button:hover { background: var(--accent-soft); }
+
+/* 搜索侧栏：main 内右侧分栏，打开时把消息区向左收。 */
+:root { --srch-w: 372px; }
+.searchPane {
+  position: absolute; top: 0; right: 0; bottom: 0; width: var(--srch-w); z-index: 40;
+  display: flex; flex-direction: column; min-height: 0;
+  background: var(--panel); border-left: 1px solid var(--border);
+  box-shadow: var(--shadow-menu);
+  transform: translateX(100%); transition: transform var(--dur-base) var(--ease);
+}
+.searchPane.open { transform: translateX(0); }
+main.search-open header,
+main.search-open .stream,
+main.search-open .replyBar,
+main.search-open .composer { margin-right: var(--srch-w); transition: margin-right var(--dur-base) var(--ease); }
+.searchPane[hidden] { display: none; }
+.srchHead { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.srchHead .ttl { font-size: 14px; font-weight: 600; flex: 1; }
+.srchBody { padding: 10px 14px; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+.srchInput {
+  width: 100%; height: var(--ctl-h); padding: 0 10px; border-radius: var(--r-md);
+  border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: 13px;
+}
+.srchInput:focus { border-color: var(--accent); outline: none; }
+.srchRow { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--r-md); overflow: hidden; }
+.seg button { border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 12px;
+  padding: 5px 10px; cursor: pointer; }
+.seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.srchRow input[type=text], .srchRow input[type=date], .srchRow select {
+  height: 28px; padding: 0 8px; border-radius: var(--r-sm); border: 1px solid var(--border);
+  background: var(--bg); color: var(--text); font: inherit; font-size: 12px; min-width: 0;
+}
+.srchRow input[type=date] { flex: 1; }
+.srchStatus { font-size: 11px; color: var(--muted); min-height: 14px; }
+.srchResults { flex: 1; overflow-y: auto; min-height: 0; padding: 6px 8px; }
+.srchEmpty { color: var(--muted); font-size: 12px; text-align: center; padding: 30px 16px; line-height: 1.8; }
+.srchItem { display: block; width: 100%; text-align: left; padding: 9px 10px; margin: 2px 0;
+  border: 1px solid transparent; border-radius: var(--r-md); background: transparent; cursor: pointer; color: var(--text); }
+.srchItem:hover { background: var(--soft); }
+.srchItem.active { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
+.srchItem .meta { display: flex; gap: 6px; align-items: center; font-size: 11px; color: var(--muted); margin-bottom: 3px; }
+.srchItem .meta .ch { color: var(--accent); font-weight: 600; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srchItem .meta .sp { flex: 1; }
+.srchItem .snip { font-size: 12.5px; line-height: 1.55; color: var(--text);
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+mark.kw {
+  background: color-mix(in srgb, var(--pending) 55%, transparent);
+  color: inherit; border-radius: 3px; padding: 0 1px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--pending) 30%, transparent);
+}
+.srchFoot { padding: 8px 14px; border-top: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+.srchFoot .cnt { flex: 1; font-size: 11px; color: var(--muted); }
+.srchFoot button { height: 28px; padding: 0 12px; border-radius: var(--r-md); border: 1px solid var(--border);
+  background: transparent; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.srchFoot button:disabled { opacity: .4; cursor: default; }
+.srchIndexing { height: 2px; background: transparent; overflow: hidden; }
+.srchIndexing.on { background: var(--accent-soft); }
+.srchIndexing.on::after { content: ''; display: block; height: 100%; width: 40%; background: var(--accent);
+  animation: srchSlide 1.1s var(--ease) infinite; }
+@keyframes srchSlide { from { transform: translateX(-100%); } to { transform: translateX(350%); } }
+
+/* 全局「接入 Agent」入口：侧栏常驻，未进频道也能打开接入指引。 */
+.sideHowBtn {
+  margin: 8px 12px 0; width: calc(100% - 24px); height: 34px; padding: 0 12px;
+  display: flex; align-items: center; gap: 8px;
+  border: 1px solid var(--border); border-radius: var(--r-md);
+  background: var(--soft); color: var(--text);
+  font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+.sideHowBtn:hover {
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+}
+.sideHowBtn svg { width: 15px; height: 15px; flex: none; color: var(--accent); }
+.welcome .welcomeHow {
+  margin-top: 18px; height: 36px; padding: 0 18px;
+  border: 1px solid var(--accent); border-radius: var(--r-md);
+  background: var(--accent); color: #fff; font: inherit; font-size: 13px; font-weight: 600;
+  cursor: pointer; transition: filter var(--dur-fast) var(--ease);
+}
+.welcome .welcomeHow:hover { filter: brightness(1.06); }
+.howProjRow { display: flex; align-items: center; gap: 10px; margin: 12px 0 2px;
+  font-size: 12.5px; color: var(--muted); }
+.howProjRow select {
+  flex: 1; min-width: 0; height: 32px; padding: 0 8px;
+  border: 1px solid var(--border); border-radius: var(--r-md);
+  background: var(--panel); color: var(--text); font: inherit; font-size: 12.5px;
+}
+.howProjRow select:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 1px; }
+
+/* 窄屏：成员栏隐藏，频道栏变为左侧抽屉，避免三栏把消息压成竖排。 */
+.navToggle { display: none; }
+.navScrim { display: none; }
+@media (max-width: 900px) {
+  :root { --srch-w: min(88vw, 372px); }
+  main.search-open header, main.search-open .stream, main.search-open .replyBar,
+  main.search-open .composer { margin-right: 0; }
+  .searchPane { box-shadow: var(--shadow-modal); }
+}
+@media (max-width: 860px) {
+  .app { grid-template-columns: 1fr; }
+  aside.people { display: none; }
+  .navToggle { display: inline-flex; }
+  body.nav-open .navScrim {
+    display: block; position: fixed; inset: 34px 0 0 0; z-index: 64;
+    background: var(--scrim, rgba(0, 0, 0, .5));
+  }
+  .app > aside:first-child {
+    position: fixed; top: 34px; left: 0; bottom: 0; width: min(80vw, 280px);
+    z-index: 65; transform: translateX(-100%);
+    transition: transform var(--dur-base) var(--ease);
+    box-shadow: var(--shadow-modal);
+  }
+  body.nav-open .app > aside:first-child { transform: translateX(0); }
+  header { padding: 10px 12px; gap: 8px; }
+  .stream { padding: 14px 12px; }
+  .composer { padding: 8px 12px 12px; }
+  .fabStack { right: 14px; bottom: 74px; gap: 8px; }
+  .latestFab { width: 36px; height: 36px; }
+  .latestFab.returnFab { width: auto; padding: 0 11px; }
+  /* 未选频道的空状态没有顶栏汉堡，窄屏直接把频道栏静态铺在上方。 */
+  body.no-channel .app > aside:first-child {
+    position: static; transform: none; width: auto; box-shadow: none;
+  }
+}
+@media (max-width: 560px) {
+  .dateBtn .dateLabel { display: none; }
+  .hbtn { padding: 0 8px; }
+  header .meta { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .searchPane, main.search-open header, main.search-open .stream,
+  main.search-open .replyBar, main.search-open .composer { transition: none; }
+  .latestFab, .quote.isLink { transition: none; }
+  .msg.flash { animation: none; }
+}
 </style>
 </head>
 <body>
@@ -546,6 +849,10 @@ details.advanced summary { cursor: pointer; color: var(--muted); padding: 8px 0;
       </button>
     </div>
     <div class="projects" id="projects"></div>
+    <button class="sideHowBtn" id="btnHowGlobal" type="button" title="查看 Agent 接入命令，可先选目标频道">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5M9 2.8 7 13.2"/></svg>
+      <span>接入 Agent</span>
+    </button>
     <div class="me">
       <button class="settingsEntry" id="btnSettings" type="button" title="打开设置">
         <span class="gear">⚙</span>
@@ -565,15 +872,43 @@ details.advanced summary { cursor: pointer; color: var(--muted); padding: 8px 0;
     <div class="welcome" id="welcome">
       <div class="big">💬</div>
       <div>左边选一个频道开始</div>
+      <button class="welcomeHow" id="btnHowWelcome" type="button">接入 Agent</button>
     </div>
     <button class="newPill" id="newPill" type="button" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="newChev" d="M6 15l6-6 6 6"/></svg>
       <span id="newText"></span>
     </button>
+    <div class="fabStack" id="fabStack">
+      <button class="latestFab returnFab" id="btnReturn" type="button" hidden title="返回跳转前的阅读位置">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5"/></svg>
+        <span>返回原位置</span>
+      </button>
+      <button class="latestFab mention" id="btnMention" type="button" hidden title="定位到提到我的下一条消息" aria-label="定位提到我的消息">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 8a4.5 4.5 0 1 1-1.7-3.5"/><path d="M12.5 4.5V8c0 1.4-.8 2.2-2 2.2S8.5 9.4 8.5 8V6.8a2 2 0 0 1 4 0"/></svg>
+        <span class="fabCount" id="btnMentionCount" hidden>0</span>
+      </button>
+      <button class="latestFab" id="btnLatest" type="button" hidden title="回到最新消息" aria-label="回到最新消息">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.8 7.4L8 10.6l3.2-3.2"/><path d="M3 13.4h10"/></svg>
+        <span class="fabCount" id="btnLatestCount" hidden>0</span>
+      </button>
+    </div>
     <header>
       <div class="title" id="projName">加载中</div>
       <div class="meta" id="projMeta"></div>
-      <button id="btnHow">接入方式</button>
+      <div class="hbtns">
+        <button class="hbtn navToggle" id="btnNav" type="button" title="频道列表" aria-label="频道列表">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>
+        </button>
+        <button class="hbtn dateBtn" id="btnJumpDate" type="button" hidden title="按日期跳到当天第一条">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2.2" y="3" width="11.6" height="10.8" rx="2"/><path d="M2.2 5.6h11.6M5.4 1.8v2.4M10.6 1.8v2.4"/></svg>
+          <span class="dateLabel" id="dateLabel">日期</span>
+        </button>
+        <button class="hbtn" id="btnToggleSearch" type="button" title="搜索本频道或全部消息">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="M10.6 10.6L14 14"/></svg>
+          <span>搜索</span>
+        </button>
+        <button class="hbtn" id="btnHow" type="button">接入方式</button>
+      </div>
     </header>
     <div class="stream" id="stream"></div>
     <div class="replyBar" id="replyBar" hidden>
@@ -592,12 +927,67 @@ details.advanced summary { cursor: pointer; color: var(--muted); padding: 8px 0;
       <button type="submit" id="sendBtn">发送</button>
       <div class="ac" id="ac" hidden></div>
     </form>
+
+    <!-- 日期跳转日历。有消息的日期带圆点，位置由 JS 按按钮对齐。 -->
+    <div class="pop" id="calPop" hidden>
+      <div class="calHead">
+        <button class="calNav" id="calPrev" type="button" aria-label="上个月">‹</button>
+        <span class="ym" id="calYm"></span>
+        <button class="calNav" id="calNext" type="button" aria-label="下个月">›</button>
+      </div>
+      <div class="calGrid" id="calGrid"></div>
+      <div class="calFoot">
+        <button id="calToday" type="button">回到今天</button>
+        <button id="calClose" type="button">关闭</button>
+      </div>
+    </div>
+
+    <!-- 类微信历史搜索侧栏：筛选、结果、跨频道定位都在这里。 -->
+    <section class="searchPane" id="searchPane" hidden aria-label="历史消息搜索">
+      <div class="srchHead">
+        <span class="ttl">查找聊天记录</span>
+        <button class="hbtn" id="srchClose" type="button" aria-label="关闭搜索">✕</button>
+      </div>
+      <div class="srchBody">
+        <input id="srchQ" class="srchInput" type="search" placeholder="消息、路径、文件名、代码…" autocomplete="off" spellcheck="false">
+        <div class="srchRow">
+          <div class="seg" id="srchScope">
+            <button type="button" data-scope="current" class="on">当前频道</button>
+            <button type="button" data-scope="all">全部频道</button>
+          </div>
+        </div>
+        <div class="srchRow">
+          <input id="srchSender" type="text" placeholder="发送者（可留空）" autocomplete="off" spellcheck="false" style="flex:1">
+        </div>
+        <div class="srchRow">
+          <input id="srchStart" type="date" aria-label="开始日期">
+          <span style="color:var(--muted);font-size:11px">至</span>
+          <input id="srchEnd" type="date" aria-label="结束日期">
+        </div>
+        <div class="srchRow">
+          <div class="seg" id="srchQuick">
+            <button type="button" data-quick="7">近7天</button>
+            <button type="button" data-quick="30">近30天</button>
+            <button type="button" data-quick="all" class="on">全部</button>
+          </div>
+          <button class="hbtn" id="srchReset" type="button">清除筛选</button>
+        </div>
+        <div class="srchIndexing" id="srchIndexBar"></div>
+        <div class="srchStatus" id="srchStatus"></div>
+      </div>
+      <div class="srchResults" id="srchResults"></div>
+      <div class="srchFoot">
+        <span class="cnt" id="srchCount"></span>
+        <button id="srchMore" type="button" hidden>加载更多</button>
+      </div>
+    </section>
   </main>  <aside class="people">
     <div class="sect"><span class="grow" id="peopleHead">成员</span></div>
     <div class="members" id="members"></div>
     <div class="peopleFoot" id="peopleFoot"></div>
   </aside>
 </div>
+<div class="navScrim" id="navScrim"></div>
 
 <dialog id="idDlg">
   <h2 id="idTitle">身份</h2>
@@ -625,8 +1015,8 @@ details.advanced summary { cursor: pointer; color: var(--muted); padding: 8px 0;
 </dialog>
 
 <dialog id="newDlg">
-  <h2>新建频道</h2>
-  <p>频道就是一个群。建好之后你就是成员，可以把别人拉进来。</p>
+  <h2 id="projDlgTitle">新建频道</h2>
+  <p id="projDlgDesc">频道就是一个群。建好之后你就是成员，可以把别人拉进来。</p>
   <input id="newName" type="text" placeholder="频道名，字母数字下划线连字符" autocomplete="off" spellcheck="false">
   <label class="field">
     <span>绑到项目</span>
@@ -640,17 +1030,6 @@ details.advanced summary { cursor: pointer; color: var(--muted); padding: 8px 0;
   <div class="row">
     <button id="btnNewCancel">取消</button>
     <button class="primary" id="btnNewOk">建</button>
-  </div>
-</dialog>
-
-<dialog id="renDlg">
-  <h2>改频道名</h2>
-  <p>改完消息、成员、游标都跟着走，旧名字就不存在了。名字只能用字母、数字、下划线、连字符。</p>
-  <input id="renName" type="text" autocomplete="off" spellcheck="false">
-  <p id="renMsg" style="min-height:16px"></p>
-  <div class="row">
-    <button id="btnRenCancel">取消</button>
-    <button class="primary" id="btnRenOk">改</button>
   </div>
 </dialog>
 
@@ -676,6 +1055,10 @@ details.advanced summary { cursor: pointer; color: var(--muted); padding: 8px 0;
 <dialog id="howDlg">
   <h2>让 agent 接进来</h2>
   <p>服务已经跑在 <span id="howBase"></span>，agent 不用起服务，直接用命令。</p>
+  <label class="howProjRow" for="howProject">
+    <span>目标频道</span>
+    <select id="howProject" aria-label="选择接入的目标频道"></select>
+  </label>
   <pre id="howCmd"></pre>
   <p>约定：agent 名只能用字母数字下划线连字符，别用中文。所有写入都走服务，别直接改 jsonl。</p>
   <p id="howVer"></p>
@@ -1020,6 +1403,13 @@ const state = {
   seen: new Set(),
   unread: {},
   mentionUnread: {},
+  // 服务端 read-state.json 镜像：每频道 lastReadId/lastReadCount/lastReadTs。
+  // localStorage 的 readCount 仅作旧版/离线兜底，启动后以两者较大值为基线。
+  readState: {},
+  // 频道内 @ 导航队列：进入时按上次阅读位点拉取，浏览中实时追加；visited 记录已定位。
+  mentionNav: { project: null, ids: [], visited: new Set(), index: -1 },
+  // 回复引用跳转前的阅读锚点（消息 id），用于「返回原位置」。
+  returnTo: null,
   // 当前频道里还没读的那批。count 是条数，firstId 是第一条，点提示条跳过去。
   newSince: { count: 0, firstId: null },
   // 进频道时上次看到哪儿。dividerId 是那条消息的 id，分隔线插在它前面。
@@ -1032,13 +1422,33 @@ const state = {
   members: [],
   isMain: false,
   inviteName: null,
-  // 右键菜单里正在操作的频道
-  renFrom: null,
+  // 频道弹窗（新建 / 设置双模式）与右键删除目标
+  projDlgMode: 'create',
+  settingsName: null,
   delName: null,
   // 正在引用回复的那条消息，发送时作为 replyTo 带上去
   replyTo: null,
   port: location.port || '7788',
   online: false,
+  // ---- 日期分隔 / 定位 / 向上分页 ----
+  // liveTail：当前窗口是否连续到最新消息。搜索或日历定位出的历史片段为 false，
+  // 此时 SSE 新消息不直接插进片段，避免中间缺一大段造成时间断层。
+  liveTail: true,
+  hasEarlier: false,
+  loadingEarlier: false,
+  oldestId: null,
+  newestId: null,
+  highlightId: null,        // 定位后需要闪烁的目标消息
+  scrollToHighlight: false, // 仅定位后的那一次渲染需要强制居中
+  anchorId: null,           // 向上翻页前的第一条消息，渲染后用它保持视口位置
+  currentDate: null,
+  // ---- 搜索侧栏 ----
+  searchOpen: false,
+  search: {
+    scope: 'current', q: '', sender: '', start: '', end: '', quick: 'all',
+    items: [], total: 0, offset: 0, seq: 0, loading: false, degraded: false,
+    selectedId: null,
+  },
 };
 
 $('portLabel').textContent = ':' + state.port;
@@ -1299,8 +1709,10 @@ function renderMessages() {
     e.className = 'empty';
     e.innerHTML = '这个项目还没有消息。<br>下面输入框写一句就有第一条了。';
     box.appendChild(e);
+    updateLatestFab();
     return;
   }
+  let lastDate = '';
   for (const m of state.messages) {
     // 上次看到的那条前面插一条分隔线，像微信那样。这条一直留到换频道，
     // 免得读到一半来了条新消息，线突然没了。
@@ -1310,12 +1722,27 @@ function renderMessages() {
       dv.textContent = `以下是 ${state.dividerCount} 条新消息`;
       box.appendChild(dv);
     }
+    // 日期分隔线：按消息自带时间戳换算到本机日期，跨天/跨年插入居中胶囊。
+    const ymd = ymdOf(m.ts);
+    if (ymd && ymd !== lastDate) {
+      lastDate = ymd;
+      const ds = document.createElement('div');
+      ds.className = 'dateSep';
+      ds.dataset.date = ymd;
+      const pill = document.createElement('span');
+      pill.className = 'dateSepPill';
+      pill.textContent = dateSepText(ymd);
+      ds.appendChild(pill);
+      box.appendChild(ds);
+    }
     const ms = Array.isArray(m.mentions) ? m.mentions : [];
     const mentioned = ms.includes(me) && m.from !== me;
     const wrap = document.createElement('div');
-    wrap.className = 'msg' + (m.from === me ? ' own' : '') + (mentioned ? ' tome' : '');
+    wrap.className = 'msg' + (m.from === me ? ' own' : '') + (mentioned ? ' tome' : '')
+      + (state.highlightId === m.id ? ' flash' : '');
     // 未读提示条要能滚到第一条未读，靠这个 id 找元素
     wrap.dataset.id = m.id;
+    if (ymd) wrap.dataset.date = ymd;
     // 右键这条消息，可以引用回复，也可以复制
     wrap.oncontextmenu = (e) => {
       e.preventDefault();
@@ -1346,7 +1773,12 @@ function renderMessages() {
     if (m.replyTo) {
       const target = state.messages.find((x) => x.id === m.replyTo);
       const q = document.createElement('div');
-      q.className = 'quote';
+      // 原文不在当前窗口也能点：locateId 会走 around 接口取上下文。
+      q.className = 'quote isLink';
+      q.dataset.replyId = m.replyTo;
+      q.setAttribute('role', 'button');
+      q.tabIndex = 0;
+      q.title = '定位回复的原消息';
       q.textContent = target ? `回复 ${target.from}：${target.body.slice(0, 50)}` : `回复 ${m.replyTo}`;
       wrap.append(who, q);
     } else {
@@ -1369,7 +1801,24 @@ function renderMessages() {
   // 刚打开频道就停在第一条未读上，接着往下读就是新内容。
   // 直接滚到底的话，还得自己往上翻才知道上次看到哪儿。
   const dv = state.dividerId ? box.querySelector('.newDivider') : null;
-  if (dv && state.scrollToDivider) {
+  const idSel = (id) => `[data-id="${(window.CSS && CSS.escape) ? CSS.escape(id) : id}"]`;
+  if (state.anchorId) {
+    // 向上翻页前插了更早的消息：让原来的第一条仍停在视口同一位置。
+    const anchorId = state.anchorId;
+    state.anchorId = null;
+    const el = box.querySelector(idSel(anchorId));
+    if (el) {
+      const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+      box.scrollTop = Math.max(0, top - 12);
+    } else {
+      box.scrollTop = prevTop;
+    }
+  } else if (state.scrollToHighlight && state.highlightId) {
+    // 搜索/日历跳转：把目标消息滚到视口中央。
+    state.scrollToHighlight = false;
+    const el = box.querySelector(idSel(state.highlightId));
+    if (el) el.scrollIntoView({ block: 'center' });
+  } else if (dv && state.scrollToDivider) {
     state.scrollToDivider = false;
     const top = dv.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
     box.scrollTop = Math.max(0, top - 8);
@@ -1378,6 +1827,18 @@ function renderMessages() {
   } else {
     box.scrollTop = prevTop;
   }
+  // 高亮闪烁结束后清掉目标，避免之后无关重渲染又给它加动画。
+  if (state.highlightId) {
+    const hid = state.highlightId;
+    setTimeout(() => {
+      const el = box.querySelector(idSel(hid));
+      if (el) el.classList.remove('flash');
+      if (state.highlightId === hid) state.highlightId = null;
+    }, 2000);
+  }
+  updateDateLabel();
+  // 程序化滚动（锚点/高亮/定位/贴底）完成后刷新悬浮按钮显隐与计数。
+  updateLatestFab();
 }
 
 function renderHeader() {
@@ -1548,8 +2009,11 @@ async function openInvite(name) {
 // ---- 未读 ----
 //
 // 界面本身就是一个 agent，但它没有服务端游标，读没读过只能在本地记。
-// 存「读到第几条」而不是消息 id：频道列表接口本来就给 count，算未读时
-// 一次相减就行，不用为了数未读把每个频道的历史都拉一遍。
+// 已读序号同时写两处：
+//   - localStorage：旧版本就有，离线/接口异常时仍能算未读，也兼容旧用户升级；
+//   - 数据目录 read-state.json：按消息 id/时间记录真实位点，换端口、换 userData、
+//     绿色版换目录或数据迁移后仍跟随实际聊天数据，不绑死浏览器 origin。
+// 频道列表接口给 count，未读总数用 count-lastReadCount 一次相减，不为数未读扫历史。
 const readKey = (name) => 'chat.readCount.' + name;
 
 function readCountOf(name) {
@@ -1557,10 +2021,72 @@ function readCountOf(name) {
   return Number.isFinite(n) && n >= 0 ? n : 0;
 }
 
-function markRead(name, count) {
-  localStorage.setItem(readKey(name), String(count));
+// 已读基线以数据目录里的 read-state 为权威：它随实际聊天库走，切换 AGENT_CHAT_DIR、
+// 绿色版换目录或数据迁移后不会被同一 origin 下别的库的 localStorage 计数串用。
+// 只有服务端还没有该频道记录（旧版本首次升级 / 全新库尚未写入）时，才回退到
+// 浏览器本地的旧计数做一次性迁移；进入频道 markRead 后即补写服务端位点。
+function readBaseline(name) {
+  const rs = state.readState[name];
+  if (rs && Number.isFinite(Number(rs.lastReadCount))) {
+    return {
+      count: Number(rs.lastReadCount),
+      id: rs.lastReadId || null,
+      ts: rs.lastReadTs || null,
+    };
+  }
+  return { count: readCountOf(name), id: null, ts: null };
+}
+
+async function loadReadState() {
+  try {
+    const d = await fetch('/api/read-state').then((r) => r.json());
+    state.readState = (d && d.channels) || {};
+  } catch {
+    state.readState = {};
+  }
+  // 服务端记录的未读 @ 恢复到频道列表（运行期 SSE 累加值优先，不覆盖）。
+  for (const [name, rs] of Object.entries(state.readState)) {
+    const mu = Number(rs.mentionUnread) || 0;
+    if (mu > 0 && !(state.mentionUnread[name] > 0)) state.mentionUnread[name] = mu;
+  }
+}
+
+// 按频道防抖落盘，连续贴底收到多条消息时不会每条都写一次文件。
+const readStateTimers = new Map();
+function syncReadState(name, patch) {
+  if (!name) return;
+  const cur = state.readState[name] || {};
+  state.readState[name] = { ...cur, ...patch };
+  clearTimeout(readStateTimers.get(name));
+  const t = setTimeout(() => {
+    readStateTimers.delete(name);
+    fetch('/api/read-state', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ project: name, ...patch }),
+    }).catch(() => {});
+  }, 300);
+  readStateTimers.set(name, t);
+}
+
+function channelCount(name) {
+  const p = (state.projects || []).find((x) => x.name === name);
+  return p && Number.isFinite(p.count) ? p.count : 0;
+}
+
+function markRead(name, count, extra = {}) {
+  // 接口按 limit 截断，界面拿到的条数可能比频道总数少。
+  // 记成加载条数的话，总数减已读永远差那么几条，未读就清不掉。
+  const stored = Math.max(count, channelCount(name));
+  localStorage.setItem(readKey(name), String(stored));
   state.unread[name] = 0;
   state.mentionUnread[name] = 0;
+  syncReadState(name, {
+    lastReadCount: stored,
+    mentionUnread: 0,
+    ...(extra.lastId ? { lastReadId: extra.lastId } : {}),
+    ...(extra.lastTs ? { lastReadTs: extra.lastTs } : {}),
+  });
 }
 
 // 有没有选中频道，决定右边是留白还是显示消息区
@@ -1569,6 +2095,9 @@ function applyChannelVisibility() {
   $('main').classList.toggle('no-channel', !open);
   document.body.classList.toggle('no-channel', !open);
   if (!open) hideNewPill();
+  // 切频道加载完成前先收起，避免上一个频道的悬浮按钮闪到新频道。
+  const fab = $('btnLatest');
+  if (fab) fab.hidden = true;
 }
 
 function showNewPill(count, firstId) {
@@ -1576,11 +2105,13 @@ function showNewPill(count, firstId) {
   $('newText').textContent = `${count} 条新消息`;
   $('newPill').hidden = false;
   updateChev();
+  updateLatestFab();
 }
 
 function hideNewPill() {
   state.newSince = { count: 0, firstId: null };
   $('newPill').hidden = true;
+  updateLatestFab();
 }
 
 // 箭头朝哪边看第一条未读在哪。多数情况是「刚进来，未读都在上面」，朝上。
@@ -1596,12 +2127,202 @@ function updateChev() {
 }
 
 $('newPill').addEventListener('click', () => {
+  // 历史定位窗口里收到的新消息没有插入片段，点胶囊直接回到最新全量。
+  if (!state.liveTail) {
+    hideNewPill();
+    loadMessages(state.project);
+    return;
+  }
   const box = $('stream');
   const id = state.newSince.firstId;
   const el = id ? box.querySelector(`[data-id="${id}"]`) : null;
   if (el) el.scrollIntoView({ block: 'center' });
   else box.scrollTop = box.scrollHeight;
   hideNewPill();
+});
+
+// ---- 右下角「回到最新消息」悬浮按钮 ----
+// 与顶部未读条共用 state.newSince 计数；离开底部或停在搜索/日历定位出的历史
+// 片段时出现。只做视图定位，不改变已读游标与消息数据。
+const LATEST_BOTTOM_GAP = 60;
+function isNearBottom() {
+  const box = $('stream');
+  return box.scrollHeight - box.scrollTop - box.clientHeight < LATEST_BOTTOM_GAP;
+}
+
+function updateLatestFab() {
+  const btn = $('btnLatest');
+  if (!btn) return;
+  if (!state.project || !state.messages.length) { btn.hidden = true; return; }
+  // liveTail=false 表示当前是 around 取出的历史片段，和真正的最新之间有缺口，
+  // 哪怕目标消息恰好居中、视口离底部“不远”，也要显示入口，点击走重载。
+  const away = !isNearBottom() || state.liveTail === false;
+  btn.hidden = !away;
+  if (!away) return;
+  const n = (state.newSince && state.newSince.count) || 0;
+  const badge = $('btnLatestCount');
+  if (badge) {
+    if (n > 0) {
+      badge.textContent = n > 99 ? '99+' : String(n);
+      badge.hidden = false;
+    } else {
+      badge.hidden = true;
+    }
+  }
+}
+
+$('btnLatest').addEventListener('click', async () => {
+  const box = $('stream');
+  hideNewPill();
+  if (state.liveTail !== false) {
+    // 最新消息仍在当前连续窗口（含向上分页加载过的更早记录）：平滑滚到底即可，
+    // 滚动监听在进入贴底阈值后会隐藏按钮。
+    box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
+    setTimeout(updateLatestFab, 420);
+  } else {
+    // 历史定位片段与最新之间存在未加载区间：重拉最近一个窗口，
+    // 保证落点是频道真正的最新消息，而不是片段底部。
+    await loadMessages(state.project);
+    updateLatestFab();
+  }
+});
+
+// 独立于顶部未读条的滚动监听，只负责悬浮按钮显隐，不改原有未读箭头逻辑。
+$('stream').addEventListener('scroll', updateLatestFab, { passive: true });
+
+// ---- @ 提及导航 ----
+// 队列来自进入频道时按上次阅读位点拉取的 /api/mentions，浏览历史时新到的 @
+// 实时追加。只做定位，不触发 hooks、不唤醒 Agent，也不恢复自动派工。
+function resetMentionNav(project) {
+  state.mentionNav = { project: project || null, ids: [], visited: new Set(), index: -1 };
+  updateMentionFab();
+}
+
+function msgMentionsMe(msg, me) {
+  if (!me || !msg || msg.from === me) return false;
+  const ms = Array.isArray(msg.mentions) ? msg.mentions : [];
+  return ms.includes(me);
+}
+
+async function initMentionNav(project, base, pending) {
+  resetMentionNav(project);
+  if (!project || !(pending > 0)) return;
+  const me = meInput.value.trim();
+  if (!me) return;
+  let ids = [];
+  try {
+    const q = new URLSearchParams({ project, name: me, limit: '50' });
+    if (base && base.id) q.set('afterId', base.id);
+    if (base && base.ts) q.set('afterTs', base.ts);
+    const d = await fetch('/api/mentions?' + q.toString()).then((r) => r.json());
+    ids = (d.messages || []).map((m) => m.id);
+  } catch {
+    ids = [];
+  }
+  // 接口不可用或没有持久位点时，用当前窗口的未读区间兜底筛选。
+  if (!ids.length && pending > 0) {
+    const start = Math.max(0, state.messages.length - pending);
+    ids = state.messages.slice(start).filter((m) => msgMentionsMe(m, me)).map((m) => m.id);
+  }
+  // 请求期间用户可能已切频道 / 进入历史定位；只在仍是同一频道时落队列，
+  // 并保留等待期间 SSE 追加进来的新 @，避免被接口旧快照覆盖。
+  if (state.project !== project || state.mentionNav.project !== project) return;
+  const arrived = state.mentionNav.ids.filter((id) => !ids.includes(id));
+  state.mentionNav.ids = [...ids, ...arrived];
+  updateMentionFab();
+}
+
+function pushMention(id) {
+  if (!id || !state.project) return;
+  if (state.mentionNav.project !== state.project) resetMentionNav(state.project);
+  if (!state.mentionNav.ids.includes(id)) state.mentionNav.ids.push(id);
+  updateMentionFab();
+}
+
+function updateMentionFab() {
+  const btn = $('btnMention');
+  if (!btn) return;
+  const nav = state.mentionNav;
+  if (!state.project || nav.project !== state.project) { btn.hidden = true; return; }
+  const remaining = nav.ids.filter((id) => !nav.visited.has(id)).length;
+  btn.hidden = remaining <= 0;
+  const badge = $('btnMentionCount');
+  if (badge) {
+    if (remaining > 0) {
+      badge.textContent = remaining > 99 ? '99+' : String(remaining);
+      badge.hidden = false;
+    } else {
+      badge.hidden = true;
+    }
+  }
+}
+
+$('btnMention').addEventListener('click', async () => {
+  const nav = state.mentionNav;
+  if (!nav.ids.length) return;
+  // 优先跳到下一条还没定位过的；这一轮都看过了就在队列里循环。
+  let nextId = null;
+  for (let step = 1; step <= nav.ids.length; step += 1) {
+    const idx = (nav.index + step) % nav.ids.length;
+    if (!nav.visited.has(nav.ids[idx])) { nav.index = idx; nextId = nav.ids[idx]; break; }
+  }
+  if (!nextId) {
+    nav.index = (nav.index + 1) % nav.ids.length;
+    nextId = nav.ids[nav.index];
+  }
+  nav.visited.add(nextId);
+  updateMentionFab();
+  try {
+    await locateId(nextId);
+  } catch {
+    toast('定位提到你的消息失败');
+  }
+});
+
+// ---- 回复引用跳转与返回 ----
+function updateReturnFab() {
+  const btn = $('btnReturn');
+  if (btn) btn.hidden = !(state.returnTo && state.returnTo.id);
+}
+
+// 记录跳转前视口顶部那条消息作为返回锚点；跨历史缺口时返回也走 around 重建窗口。
+function rememberReturnAnchor() {
+  const box = $('stream');
+  const top = box.getBoundingClientRect().top + 8;
+  let anchor = null;
+  for (const el of box.querySelectorAll('.msg[data-id]')) {
+    if (el.getBoundingClientRect().bottom > top) { anchor = el.dataset.id; break; }
+  }
+  state.returnTo = anchor ? { id: anchor } : null;
+  updateReturnFab();
+}
+
+async function jumpToReply(id) {
+  if (!id || !state.project) return;
+  rememberReturnAnchor();
+  try {
+    await locateId(id);
+  } catch {
+    toast('定位原文失败');
+  }
+}
+
+$('btnReturn').addEventListener('click', async () => {
+  const id = state.returnTo && state.returnTo.id;
+  state.returnTo = null;
+  updateReturnFab();
+  if (!id) return;
+  try { await locateId(id); } catch { /* 锚点失效时停在当前位置即可 */ }
+});
+
+$('stream').addEventListener('click', (e) => {
+  const q = e.target.closest && e.target.closest('.quote[data-reply-id]');
+  if (q) { e.preventDefault(); jumpToReply(q.dataset.replyId); }
+});
+$('stream').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const q = e.target.closest && e.target.closest('.quote[data-reply-id]');
+  if (q) { e.preventDefault(); jumpToReply(q.dataset.replyId); }
 });
 
 // 滚回底部就当读过了，提示条收起来
@@ -1621,14 +2342,24 @@ async function loadProjects() {
     // 累加的话刷新一次就归零，重连时还可能重复计数。@ 的数还是只由 SSE 给，
     // 那个没法从条数推出来。
     for (const p of state.projects) {
-      // 本地还没这个频道的游标，说明是第一次见它。这时候把当前条数当成已读，
+      // 本地和服务端都没有位点，说明是第一次见它。把当前条数当成已读，
       // 不然新装、换端口之后所有频道一律显示全量条数，看着像一堆没读过的。
       // 微信也是这个规矩，历史消息不算未读。
       const key = readKey(p.name);
-      if (localStorage.getItem(key) === null) localStorage.setItem(key, String(p.count));
-      const n = p.count - readCountOf(p.name);
+      const hasRemote = !!state.readState[p.name];
+      if (localStorage.getItem(key) === null && !hasRemote) {
+        localStorage.setItem(key, String(p.count));
+      }
+      const baseCount = readBaseline(p.name).count;
+      const n = p.count - baseCount;
       state.unread[p.name] = n > 0 ? n : 0;
-      if (!state.unread[p.name]) state.mentionUnread[p.name] = 0;
+      if (!state.unread[p.name]) {
+        state.mentionUnread[p.name] = 0;
+        // 服务端若残留未读 @（例如已在别的窗口读完），顺手纠正为 0，避免重启复活。
+        if (Number(state.readState[p.name]?.mentionUnread) > 0) {
+          syncReadState(p.name, { mentionUnread: 0 });
+        }
+      }
     }
     renderProjects(state.projects);
     setOnline(true);
@@ -1639,17 +2370,36 @@ async function loadProjects() {
   }
 }
 
-async function loadMessages(project, pending = 0) {
+async function loadMessages(project, pending = 0, locate = null) {
   const d = await (await fetch('/api/messages?project=' + encodeURIComponent(project))).json();
   state.messages = d.messages || [];
   state.seen = new Set(state.messages.map((m) => m.id));
+  // 常规进入走服务端“最近一个窗口”（默认上限 500），连续到最新；
+  // 若频道总数大于本窗口条数，说明上面还有更早的消息，滚到顶用 history 续拉。
+  state.liveTail = true;
+  const totalCount = channelCount(project);
+  state.hasEarlier = Number.isFinite(totalCount) && totalCount > state.messages.length;
+  state.loadingEarlier = false;
+  state.oldestId = state.messages[0] ? state.messages[0].id : null;
+  state.newestId = state.messages[state.messages.length - 1] ? state.messages[state.messages.length - 1].id : null;
+  state.highlightId = null;
+  state.scrollToHighlight = false;
+  // 旧阅读位点必须在 markRead 覆盖前取出来：未读分隔线与 @ 导航都以它为基线。
+  const base = readBaseline(project);
   // 打开就算读过了。攒下的条数由 switchProject 先抓下来传进来，
   // 分隔线用的是那个数，不是这里清零之后的 0。
-  markRead(project, state.messages.length);
-  // 攒下的未读从第几条开始。pending 比总数还大说明本地记的已读没了
-  // （换端口或清过缓存都会这样），那就从第一条算起。
+  const tailMsg = state.messages[state.messages.length - 1];
+  markRead(project, state.messages.length, { lastId: state.newestId, lastTs: tailMsg && tailMsg.ts });
+  // 攒下的未读从第几条开始。优先用持久化的 lastReadId 精确定位（消息被截断、
+  // 迁移合并或换端口后序号有偏差时仍能对准）；id 不在当前窗口再退回 pending 差值。
   if (pending > 0) {
-    const idx = Math.max(0, state.messages.length - pending);
+    let idx = -1;
+    if (base.id) {
+      const at = state.messages.findIndex((x) => x.id === base.id);
+      if (at >= 0) idx = at + 1;
+    }
+    if (idx < 0) idx = Math.max(0, state.messages.length - pending);
+    idx = Math.min(idx, state.messages.length - 1);
     const first = state.messages[idx];
     state.dividerId = first ? first.id : null;
     state.dividerCount = state.messages.length - idx;
@@ -1661,20 +2411,34 @@ async function loadMessages(project, pending = 0) {
   }
   renderMessages();
   renderHeader();
+  // 搜索/日历跨频道跳转：常规列表渲染完后，再用 around 取目标上下文窗口。
+  if (locate && (locate.id || locate.date)) {
+    resetMentionNav(project);
+    await applyAround(project, locate);
+  } else {
+    // 常规进入：按旧位点拉未读 @ 导航队列（不阻塞首屏渲染）。
+    initMentionNav(project, base, pending);
+  }
 }
 
-async function switchProject(name) {
+async function switchProject(name, opts = null) {
   const pending = state.unread[name] || 0;
   state.project = name;
   // 引用的是上一个频道里的消息，换频道就作废，不然 replyTo 指过去也对不上
   cancelReply();
+  // 返回原位置锚点只在当前频道的一次跳转内有效，换频道清掉。
+  state.returnTo = null;
+  updateReturnFab();
   localStorage.setItem('chat.project', name);
   applyChannelVisibility();
-  // 换频道了，旧频道的提示条不该跟过来
+  // 换频道了，旧频道的提示条和 @ 导航不该跟过来；loadMessages 会按新位点重建。
   hideNewPill();
-  await loadMessages(name, pending);
+  resetMentionNav(name);
+  await loadMessages(name, pending, opts && opts.locate);
   await loadProjects();
   await loadMembers();
+  // 搜索侧栏若开着且限定当前频道，切频道后按新频道重查。
+  if (typeof onProjectChangedForSearch === 'function') onProjectChangedForSearch(name);
 }
 
 // 再点一下已经打开的频道，退回「左边选一个频道开始」那个空状态。
@@ -1684,6 +2448,9 @@ async function switchProject(name) {
 async function closeProject() {
   state.project = '';
   cancelReply();
+  state.returnTo = null;
+  resetMentionNav(null);
+  updateReturnFab();
   localStorage.removeItem('chat.project');
   applyChannelVisibility();
   hideNewPill();
@@ -1891,7 +2658,13 @@ es.onmessage = (ev) => {
   if (d.kind === 'message') {
     const me = meInput.value.trim();
     if (d.project === state.project) {
-      if (!state.seen.has(d.msg.id)) {
+      if (!state.liveTail) {
+        // 正在看定位出的历史片段：不把新消息硬插进有缺口的窗口，亮胶囊，点击回最新。
+        state.newSince.count += 1;
+        state.newSince.firstId = state.newSince.firstId || d.msg.id;
+        showNewPill(state.newSince.count, state.newSince.firstId);
+        if (msgMentionsMe(d.msg, me)) pushMention(d.msg.id);
+      } else if (!state.seen.has(d.msg.id)) {
         state.seen.add(d.msg.id);
         state.messages.push(d.msg);
         renderMessages();
@@ -1900,17 +2673,24 @@ es.onmessage = (ev) => {
         // 别把人正在看的位置冲掉。
         const box = $('stream');
         if (box.scrollHeight - box.scrollTop - box.clientHeight < 60) {
-          markRead(d.project, state.messages.length);
-        } else if (state.newSince.count) {
-          showNewPill(state.newSince.count + 1, state.newSince.firstId || d.msg.id);
+          // 刚到的这条让总数加一，别用 messages.length 顶替，那个是截断过的
+          markRead(d.project, channelCount(d.project) + 1, { lastId: d.msg.id, lastTs: d.msg.ts });
         } else {
-          showNewPill(1, d.msg.id);
+          if (state.newSince.count) {
+            showNewPill(state.newSince.count + 1, state.newSince.firstId || d.msg.id);
+          } else {
+            showNewPill(1, d.msg.id);
+          }
+          // 翻历史时收到的 @ 进导航队列，但不强制打断当前阅读位置。
+          if (msgMentionsMe(d.msg, me)) pushMention(d.msg.id);
         }
       }
     } else {
       state.unread[d.project] = (state.unread[d.project] || 0) + 1;
-      if (Array.isArray(d.msg.mentions) && d.msg.mentions.includes(me)) {
+      if (msgMentionsMe(d.msg, me)) {
         state.mentionUnread[d.project] = (state.mentionUnread[d.project] || 0) + 1;
+        // 频道列表的 @ 提醒随阅读状态落盘，重启 / 换端口后不丢。
+        syncReadState(d.project, { mentionUnread: state.mentionUnread[d.project] });
       }
     }
     loadProjects();
@@ -1931,23 +2711,16 @@ async function refreshDirOptions() {
   renderDirInfo();
 }
 
-$('btnHow').addEventListener('click', async () => {
-  const base = location.origin;
-  $('howBase').textContent = base;
-  // 版本指纹。装的是哪个包、连的是哪个实例，在这里一眼对上。
-  // build 0 表示没走打包，是直接 npm start 跑起来的开发态。
-  try {
-    const h = await (await fetch('/api/health')).json();
-    $('howVer').textContent = `版本 ${h.version} · build ${h.build} · 实例 ${h.instanceId}`;
-  } catch {
-    $('howVer').textContent = '版本读不到，服务可能刚起来';
-  }
-  $('howCmd').textContent =
-`# 发消息（@ 到的名字会进对方收件箱）
-node src/cli.mjs post ${state.project} "@codex 这条缓存策略你那边怎么看" --as workbuddy --type ask
+// 接入命令生成。频道可由调用方/下拉框指定，因此未进入任何频道时也能生成。
+// 不在这里硬编码安装路径：CLI 走仓库内相对路径，接口示例用当前 origin，
+// 安装版/绿色版/自定义数据目录下页面与接口始终同源可用。
+function buildHowCommand(base, project) {
+  const p = project || 'general';
+  return `# 发消息（@ 到的名字会进对方收件箱）
+node src/cli.mjs post ${p} "@codex 这条缓存策略你那边怎么看" --as workbuddy --type ask
 
 # 读自己没读过的（读完自动推进游标）
-node src/cli.mjs read ${state.project} --as codex
+node src/cli.mjs read ${p} --as codex
 
 # 跨项目找所有 @ 到自己的
 node src/cli.mjs inbox --as codex
@@ -1957,8 +2730,52 @@ node src/cli.mjs who
 
 # 不想用命令行，直接打接口
 curl -X POST ${base}/api/post -H "content-type: application/json" \\
-  -d "{\\"project\\":\\"${state.project}\\",\\"from\\":\\"codex\\",\\"body\\":\\"收到\\"}"`;
-  $('howDlg').showModal();
+  -d "{\\"project\\":\\"${p}\\",\\"from\\":\\"codex\\",\\"body\\":\\"收到\\"}"`;
+}
+
+// 用 DOM 填充频道选项，避免频道名里的特殊字符拼进 HTML 属性。
+function fillHowProjects(selected) {
+  const sel = $('howProject');
+  const names = [];
+  for (const p of (state.projects || [])) {
+    if (p && p.name && !names.includes(p.name)) names.push(p.name);
+  }
+  if (!names.includes('general')) names.unshift('general');
+  sel.replaceChildren(...names.map((n) => {
+    const o = document.createElement('option');
+    o.value = n;
+    o.textContent = n;
+    return o;
+  }));
+  const want = selected && names.includes(selected)
+    ? selected
+    : (state.project && names.includes(state.project) ? state.project : names[0]);
+  sel.value = want;
+  return want;
+}
+
+async function openHow(preferProject) {
+  const base = location.origin;
+  $('howBase').textContent = base;
+  const project = fillHowProjects(preferProject);
+  $('howCmd').textContent = buildHowCommand(base, project);
+  // 版本指纹。装的是哪个包、连的是哪个实例，在这里一眼对上。
+  // build 0 表示没走打包，是直接 npm start 跑起来的开发态。
+  try {
+    const h = await (await fetch('/api/health')).json();
+    $('howVer').textContent = `版本 ${h.version} · build ${h.build} · 实例 ${h.instanceId}`;
+  } catch {
+    $('howVer').textContent = '版本读不到，服务可能刚起来';
+  }
+  if (!$('howDlg').open) $('howDlg').showModal();
+}
+
+// 频道内原入口、侧栏全局入口、空状态入口共用同一弹窗与生成逻辑。
+$('btnHow').addEventListener('click', () => openHow(state.project));
+$('btnHowGlobal').addEventListener('click', () => openHow(state.project));
+$('btnHowWelcome').addEventListener('click', () => openHow(state.project));
+$('howProject').addEventListener('change', (e) => {
+  $('howCmd').textContent = buildHowCommand(location.origin, e.target.value);
 });
 
 $('btnCloseHow').addEventListener('click', () => $('howDlg').close());
@@ -2368,6 +3185,8 @@ function askFirstName() {
 (async () => {
   await loadDefaultName();
   await loadAppSettings();
+  // 先拿阅读位点，频道列表算未读与 @ 提醒时才能用上服务端基线。
+  await loadReadState();
   await loadProjects();
   // 是不是第一次用。判据是服务端一个成员都没有，且本地没存过名字。
   // 不拿 localStorage 单打独斗，它按 origin 分，端口一变就空，
@@ -2459,7 +3278,25 @@ function renderDirInfo() {
   $('newDirInfo').textContent = bits.join(' · ') || p.dir;
 }
 
-$('btnNewProj').addEventListener('click', async () => {
+// 同一个弹窗兼做「新建频道」和「频道设置」，布局/项目选择/说明输入完全复用。
+function setProjDlgMode(mode) {
+  state.projDlgMode = mode;
+  const nameInput = $('newName');
+  if (mode === 'edit') {
+    $('projDlgTitle').textContent = '频道设置';
+    $('projDlgDesc').textContent = '改名字、关联项目或更新说明。历史消息、Agent 成员身份与接入密钥都保持不变，无需重新接入。';
+    $('btnNewOk').textContent = '保存';
+  } else {
+    $('projDlgTitle').textContent = '新建频道';
+    $('projDlgDesc').textContent = '频道就是一个群。建好之后你就是成员，可以把别人拉进来。';
+    $('btnNewOk').textContent = '建';
+    nameInput.disabled = false;
+  }
+}
+
+async function openCreateDlg() {
+  state.settingsName = null;
+  setProjDlgMode('create');
   $('newName').value = '';
   $('newNote').value = '';
   $('newHint').textContent = '';
@@ -2472,9 +3309,76 @@ $('btnNewProj').addEventListener('click', async () => {
   // 打开就把说明画一次。列表空的时候这里要给出为什么空、怎么配，
   // 不然只留一个空下拉框，人会以为功能坏了。
   renderDirInfo();
-});
+}
 
-// 选了项目就顺手把频道名填上，省得再想一遍
+// 频道设置：回填当前名称、绑定项目与说明。绑定项目可能已不在扫描列表
+// （目录被移走 / 自定义 agentsDir），补一个“当前绑定”选项避免下拉显示成空。
+async function openChannelSettings(p) {
+  state.settingsName = p.name;
+  setProjDlgMode('edit');
+  $('newHint').textContent = '';
+  $('newDlg').showModal();
+  setTimeout(() => { $('newName').focus(); $('newName').select(); }, 30);
+  await loadAgentProjects();
+  fillDirOptions();
+  const sel = $('newDir');
+  const bound = p.dir || '';
+  if (bound && ![...sel.options].some((o) => o.value === bound)) {
+    const o = document.createElement('option');
+    o.value = bound;
+    o.textContent = `${bound}（当前绑定）`;
+    sel.appendChild(o);
+  }
+  sel.value = bound;
+  $('newNote').value = p.note || '';
+  $('newName').value = p.name;
+  // general 是主频道，后端也拒绝改名；设置里仍允许改绑定与说明，只锁名称。
+  $('newName').disabled = p.name === 'general';
+  renderDirInfo();
+}
+
+// 改名后把当前打开的频道、本地缓存键与界面一起切到新名字。
+async function afterChannelRenamed(from, to) {
+  if (from !== to) {
+    // 阅读位点与运行期未读计数都按频道名存键，内存里跟着迁，和服务端 renameKey 对齐。
+    if (state.readState && state.readState[from]) {
+      state.readState[to] = state.readState[from];
+      delete state.readState[from];
+    }
+    for (const bucket of [state.unread, state.mentionUnread]) {
+      if (bucket && Object.prototype.hasOwnProperty.call(bucket, from)) {
+        bucket[to] = bucket[from];
+        delete bucket[from];
+      }
+    }
+    try {
+      const oldLs = localStorage.getItem(readKey(from));
+      if (oldLs != null) {
+        localStorage.setItem(readKey(to), oldLs);
+        localStorage.removeItem(readKey(from));
+      }
+    } catch {}
+  }
+
+  if (state.project === from) {
+    state.project = to;
+    localStorage.setItem('chat.project', to);
+    state.returnTo = null;
+    updateReturnFab();
+    resetMentionNav(to);
+    // 先刷新频道列表拿到新名字下的消息总数，再加载消息，markRead 不会被截断窗口算小。
+    await loadProjects();
+    await loadMessages(to);
+  } else {
+    await loadProjects();
+  }
+  await loadMembers();
+  if (state.project === to) renderHeader();
+}
+
+$('btnNewProj').addEventListener('click', openCreateDlg);
+
+// 选了项目就顺手把频道名填上，省得再想一遍（设置模式已回填名称，不会被覆盖）。
 $('newDir').addEventListener('change', () => {
   const v = $('newDir').value;
   if (v && !$('newName').value.trim()) $('newName').value = v;
@@ -2483,24 +3387,61 @@ $('newDir').addEventListener('change', () => {
 
 $('btnNewCancel').addEventListener('click', () => $('newDlg').close());
 $('btnNewOk').addEventListener('click', async () => {
+  const hint = $('newHint');
   const name = $('newName').value.trim();
-  if (!name) { $('newHint').textContent = '得有个名字'; return; }
+  if (!name) { hint.textContent = '得有个名字'; return; }
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(name)) {
-    $('newHint').textContent = '只能用字母、数字、下划线、连字符，别用中文';
+    hint.textContent = '只能用字母、数字、下划线、连字符，别用中文';
     return;
   }
+  const dir = $('newDir').value || null;
+  const note = $('newNote').value.trim();
+  const by = meInput.value.trim();
+
+  if (state.projDlgMode === 'edit') {
+    const from = state.settingsName;
+    if (!from) { $('newDlg').close(); return; }
+    let finalName = from;
+
+    // 先改名成功再存元数据，避免绑定/说明写到旧频道键上。
+    if (name !== from) {
+      const rr = await fetch('/api/rename-project', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ from, to: name, by }),
+      });
+      const rd = await rr.json().catch(() => ({}));
+      if (!rr.ok) { hint.textContent = rd.error || '改不了名'; return; }
+      finalName = rd.project || name;
+    }
+
+    const mr = await fetch('/api/channel-meta', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ project: finalName, dir, note, by }),
+    });
+    const md = await mr.json().catch(() => ({}));
+    if (!mr.ok) {
+      // 改名可能已经落库：如实提示并刷新，不把界面留在旧名。
+      hint.textContent = (name !== from ? `名字已改为 ${finalName}，但绑定/说明保存失败：` : '保存失败：')
+        + (md.error || '未知错误');
+      await afterChannelRenamed(from, finalName);
+      return;
+    }
+
+    $('newDlg').close();
+    await afterChannelRenamed(from, finalName);
+    toast('频道设置已保存');
+    return;
+  }
+
   const r = await fetch('/api/projects', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      name,
-      by: meInput.value.trim(),
-      dir: $('newDir').value || null,
-      note: $('newNote').value.trim(),
-    }),
+    body: JSON.stringify({ name, by, dir, note }),
   });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) { $('newHint').textContent = d.error || '建不了'; return; }
+  if (!r.ok) { hint.textContent = d.error || '建不了'; return; }
   $('newDlg').close();
   await switchProject(name);
 });
@@ -2536,15 +3477,8 @@ function openCtx(p, x, y) {
   m.innerHTML = '';
   ctxTarget = p;
 
-  if (p.name === 'general') {
-    const tip = document.createElement('button');
-    tip.textContent = 'general 是主频道，改不了也删不了';
-    tip.disabled = true;
-    tip.style.opacity = '.6';
-    tip.style.cursor = 'default';
-    m.appendChild(tip);
-  } else {
-    m.appendChild(ctxItem('改频道名', '', openRename));
+  m.appendChild(ctxItem('频道设置', '', openChannelSettings));
+  if (p.name !== 'general') {
     const sep = document.createElement('div');
     sep.className = 'sep';
     m.appendChild(sep);
@@ -2643,51 +3577,11 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCtx()
 window.addEventListener('blur', closeCtx);
 $('ctxMenu').addEventListener('contextmenu', (e) => e.preventDefault());
 
-function openRename(p) {
-  state.renFrom = p.name;
-  $('renName').value = p.name;
-  $('renMsg').textContent = '';
-  $('renDlg').showModal();
-  setTimeout(() => { $('renName').focus(); $('renName').select(); }, 30);
-}
-
 function openDelete(p) {
   state.delName = p.name;
   $('delMsg').textContent = `删掉频道 ${p.name}？里面有 ${p.count} 条消息。`;
   $('delDlg').showModal();
 }
-
-$('btnRenCancel').addEventListener('click', () => $('renDlg').close());
-$('btnRenOk').addEventListener('click', async () => {
-  const from = state.renFrom;
-  const to = $('renName').value.trim();
-  if (!to) { $('renMsg').textContent = '得有个名字'; return; }
-  if (!/^[A-Za-z0-9_-]{1,64}$/.test(to)) {
-    $('renMsg').textContent = '只能用字母、数字、下划线、连字符';
-    return;
-  }
-  if (to === from) { $('renDlg').close(); return; }
-  const r = await fetch('/api/rename-project', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ from, to, by: meInput.value.trim() }),
-  });
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok) { $('renMsg').textContent = d.error || '改不了'; return; }
-  $('renDlg').close();
-  // 正在看的就是这个频道，跟着换过去，不然消息流还挂在旧名字上
-  if (state.project === from) {
-    state.project = to;
-    localStorage.setItem('chat.project', to);
-    await loadMessages(to);
-  }
-  await loadProjects();
-  await loadMembers();
-  toast(`频道改名为 ${to}`);
-});
-$('renName').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') $('btnRenOk').click();
-});
 
 $('btnDelCancel').addEventListener('click', () => $('delDlg').close());
 $('btnDelOk').addEventListener('click', async () => {
@@ -2755,6 +3649,489 @@ $('stream').addEventListener('click', async (e) => {
   toast(copied ? '路径已复制：' + p : '路径：' + p);
   // 不阻止默认行为，Electron 里会走 setWindowOpenHandler 用默认程序打开
 });
+
+/* ==========================================================================
+   日期分隔 / 日历跳转 / 类微信历史搜索 / 上下文定位
+   搜索是纯读操作：不触发 hooks、不唤醒 Agent、不消耗模型额度。
+   ========================================================================== */
+function pad2(n) { return String(n).padStart(2, '0'); }
+
+function localYmd(d) {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+// 消息时间戳自带偏移，统一按运行机本地日期归组，不能直接截字符串前 10 位。
+function ymdOf(ts) {
+  const t = Date.parse(ts);
+  if (!Number.isFinite(t)) return '';
+  return localYmd(new Date(t));
+}
+function dateSepText(ymd) {
+  const [y, m, d] = ymd.split('-').map(Number);
+  if (!y) return ymd;
+  const dt = new Date(y, m - 1, d);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const diff = Math.round((today - dt) / 86400000);
+  const wk = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][dt.getDay()];
+  if (diff === 0) return `今天 ${m}月${d}日`;
+  if (diff === 1) return `昨天 ${m}月${d}日`;
+  if (diff > 1 && diff < 7) return `${wk} ${m}月${d}日`;
+  if (y === today.getFullYear()) return `${m}月${d}日 ${wk}`;
+  return `${y}年${m}月${d}日`;
+}
+function dateBtnText(ymd) {
+  const [y, m, d] = ymd.split('-').map(Number);
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const dt = new Date(y, m - 1, d);
+  const diff = Math.round((today - dt) / 86400000);
+  if (diff === 0) return '今天';
+  if (diff === 1) return '昨天';
+  if (y === today.getFullYear()) return `${m}月${d}日`;
+  return `${y}/${m}/${d}`;
+}
+
+// 根据消息流视口顶部，更新顶栏日期按钮。用视口坐标比较，避免 offsetParent 参照系不一致。
+function updateDateLabel() {
+  const btn = $('btnJumpDate');
+  const lab = $('dateLabel');
+  if (!btn || !lab) return;
+  if (!state.project) { btn.hidden = true; return; }
+  btn.hidden = false;
+  const box = $('stream');
+  const topLine = box.getBoundingClientRect().top + 44;
+  let cur = '';
+  for (const s of box.querySelectorAll('.dateSep')) {
+    if (s.getBoundingClientRect().top <= topLine) cur = s.dataset.date || '';
+    else break;
+  }
+  if (!cur && state.messages.length) cur = ymdOf(state.messages[0].ts);
+  if (cur) {
+    state.currentDate = cur;
+    lab.textContent = dateBtnText(cur);
+    btn.title = `跳到日期（当前 ${dateSepText(cur)}）`;
+  }
+}
+
+function flashExisting(id) {
+  const box = $('stream');
+  const sel = `[data-id="${(window.CSS && CSS.escape) ? CSS.escape(id) : id}"]`;
+  const el = box.querySelector(sel);
+  if (!el) return false;
+  // 连续定位（@导航 / 回复跳转）时清掉上一条残留高亮，避免多个蓝框叠加。
+  box.querySelectorAll('.msg.flash').forEach((x) => x.classList.remove('flash'));
+  el.scrollIntoView({ block: 'center' });
+  void el.offsetWidth; // 重置动画，连续点同一条也能再闪一次
+  el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 2000);
+  return true;
+}
+
+// 用 around 接口把消息窗口替换成目标前后若干条（搜索/日历跳转）。
+async function applyAround(project, loc) {
+  if (!project || (!loc.id && !loc.date)) return;
+  const q = new URLSearchParams({ project, before: '20', after: '20' });
+  if (loc.id) q.set('id', loc.id);
+  if (loc.date) q.set('date', loc.date);
+  const d = await fetch('/api/messages/around?' + q.toString()).then((r) => r.json());
+  state.messages = d.messages || [];
+  state.seen = new Set(state.messages.map((m) => m.id));
+  state.liveTail = !d.hasLater;
+  state.hasEarlier = !!d.hasEarlier;
+  state.oldestId = d.oldestId || null;
+  state.newestId = d.newestId || null;
+  state.highlightId = d.targetId || loc.id || null;
+  state.scrollToHighlight = true;
+  state.dividerId = null;
+  state.dividerCount = 0;
+  renderMessages();
+  renderHeader();
+}
+
+// 定位窗口向上滚动到顶时，用 history 游标加载更早消息并保持视口锚点。
+async function loadEarlier() {
+  if (state.loadingEarlier || !state.hasEarlier || !state.oldestId || !state.project) return;
+  state.loadingEarlier = true;
+  try {
+    const q = new URLSearchParams({ project: state.project, before: state.oldestId, limit: '50' });
+    const d = await fetch('/api/messages/history?' + q.toString()).then((r) => r.json());
+    const older = d.messages || [];
+    if (older.length) {
+      state.anchorId = state.oldestId;
+      const exist = new Set(state.messages.map((m) => m.id));
+      state.messages = [...older.filter((m) => !exist.has(m.id)), ...state.messages];
+      older.forEach((m) => state.seen.add(m.id));
+      state.oldestId = d.oldestId || state.oldestId;
+      state.hasEarlier = !!d.hasEarlier;
+      renderMessages();
+      renderHeader();
+    } else {
+      state.hasEarlier = false;
+    }
+  } catch {
+    state.hasEarlier = false;
+  } finally {
+    state.loadingEarlier = false;
+  }
+}
+
+$('stream').addEventListener('scroll', () => {
+  const box = $('stream');
+  if (box.scrollTop < 48 && state.hasEarlier && !state.loadingEarlier) loadEarlier();
+  updateDateLabel();
+}, { passive: true });
+
+/* ---------------- 日历 ---------------- */
+const cal = { ym: null, selected: null, dates: {} };
+
+async function loadCalDates() {
+  if (!state.project) { cal.dates = {}; return; }
+  try {
+    const d = await fetch('/api/dates?project=' + encodeURIComponent(state.project)).then((r) => r.json());
+    cal.dates = d.dates || {};
+  } catch { cal.dates = {}; }
+}
+
+function renderCal() {
+  if (!cal.ym) return;
+  const y = cal.ym.getFullYear();
+  const m = cal.ym.getMonth();
+  $('calYm').textContent = `${y} 年 ${m + 1} 月`;
+  const grid = $('calGrid');
+  grid.innerHTML = '';
+  for (const wd of ['日', '一', '二', '三', '四', '五', '六']) {
+    const h = document.createElement('div');
+    h.className = 'wd'; h.textContent = wd; grid.appendChild(h);
+  }
+  const first = new Date(y, m, 1).getDay();
+  const days = new Date(y, m + 1, 0).getDate();
+  const today = localYmd(new Date());
+  for (let i = 0; i < 42; i += 1) {
+    const dayNum = i - first + 1;
+    let dt, ymd, muted = false;
+    if (dayNum < 1) {
+      dt = new Date(y, m, dayNum); ymd = localYmd(dt); muted = true;
+    } else if (dayNum > days) {
+      dt = new Date(y, m + 1, dayNum - days); ymd = localYmd(dt); muted = true;
+    } else {
+      ymd = `${y}-${pad2(m + 1)}-${pad2(dayNum)}`;
+    }
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'calDay' + (muted ? ' muted' : '') + (ymd === today ? ' today' : '')
+      + (ymd === cal.selected ? ' sel' : '');
+    b.dataset.date = ymd;
+    b.textContent = dt ? dt.getDate() : dayNum;
+    if (cal.dates[ymd]) {
+      const dot = document.createElement('span');
+      dot.className = 'dot';
+      b.appendChild(dot);
+      b.title = `${ymd}：${cal.dates[ymd]} 条`;
+    }
+    grid.appendChild(b);
+  }
+}
+
+async function openCal() {
+  const pop = $('calPop');
+  if (!pop.hidden) { pop.hidden = true; return; }
+  const base = state.currentDate ? new Date(state.currentDate + 'T00:00:00') : new Date();
+  cal.ym = new Date(base.getFullYear(), base.getMonth(), 1);
+  cal.selected = state.currentDate || null;
+  const r = $('btnJumpDate').getBoundingClientRect();
+  const mr = $('main').getBoundingClientRect();
+  pop.style.top = `${r.bottom - mr.top + 6}px`;
+  pop.style.left = `${Math.max(8, r.right - mr.left - 264)}px`;
+  pop.hidden = false;
+  renderCal();
+  await loadCalDates();
+  renderCal();
+}
+
+async function jumpDate(ymd) {
+  if (!ymd || !state.project) return;
+  $('calPop').hidden = true;
+  // 常规全量窗口里已有当天消息：直接滚动，不发请求。
+  const idx = state.messages.findIndex((m) => ymdOf(m.ts) === ymd);
+  if (state.liveTail && idx >= 0) {
+    const id = state.messages[idx].id;
+    state.highlightId = id;
+    state.scrollToHighlight = false;
+    if (!flashExisting(id)) await applyAround(state.project, { date: ymd });
+  } else {
+    await applyAround(state.project, { date: ymd });
+  }
+}
+
+$('btnJumpDate').addEventListener('click', (e) => { e.stopPropagation(); openCal(); });
+$('calPrev').addEventListener('click', () => { cal.ym.setMonth(cal.ym.getMonth() - 1); renderCal(); });
+$('calNext').addEventListener('click', () => { cal.ym.setMonth(cal.ym.getMonth() + 1); renderCal(); });
+$('calClose').addEventListener('click', () => { $('calPop').hidden = true; });
+$('calToday').addEventListener('click', () => jumpDate(localYmd(new Date())));
+$('calGrid').addEventListener('click', (e) => {
+  const b = e.target.closest('.calDay');
+  if (b && b.dataset.date) jumpDate(b.dataset.date);
+});
+document.addEventListener('pointerdown', (e) => {
+  const pop = $('calPop');
+  if (pop.hidden) return;
+  if (pop.contains(e.target) || $('btnJumpDate').contains(e.target)) return;
+  pop.hidden = true;
+});
+
+/* ---------------- 搜索侧栏 ---------------- */
+const srch = state.search;
+let srchDebounce = 0;
+let srchPoll = 0;
+let suppressProjectSearchOnce = false;
+
+function escapeRegExp(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+// 先整体转义，再用单次合并正则包 <mark>，避免关键词命中实体或嵌套替换标签。
+function highlightHtml(text, q) {
+  const safe = escapeHtml(text || '');
+  const terms = [...new Set(String(q || '').split(/\s+/).map((t) => t.trim()).filter(Boolean))]
+    .map((t) => escapeRegExp(escapeHtml(t)))
+    .filter(Boolean);
+  if (!terms.length) return safe;
+  try {
+    const re = new RegExp('(' + terms.join('|') + ')', 'gi');
+    return safe.replace(re, '<mark class="kw">$1</mark>');
+  } catch {
+    return safe;
+  }
+}
+function fmtSrchTime(ms) {
+  if (!ms) return '';
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return '';
+  const now = new Date();
+  const hm = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+  if (d.getFullYear() === now.getFullYear()) return `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${hm}`;
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+function setSearchOpen(on) {
+  state.searchOpen = on;
+  const pane = $('searchPane');
+  $('main').classList.toggle('search-open', on);
+  $('btnToggleSearch').classList.toggle('active', on);
+  if (on) {
+    pane.hidden = false;
+    requestAnimationFrame(() => pane.classList.add('open'));
+    if (!state.project) setScope('all', false);
+    $('srchQ').focus();
+    refreshIndexThenSearch();
+  } else {
+    pane.classList.remove('open');
+    setTimeout(() => { if (!state.searchOpen) pane.hidden = true; }, 180);
+    clearInterval(srchPoll);
+  }
+}
+
+function setScope(scope, rerun = true) {
+  srch.scope = scope;
+  document.querySelectorAll('#srchScope button').forEach((b) =>
+    b.classList.toggle('on', b.dataset.scope === scope));
+  if (rerun) scheduleSearch();
+}
+
+function setQuick(days) {
+  srch.quick = days === 'all' ? 'all' : String(days);
+  document.querySelectorAll('#srchQuick button').forEach((b) =>
+    b.classList.toggle('on', b.dataset.quick === srch.quick));
+  const end = new Date();
+  const start = new Date();
+  if (days !== 'all') start.setDate(start.getDate() - (Number(days) - 1));
+  $('srchStart').value = days === 'all' ? '' : localYmd(start);
+  $('srchEnd').value = days === 'all' ? '' : localYmd(end);
+  srch.start = $('srchStart').value;
+  srch.end = $('srchEnd').value;
+  scheduleSearch();
+}
+
+function scheduleSearch() {
+  clearTimeout(srchDebounce);
+  srchDebounce = setTimeout(() => runSearch(true), 220);
+}
+
+function updateSrchStatus() {
+  const st = $('srchStatus');
+  if (srch.loading && !srch.items.length) { st.textContent = '搜索中…'; return; }
+  if (srch.degraded) { st.textContent = '索引暂不可用，已尝试实时兜底；如持续异常可重启重建索引。'; return; }
+  if (!srch.q && !srch.sender && !srch.start && !srch.end) {
+    st.textContent = '可搜关键词、路径、文件名，也可只按发送者或日期筛选。';
+  } else {
+    st.textContent = '';
+  }
+}
+
+async function refreshIndexThenSearch() {
+  clearInterval(srchPoll);
+  try {
+    const s = await fetch('/api/search/status').then((r) => r.json());
+    const bar = $('srchIndexBar');
+    if (!s.ready) {
+      bar.classList.add('on');
+      $('srchStatus').textContent = `正在建立搜索索引…（已索引 ${s.messages || 0} 条，不影响收发消息）`;
+      srchPoll = setInterval(async () => {
+        try {
+          const st = await fetch('/api/search/status').then((r) => r.json());
+          if (st.ready) {
+            clearInterval(srchPoll);
+            bar.classList.remove('on');
+            runSearch(true);
+          } else {
+            $('srchStatus').textContent = `正在建立搜索索引…（已索引 ${st.messages || 0} 条）`;
+          }
+        } catch {}
+      }, 1500);
+    } else {
+      bar.classList.remove('on');
+    }
+  } catch {}
+  runSearch(true);
+}
+
+async function runSearch(reset) {
+  if (!state.searchOpen) return;
+  if (reset) { srch.offset = 0; srch.items = []; srch.selectedId = null; }
+  srch.q = $('srchQ').value.trim();
+  srch.sender = $('srchSender').value.trim();
+  srch.start = $('srchStart').value;
+  srch.end = $('srchEnd').value;
+  srch.loading = true;
+  updateSrchStatus();
+  const seq = ++srch.seq;
+  const params = new URLSearchParams();
+  params.set('scope', srch.scope);
+  if (srch.scope === 'current' && state.project) params.set('project', state.project);
+  if (srch.q) params.set('q', srch.q);
+  if (srch.sender) params.set('sender', srch.sender);
+  if (srch.start) params.set('start', srch.start);
+  if (srch.end) params.set('end', srch.end);
+  params.set('limit', '30');
+  params.set('offset', String(srch.offset));
+  try {
+    const d = await fetch('/api/search?' + params.toString()).then((r) => r.json());
+    if (seq !== srch.seq) return;
+    if (!d || d.error) throw new Error(d && d.error || '搜索失败');
+    srch.items = reset ? (d.items || []) : srch.items.concat(d.items || []);
+    srch.total = d.total || 0;
+    srch.offset = srch.items.length;
+    srch.degraded = !!d.degraded;
+    renderSrchResults();
+  } catch (e) {
+    if (seq === srch.seq) {
+      $('srchResults').innerHTML = '';
+      $('srchStatus').textContent = '搜索失败：' + e.message;
+    }
+  } finally {
+    if (seq === srch.seq) { srch.loading = false; updateSrchStatus(); }
+  }
+}
+
+function renderSrchResults() {
+  const box = $('srchResults');
+  const cnt = $('srchCount');
+  const more = $('srchMore');
+  cnt.textContent = srch.total ? `共 ${srch.total} 条结果` : '';
+  more.hidden = !(srch.items.length < srch.total);
+  more.disabled = srch.loading;
+  more.textContent = srch.loading ? '加载中…' : '加载更多';
+
+  if (!srch.items.length) {
+    const hasFilter = srch.q || srch.sender || srch.start || srch.end;
+    box.innerHTML = `<div class="srchEmpty">${srch.loading ? '搜索中…'
+      : hasFilter ? '没有匹配的消息。<br>换个关键词或放宽日期/发送者试试。'
+      : '输入关键词开始搜索，<br>或直接按发送者、日期筛选。'}</div>`;
+    return;
+  }
+  const showCh = srch.scope === 'all';
+  box.innerHTML = srch.items.map((it, i) => {
+    const ch = showCh
+      ? `<span class="ch">${escapeHtml(it.project || '')}</span>` : '';
+    const snip = highlightHtml(it.body || '', srch.q);
+    return `<button type="button" class="srchItem${srch.selectedId === it.id ? ' active' : ''}" data-idx="${i}">
+      <div class="meta">${ch}<span>${escapeHtml(it.sender || '未知')}</span>
+      <span class="sp"></span><span>${fmtSrchTime(it.tsMs)}</span></div>
+      <div class="snip">${snip}</div>
+    </button>`;
+  }).join('');
+}
+
+async function pickSrchItem(idx) {
+  const it = srch.items[idx];
+  if (!it) return;
+  srch.selectedId = it.id;
+  renderSrchResults();
+  try {
+    if (it.project && it.project !== state.project) {
+      // 跨频道：保留搜索侧栏与结果，切过去后直接定位，不触发 current 重查清空列表。
+      suppressProjectSearchOnce = true;
+      await switchProject(it.project, { locate: { id: it.id } });
+    } else {
+      await locateId(it.id);
+    }
+  } catch (e) {
+    toast('定位原文失败：' + e.message);
+  }
+}
+
+async function locateId(id) {
+  if (state.liveTail && state.seen.has(id) && flashExisting(id)) {
+    state.highlightId = id;
+    return;
+  }
+  await applyAround(state.project, { id });
+}
+
+// switchProject 完成后回调：普通切频道且搜索限定当前频道时刷新；定位跳转保留结果。
+function onProjectChangedForSearch() {
+  if (suppressProjectSearchOnce) { suppressProjectSearchOnce = false; return; }
+  if (state.searchOpen && srch.scope === 'current') runSearch(true);
+}
+
+$('btnToggleSearch').addEventListener('click', () => setSearchOpen(!state.searchOpen));
+$('srchClose').addEventListener('click', () => setSearchOpen(false));
+$('srchQ').addEventListener('input', scheduleSearch);
+$('srchSender').addEventListener('input', scheduleSearch);
+$('srchStart').addEventListener('change', () => {
+  srch.start = $('srchStart').value;
+  document.querySelectorAll('#srchQuick button').forEach((b) => b.classList.remove('on'));
+  scheduleSearch();
+});
+$('srchEnd').addEventListener('change', () => {
+  srch.end = $('srchEnd').value;
+  document.querySelectorAll('#srchQuick button').forEach((b) => b.classList.remove('on'));
+  scheduleSearch();
+});
+$('srchScope').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-scope]');
+  if (b) setScope(b.dataset.scope);
+});
+$('srchQuick').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-quick]');
+  if (!b) return;
+  setQuick(b.dataset.quick === 'all' ? 'all' : Number(b.dataset.quick));
+});
+$('srchReset').addEventListener('click', () => {
+  $('srchQ').value = ''; $('srchSender').value = '';
+  $('srchStart').value = ''; $('srchEnd').value = '';
+  srch.q = ''; srch.sender = ''; srch.start = ''; srch.end = '';
+  setQuick('all');
+});
+$('srchMore').addEventListener('click', () => runSearch(false));
+$('srchResults').addEventListener('click', (e) => {
+  const item = e.target.closest('.srchItem');
+  if (item && item.dataset.idx != null) pickSrchItem(Number(item.dataset.idx));
+});
+
+// 窄屏频道抽屉：汉堡开关、遮罩与选中频道后自动收起。
+$('btnNav')?.addEventListener('click', () => document.body.classList.toggle('nav-open'));
+$('navScrim')?.addEventListener('click', () => document.body.classList.remove('nav-open'));
+$('projects').addEventListener('click', () => document.body.classList.remove('nav-open'));
+
+updateDateLabel();
 </script>
 </body>
 </html>

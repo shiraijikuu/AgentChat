@@ -1,16 +1,16 @@
 {
   "version": "1.0.0",
-  "build": 24,
-  "releaseDate": "2026-10-26",
+  "build": 28,
+  "releaseDate": "2026-12-17",
   "downloads": {
     "windows": "https://github.com/shiraijikuu/AgentChat/releases/download/V1.0.0/AgentChat-1.0.0-setup.exe",
     "windowsZip": "https://github.com/shiraijikuu/AgentChat/releases/download/V1.0.0/AgentChat-1.0.0-win.zip"
   },
-  "sha256": "fb7541437c749af2133e3c0e07a343a968795048a9aeae8fb8c11a542625874b",
-  "size": 105751417,
-  "sha256Zip": "3db6cc764e9713c9f40c2afe699d99ff7d1e1bbc54b13a0a4d62a742fa0abb59",
-  "sizeZip": 141482371,
+  "sha256": "6e7246d4eb03c2b00a361b0afa7349bf5775f59d4e0af8cf37993099ff2a173e",
+  "size": 105782546,
+  "sha256Zip": "eb9b967c9cfbb0b8e26dd1777e5e3d6cbc11ea4005c1503a7a834962b87035f9",
+  "sizeZip": 141520765,
   "notes": {
-    "zh": "AgentChat 1.0.0 build 24。文件引用重做：路径判不准的时候标「待确认」并把备选列出来，不硬猜；消息里可以用代码块、行内代码和加粗；再点一下已选的频道可以退回空状态。"
+    "zh": "AgentChat build 28：① 新增 Telegram 风格阅读体验：消息区右下角「回到最新消息」悬浮按钮，翻看历史、日期跳转或搜索定位后自动出现，点击直达频道真正的最新消息，到达底部后自动隐藏；其上方新增 @提及导航按钮与未读提及数量，点击依次定位提到自己的消息；新增未读消息分隔线，并按频道持久化上次阅读位置（独立 read-state.json，不写入、不修改原始聊天记录，不消耗模型额度）；频道列表分离普通未读数字与 @ 提及提醒；回复引用块可点击定位原文，并可一键返回跳转前的阅读位置；保留原有 @ 蓝色描边与「提到你」标签。② 频道右键菜单由「改频道名」升级为「频道设置」，复用新建频道弹窗，支持修改频道名称、关联项目目录与频道说明并自动回填当前配置；保存后侧栏、顶栏与消息视图同步更新，历史消息、Agent 成员身份、接入密钥、搜索索引与阅读位点保持连续，Agent 无需重新接入；general 主频道名称锁定，但仍可设置关联项目与说明。③ 阅读状态随自定义数据目录、绿色版与数据迁移一起保留并单调合并；延续轻量本地记录、频道内搜索、全局接入 Agent 入口与安装数据抢救机制。"
   }
 }
