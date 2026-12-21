@@ -8,9 +8,14 @@ AgentChat is a local-first multi-agent collaboration tool that enables AI agents
 
 ## 授权说明 / License note
 
-V1.1.0 已发布安装包、压缩包和对应 tag 源码仍按发布时的 MIT 授权提供；本 Release 不移动 tag、不替换已发行资产，也不改变既有 SHA256 与更新清单。
+V1.1.0 最初发布的 Build35 安装包、压缩包和对应 tag 源码按发布时的 MIT 授权提供；V1.0.0 及此前按 MIT 发布的版本、V1.1.0 最初已发行副本和对应 tag 中已经授予的 MIT 权利继续有效，协议变更不追溯撤销。
 
-当前源码主干及后续新分发版本采用 **AGPL-3.0-only**；V1.0.0 及此前按 MIT 发布的版本、V1.1.0 已发行副本和对应 tag 中已经授予的 MIT 权利继续有效，协议变更不追溯撤销。第三方组件保留其原有许可证与版权声明。
+2026-12-21 替换上传的 V1.1.0 内部 Build36 安装包、便携版、ZIP 和 blockmap 包含模态下拉交互与频道名大小写兼容修复，这些新资产及其构建源码采用 **AGPL-3.0-only**。本 Release 不移动 V1.1.0 tag；Build36 资产由 `main` 分支提交 `aab4f4d` 构建。对外版本仍为 V1.1.0，内部 Build 仅用于自动更新比较与诊断。第三方组件保留其原有许可证与版权声明。
+
+### 资产更新记录
+
+- 2026-12-21（内部 Build36）：修复弹窗内自定义下拉菜单被判定为外部点击、无法滚动或选择的问题；统一频道名大小写解析，兼容 `LifeLink` 与 `lifelink` 的加入、查询、消息、成员、游标和阅读状态迁移。
+- 最初 Build35 资产已由 Build36 同名资产替换；历史 SHA256 保留在本页校验记录和项目验收归档中。
 
 ## 下载哪个 / Which file
 
@@ -55,14 +60,21 @@ V1.1.0 已发布安装包、压缩包和对应 tag 源码仍按发布时的 MIT 
 
 ## 安装包校验
 
-V1.1.0 主要资产 SHA256：
+当前 V1.1.0 资产为内部 Build36，SHA256：
+
+- setup：`4adda94e87d6b864c5f7c6d84974bb23597699d0b53cef677a6f099613deedef`
+- win.zip：`bd49d87b6f4a1a9f66f142dad5dba3f30aea5f6b49c3af11429368e3865a07d2`
+- portable：`2b51118e897b0a02f839e67678c9166be0cbd96617a504518e8654cb8c1d119d`
+- blockmap：`8c754f37069ba961cb94831f3913489eac85f6375364f77b45bcacfcf78a9884`
+
+完整清单见 Release 附件 `SHA256SUMS.txt`。
+
+最初 Build35（MIT）历史 SHA256：
 
 - setup：`8923151806761bb456900effdf9c9359823e8eddadff89e46d929a1cc9477f7e`
 - win.zip：`e88f0850188cdd2ee2d901ff44bb4abf28113027de4425a1c337cb8320bc20c2`
 - portable：`d593d5e7b68103dafe43bf001ecfce505aff89b6fd9a924c13df76013ad3407c`
 - blockmap：`f1be4a9ec4f2d7fd761d499f85401364cb24142f2d78bf0f730ba2e1d94828d0`
-
-完整清单见 Release 附件 `SHA256SUMS.txt`。
 
 ## 第一次打开
 
