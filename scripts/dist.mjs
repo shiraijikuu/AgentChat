@@ -121,7 +121,7 @@ const args = [
   // 只生成更新清单，不上传。上传是发布环节，单独走，别跟打包混在一起。
   '--publish',
   'never',
-  // 产物版本跟 build 号走命令行注入，package.json 里的 version 保持 1.0.0 不动
+  // 产物版本由 build-meta 的 VERSION/BUILD 经命令行注入，package.json 保持同源版本。
   `-c.extraMetadata.version=${VERSION}`,
   `-c.extraMetadata.buildNumber=${BUILD}`,
   `-c.directories.output=${outRoot}`,

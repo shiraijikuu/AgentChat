@@ -1,7 +1,7 @@
 // 更新检查。只比对 version 和 build，不下载也不安装。
 //
-// 为什么不接 electron-updater：AgentChat 的版本号锁死在 1.0.0，只递增 build。
-// electron-updater 看语义版本没变就认为没更新，接进来也是摆设。LumEdit 能双轨并行，
+// 为什么不接 electron-updater：AgentChat 使用自己的轻量更新清单和下载校验流程。
+// 检查时先比较语义版本，语义版本相同再比较 build；LumEdit 能双轨并行，
 // 是因为它两条路都留着；这边只留真正起作用的那条。
 //
 // 清单地址有内置默认值，装上就能查，不用先配一个 json 文件。想覆盖按优先级：

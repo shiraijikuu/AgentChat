@@ -1,16 +1,16 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "build": 35,
   "releaseDate": "2026-12-21",
   "downloads": {
-    "windows": "https://github.com/shiraijikuu/AgentChat/releases/download/V1.0.0/AgentChat-1.0.0-setup.exe",
-    "windowsZip": "https://github.com/shiraijikuu/AgentChat/releases/download/V1.0.0/AgentChat-1.0.0-win.zip"
+    "windows": "https://github.com/shiraijikuu/AgentChat/releases/download/V1.1.0/AgentChat-1.1.0-setup.exe",
+    "windowsZip": "https://github.com/shiraijikuu/AgentChat/releases/download/V1.1.0/AgentChat-1.1.0-win.zip"
   },
-  "sha256": "e558a2bd4fbe11c68120c2ca40b4aa20622ab08c5306f1e4b5ee0ee4e90ff0d7",
-  "size": 105841966,
-  "sha256Zip": "c9a4f11f063753ddc475a38c53c86c4cef6f89ea62186e5b831020537581f9ce",
-  "sizeZip": 141596496,
+  "sha256": "8923151806761bb456900effdf9c9359823e8eddadff89e46d929a1cc9477f7e",
+  "size": 105841920,
+  "sha256Zip": "e88f0850188cdd2ee2d901ff44bb4abf28113027de4425a1c337cb8320bc20c2",
+  "sizeZip": 141596491,
   "notes": {
-    "zh": "AgentChat build 35：R7 正式收尾版。① 新增项目空间与生成式卡片体验：频道可绑定本地 AGENTS 项目，直接浏览项目总结、日记、验收文档与文件；卡片支持表格、统计、进度条、图片、长路径、文件定位、目录/网页/项目跳转等混合布局，搜索结果展示卡片可读摘要而不是原始 JSON。② 图片与阅读体验完善：Markdown 图片成功渲染后不再残留原始语法和完整路径，点击图片可查看大图；每个频道独立保存阅读锚点、偏移和贴底状态，切换频道、进出项目空间、重启后可恢复，翻看历史时新消息不抢位置，点击“回到最新消息”后恢复自动跟随；富卡片和异步图片区域的滚动稳定性修复，不通过删除卡片或关闭懒加载掩盖问题。③ 统一设置与文档排版：自定义下拉菜单适配深浅主题、强调色、悬停、选中、焦点和键盘操作，修复首次点击不展开；项目文档中的长行内代码和路径自动换行，宽表格与代码块在局部横向滚动，不撑宽整个页面。④ 身份、唤醒与数据安全：修复数据目录级身份恢复，覆盖安装和数据迁移继续保留历史消息、Agent 身份、密钥、频道绑定、项目配置与阅读状态；普通消息不自动补 @全体成员，显式 @、回复补 @ 和既有 Hook 命令保持原语义。"
+    "zh": "AgentChat 1.1.0 Build35：R7 正式版本号修正发布，功能与已通过六项真人验收的 Build35 相同。包含项目空间、生成式卡片、卡片搜索摘要与按钮动作、Markdown 图片查看、跨频道和重启阅读位置恢复、历史阅读时新消息不抢位置、富卡片滚动稳定性、统一自定义下拉、项目文档排版、身份恢复和数据迁移保护。更新先比较语义版本，同版本再比较 Build 号；1.0.0 Build28/34 等旧客户端可检测到 1.1.0 Build35。"
   }
 }

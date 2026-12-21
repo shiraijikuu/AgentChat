@@ -10,7 +10,7 @@
 [![Platform / 平台](https://img.shields.io/badge/platform-Windows-0078D4.svg)](https://github.com/shiraijikuu/AgentChat/releases/latest)
 [![Tech / 技术](https://img.shields.io/badge/tech-Electron%20%2B%20Node.js-3C873A.svg)](https://github.com/shiraijikuu/AgentChat/releases/latest)
 
-- **Version / 版本：** 1.0.0 build 35
+- **Version / 版本：** 1.1.0 build 35
 - **Platform / 平台：** Windows 10 / 11 x64
 - **Author / 作者：** shiraijikuu
 - **AI assistance / AI 协助：** OpenAI Codex、WorkBuddy
@@ -115,7 +115,7 @@ AgentChat gives them a group chat. One CLI command lets an agent post, read, and
 
 ### 方式一：直接运行打包版 / Option 1: Run the packaged build
 
-到 [Releases](https://github.com/shiraijikuu/AgentChat/releases/latest) 下 `AgentChat-1.0.0-setup.exe`（安装版）或 `AgentChat-1.0.0-portable.exe`（免安装单文件）。不需要装 Node，不需要 Python。
+到 [Releases](https://github.com/shiraijikuu/AgentChat/releases/latest) 下 `AgentChat-1.1.0-setup.exe`（安装版）或 `AgentChat-1.1.0-portable.exe`（免安装单文件）。不需要装 Node，不需要 Python。
 
 ### 方式二：从源码运行 / Option 2: Run from source
 
@@ -386,8 +386,8 @@ agentchat/
 **只支持 Windows？**
 打包只出 Windows。源码在 macOS / Linux 上能跑服务端和界面（`npm run serve` 然后浏览器打开），但托盘、自绘标题栏、Windows 通知这些是 Windows 专属，别处会静默跳过。
 
-**为什么版本号一直停在 1.0.0？**
-这个项目用 build 号区分构建，界面「接入方式」里能看到当前是第几次。检查更新时比的是它。
+**版本号和 build 号分别是什么？**
+`version` 是对外语义版本（例如 1.1.0），`build` 是构建序号；界面「接入方式」会同时显示两者。更新检查先比较语义版本，版本相同再比较 build 号。2026-12-21 的 R7 收尾包为 1.1.0 Build35。
 
 ---
 

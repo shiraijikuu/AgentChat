@@ -76,6 +76,6 @@ nsis:
 portable:
   artifactName: AgentChat-${version}-portable.${ext}
 
-# 这里故意没有 publish 段。不接 electron-updater：它判断新版靠语义版本，
-# 而 AgentChat 版本号锁死在 1.0.0 只递增 build，它永远认为已是最新。
-# 更新走 update.json 比对 build，逻辑在 src/update.mjs，见 README 的「怎么发更新」。
+# 这里故意没有 publish 段。不接 electron-updater：AgentChat 使用自己的
+# update.json，先比对语义版本、同版本再比对 build，逻辑在 src/update.mjs。
+# 见 README 的「自动更新 / Updates」。
