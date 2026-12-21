@@ -103,20 +103,29 @@ export class ReadStateStore {
   // 频道改名时把阅读位点整体迁到新键。若新键已存在（极端并发/重复改名），
   // 按单调位点合并，不丢未读 @ 计数。
   renameKey(oldName, newName) {
-    if (!oldName || !newName || oldName === newName) return;
+    if (!oldName || !newName) return;
     const ch = this.data.channels;
-    if (!ch[oldName]) return;
-    if (ch[newName]) {
+    const findKey = (name) => Object.keys(ch)
+      .find((k) => k === name || k.toLowerCase() === String(name).toLowerCase());
+    const oldKey = findKey(oldName);
+    if (!oldKey) return;
+    if (oldKey === newName && oldName === newName) return;
+
+    const existingNewKey = Object.keys(ch)
+      .find((k) => k !== oldKey && k.toLowerCase() === String(newName).toLowerCase());
+    const targetKey = existingNewKey || newName;
+
+    if (ch[targetKey] && targetKey !== oldKey) {
       // 合并器按频道名对齐，而这里两个键名不同；把旧键记录映射到新键再比位点。
       const { data } = mergeReadStates(
-        { channels: { [newName]: ch[newName] } },
-        { channels: { [newName]: ch[oldName] } },
+        { channels: { [targetKey]: ch[targetKey] } },
+        { channels: { [targetKey]: ch[oldKey] } },
       );
-      ch[newName] = data.channels[newName];
+      ch[targetKey] = data.channels[targetKey];
     } else {
-      ch[newName] = ch[oldName];
+      ch[targetKey] = ch[oldKey];
     }
-    delete ch[oldName];
+    if (targetKey !== oldKey) delete ch[oldKey];
     this.save();
   }
 

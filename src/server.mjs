@@ -722,12 +722,13 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
         const b = await readBody(req);
         const id = identityOf(req, b);
         if (!b.project) return sendJson(res, 400, { error: '要传 project' });
-        const meta = store.setChannelMeta(b.project, {
+        const canonicalProject = store.resolveProjectName(b.project);
+        const meta = store.setChannelMeta(canonicalProject, {
           ...('dir' in b ? { dir: b.dir } : {}),
           ...('title' in b ? { title: b.title } : {}),
           ...('note' in b ? { note: b.note } : {}),
         }, { by: b.by || id.name || null });
-        return sendJson(res, 200, { ok: true, project: b.project, meta });
+        return sendJson(res, 200, { ok: true, project: canonicalProject, meta });
       }
 
       // 频道改名。消息里的 project 字段、成员关系、游标一起迁，别留半截旧名字。
@@ -740,7 +741,7 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
         });
         // 阅读位点按频道名存键，改名后跟着迁，未读分隔与 @ 基线不丢。
         if (r.renamed) {
-          try { readState.renameKey(fromName, r.project); } catch {}
+          try { readState.renameKey(r.from || fromName, r.project); } catch {}
         }
         broadcast({ kind: 'refresh' });
         // 频道改名/删除会改变文件名与 project 字段，防抖全量对账该数据目录。
@@ -754,7 +755,7 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
         const id = identityOf(req, b);
         if (!b.project) return sendJson(res, 400, { error: '要传 project' });
         const r = store.deleteProject(b.project, { by: b.by || id.name || null });
-        try { readState.remove(b.project); } catch {}
+        try { readState.remove(r.project); } catch {}
         broadcast({ kind: 'refresh' });
         // 频道改名/删除会改变文件名与 project 字段，防抖全量对账该数据目录。
         try { search.scheduleSync(120); } catch {}
@@ -826,7 +827,7 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
       }
 
       if (p === '/api/messages') {
-        const project = url.searchParams.get('project') || 'general';
+        const project = store.resolveProjectName(url.searchParams.get('project') || MAIN_PROJECT);
         const messages = store.readMessages(project, {
           since: url.searchParams.get('since') || null,
           limit: url.searchParams.get('limit'),
@@ -838,7 +839,7 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
 
       // 向上翻历史：before=<当前最旧消息 id>，取更早的 limit 条（正序）。
       if (p === '/api/messages/history') {
-        const project = url.searchParams.get('project') || MAIN_PROJECT;
+        const project = store.resolveProjectName(url.searchParams.get('project') || MAIN_PROJECT);
         const r = store.readHistory(project, {
           beforeId: url.searchParams.get('before') || null,
           limit: url.searchParams.get('limit') || 50,
@@ -848,7 +849,7 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
 
       // 定位上下文：按消息 id 或日期取目标前后若干条，供搜索跳转 / 日历跳转。
       if (p === '/api/messages/around') {
-        const project = url.searchParams.get('project') || MAIN_PROJECT;
+        const project = store.resolveProjectName(url.searchParams.get('project') || MAIN_PROJECT);
         const date = url.searchParams.get('date');
         const id = url.searchParams.get('id');
         if (!id && !date) return sendJson(res, 400, { error: '要传 id 或 date' });
@@ -863,7 +864,7 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
 
       // 某频道有消息的日期（日历圆点）。优先索引，索引不可用时回退实时扫描。
       if (p === '/api/dates') {
-        const project = url.searchParams.get('project') || MAIN_PROJECT;
+        const project = store.resolveProjectName(url.searchParams.get('project') || MAIN_PROJECT);
         let dates = {};
         if (search.ready) dates = search.dates(project);
         if (!search.ready || Object.keys(dates).length === 0) {
@@ -878,7 +879,7 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
       // 提到某人的消息（@导航用）。纯读消息文件并按阅读位点之后过滤，
       // 不触发 hooks、不唤醒 Agent、不调用模型；按需查询，不做常驻索引。
       if (p === '/api/mentions' && req.method === 'GET') {
-        const project = url.searchParams.get('project') || MAIN_PROJECT;
+        const project = store.resolveProjectName(url.searchParams.get('project') || MAIN_PROJECT);
         const name = String(url.searchParams.get('name') || '').trim();
         if (!name) return sendJson(res, 400, { error: '要传 name' });
         const afterId = url.searchParams.get('afterId');
@@ -918,7 +919,7 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
       if (p === '/api/search' && req.method === 'GET') {
         const sp = url.searchParams;
         const scope = sp.get('scope') === 'all' ? 'all' : 'current';
-        const project = sp.get('project') || MAIN_PROJECT;
+        const project = store.resolveProjectName(sp.get('project') || MAIN_PROJECT);
 
         let projects = null;
         if (scope === 'all') {
@@ -995,7 +996,8 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
         if (!b.project || !isValidName(b.project)) {
           return sendJson(res, 400, { error: '频道名不合法' });
         }
-        const cur = readState.upsert(b.project, {
+        const canonicalProject = store.resolveProjectName(b.project);
+        const cur = readState.upsert(canonicalProject, {
           lastReadId: b.lastReadId,
           lastReadTs: b.lastReadTs,
           lastReadCount: b.lastReadCount,
@@ -1093,7 +1095,8 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
         return sendJson(res, 200, { ok: true, ...r });
       }
 
-      if (p === '/api/members' && req.method === 'GET') {        const project = url.searchParams.get('project') || MAIN_PROJECT;
+      if (p === '/api/members' && req.method === 'GET') {        const requestedProject = url.searchParams.get('project') || MAIN_PROJECT;
+        const project = store.resolveProjectName(requestedProject);
         const members = store.membersOf(project);
         return sendJson(res, 200, {
           project,

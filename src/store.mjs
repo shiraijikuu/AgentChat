@@ -434,6 +434,7 @@ export class Store {
     this._rate = new Map();
     this._reg = null;
     this._channels = null;
+    this._projectNameIndex = null;
     fs.mkdirSync(dir, { recursive: true });
     fs.mkdirSync(this.cursorsDir, { recursive: true });
     this._warmDedupe();
@@ -444,6 +445,92 @@ export class Store {
   projectPath(project) {
     if (!isValidName(project)) throw new Error('project 只能用字母、数字、下划线、连字符，最长 64');
     return path.join(this.dir, `${project}.jsonl`);
+  }
+
+  // 频道标识对外仍保留创建时的大小写显示拼写（例如 LifeLink），但协议匹配统一
+  // 按 ASCII 大小写不敏感处理。外部 Agent 常把频道名折叠成小写后再调加入/消息接口，
+  // 因此所有入口都应先解析回本机已有频道的规范拼写，而不是把 lifelink 当成新频道。
+  static sameProjectName(a, b) {
+    return typeof a === 'string' && typeof b === 'string'
+      && a.toLowerCase() === b.toLowerCase();
+  }
+
+  _projectRefMatches(value, project) {
+    return Store.sameProjectName(value, project);
+  }
+
+  _hasProjectRef(list, project) {
+    return Array.isArray(list)
+      && list.some((x) => this._projectRefMatches(x, project));
+  }
+
+  _addProjectRef(list, project, { cap = 100 } = {}) {
+    if (!Array.isArray(list) || !isValidName(project)) return false;
+    const lower = project.toLowerCase();
+    const index = list.findIndex((x) => String(x).toLowerCase() === lower);
+    if (index >= 0) {
+      if (list[index] !== project) {
+        list[index] = project;
+        return true;
+      }
+      return false;
+    }
+    list.push(project);
+    if (cap && list.length > cap) list.splice(0, list.length - cap);
+    return true;
+  }
+
+  _dropProjectRef(list, project) {
+    if (!Array.isArray(list)) return false;
+    const lower = project.toLowerCase();
+    const next = list.filter((x) => String(x).toLowerCase() !== lower);
+    const changed = next.length !== list.length;
+    if (changed) list.length = 0, list.push(...next);
+    return changed;
+  }
+
+  _invalidateProjectNameIndex() {
+    this._projectNameIndex = null;
+  }
+
+  _buildProjectNameIndex() {
+    const entries = new Map();
+    const add = (name) => {
+      if (!isValidName(name)) return;
+      const lower = name.toLowerCase();
+      if (!entries.has(lower)) entries.set(lower, []);
+      const bucket = entries.get(lower);
+      if (!bucket.includes(name)) bucket.push(name);
+    };
+
+    for (const name of Object.keys(this.channels())) add(name);
+    try {
+      for (const file of fs.readdirSync(this.dir)) {
+        if (file.endsWith('.jsonl')) add(file.slice(0, -6));
+      }
+    } catch { /* 目录暂时不可读时按未命中处理，调用方仍有原校验/报错 */ }
+
+    this._projectNameIndex = entries;
+    return entries;
+  }
+
+  resolveProjectName(name) {
+    if (!isValidName(name)) throw new Error('project 只能用字母、数字、下划线、连字符，最长 64');
+
+    const lower = name.toLowerCase();
+    const exactChannel = Object.keys(this.channels()).find((x) => x === name);
+    if (exactChannel) return exactChannel;
+
+    const index = this._projectNameIndex || this._buildProjectNameIndex();
+    const candidates = index.get(lower);
+    if (candidates && candidates.length) {
+      if (candidates.includes(name)) return name;
+      if (candidates.length === 1) return candidates[0];
+      const err = new Error(`频道名 ${name} 存在大小写冲突，无法唯一解析`);
+      err.code = 'PROJECT_CASE_AMBIGUOUS';
+      throw err;
+    }
+    return name;
   }
 
   // ---------- 自愈 ----------
@@ -472,7 +559,8 @@ export class Store {
   // ---------- 读 ----------
 
   readAll(project) {
-    const file = this.projectPath(project);
+    const canonical = this.resolveProjectName(project);
+    const file = this.projectPath(canonical);
     if (!fs.existsSync(file)) return [];
     this.repairFile(file);
     const out = [];
@@ -483,7 +571,7 @@ export class Store {
     }
     if (bad) {
       try {
-        fs.appendFileSync(this.corruptLog, `[${nowIso()}] ${project}.jsonl 有 ${bad} 行解析失败，已跳过（文件未改动）\n`, 'utf8');
+        fs.appendFileSync(this.corruptLog, `[${nowIso()}] ${canonical}.jsonl 有 ${bad} 行解析失败，已跳过（文件未改动）\n`, 'utf8');
       } catch {}
     }
     // 老消息写的时候还没 fromId 字段。读的时候按 from 去注册表补，不动磁盘上的行。
@@ -599,13 +687,15 @@ export class Store {
   }
 
   channelOf(name) {
-    return this.channels()[name] || { dir: null, title: '', note: '', boundAt: null, boundBy: null };
+    const canonical = this.resolveProjectName(name);
+    return this.channels()[canonical] || { dir: null, title: '', note: '', boundAt: null, boundBy: null };
   }
 
   setChannelMeta(name, patch = {}, { by = null } = {}) {
     if (!isValidName(name)) throw new Error('频道名只能用字母、数字、下划线、连字符');
+    const canonical = this.resolveProjectName(name);
     const all = { ...this.channels() };
-    const cur = all[name] || { dir: null, title: '', note: '', boundAt: null, boundBy: null };
+    const cur = all[canonical] || { dir: null, title: '', note: '', boundAt: null, boundBy: null };
     const next = { ...cur };
 
     if ('dir' in patch) {
@@ -623,8 +713,9 @@ export class Store {
     if ('title' in patch) next.title = String(patch.title ?? '').slice(0, 120);
     if ('note' in patch) next.note = String(patch.note ?? '').slice(0, 300);
 
-    all[name] = next;
+    all[canonical] = next;
     this._channels = all;
+    this._invalidateProjectNameIndex();
     writeJsonAtomic(this.channelsFile, all);
     return next;
   }
@@ -767,6 +858,7 @@ export class Store {
 
   post({ project, from, body, type = 'post', replyTo = null, clientKey = null, agentKey = null }) {
     if (!isValidName(project)) throw new Error('project 只能用字母、数字、下划线、连字符');
+    project = this.resolveProjectName(project);
     if (!isValidName(from)) throw new Error('from 只能用字母、数字、下划线、连字符，别用中文名');
     let text = String(body ?? '').trim();
     if (!text) throw new Error('body 不能为空');
@@ -981,6 +1073,7 @@ export class Store {
       err.code = 'NAME_RESERVED';
       throw err;
     }
+    if (project && isValidName(project)) project = this.resolveProjectName(project);
     const reg = this.registry();
     const now = ts || nowIso();
 
@@ -1010,11 +1103,8 @@ export class Store {
       a.keyHash = this._hashKey(secret);
       a.lockedAt = now;
       if (project && isValidName(project)) {
-        if (!a.projects.includes(project)) {
-          a.projects.push(project);
-          if (a.projects.length > 100) a.projects = a.projects.slice(-100);
-        }
-        if (!a.spoken.includes(project)) a.spoken.push(project);
+        this._addProjectRef(a.projects, project);
+        this._addProjectRef(a.spoken, project);
       }
       this._saveRegistry();
       return { agent: a, issuedKey: own ? null : secret, created: false, claimed: true };
@@ -1031,6 +1121,7 @@ export class Store {
    */
   registerAgent(name, { project, key } = {}) {
     if (!isValidName(name)) throw new Error('名字只能用字母、数字、下划线、连字符，最长 64');
+    if (project && isValidName(project)) project = this.resolveProjectName(project);
     const r = this._ensureIdentity(name, { project, key });
     // usable 表示「这把 key 能不能用这个名字」。已锁且不是这把，就是 false。
     // 不叫 ok，免得跟 HTTP 响应外层的 ok 撞名。
@@ -1086,16 +1177,14 @@ export class Store {
    * 同一个 agent 自己并发首条也可能撞上，客户端收到 409 应该重读 key 再试一次。
    */
   touchAgent(from, project, ts, key) {
+    if (project && isValidName(project)) project = this.resolveProjectName(project);
     const r = this._ensureIdentity(from, { project, ts, key });
     const a = r.agent;
     a.lastSeen = ts;
     if (project && isValidName(project)) {
-      if (!a.projects.includes(project)) {
-        a.projects.push(project);
-        if (a.projects.length > 100) a.projects = a.projects.slice(-100);
-      }
+      this._addProjectRef(a.projects, project);
       // 发过言才算真参与，被拉进来但一直没说话的不算
-      if (!a.spoken.includes(project)) a.spoken.push(project);
+      this._addProjectRef(a.spoken, project);
     }
     this._saveRegistry();
     return { agent: a, issuedKey: r.issuedKey };
@@ -1166,12 +1255,10 @@ export class Store {
         if (!m.from) continue;
         const a = reg[m.from];
         if (!a) continue;
-        if (!a.projects.includes(p.name)) {
-          a.projects.push(p.name);
-          if (a.projects.length > 100) a.projects = a.projects.slice(-100);
-          fixed += 1;
-        }
-        if (!a.spoken.includes(p.name)) a.spoken.push(p.name);
+        const beforeProjects = a.projects.length;
+        this._addProjectRef(a.projects, p.name);
+        if (a.projects.length !== beforeProjects) fixed += 1;
+        this._addProjectRef(a.spoken, p.name);
       }
     }
     if (fixed) this._saveRegistry();
@@ -1190,6 +1277,16 @@ export class Store {
   /** 建一个空频道。已经存在就报错，别把老消息覆盖掉。 */
   createProject(name, { by = null, dir = null, title = '', note = '' } = {}) {
     if (!isValidName(name)) throw new Error('频道名只能用字母、数字、下划线、连字符，最长 64');
+    const lower = name.toLowerCase();
+    const nameIndex = this._projectNameIndex || this._buildProjectNameIndex();
+    const existing = nameIndex.get(lower);
+    if (existing && existing.length) {
+      const canonical = existing.includes(name) ? name : existing[0];
+      const err = new Error(`频道 ${canonical} 已经有了（频道名不区分大小写）`);
+      err.code = 'PROJECT_EXISTS';
+      err.project = canonical;
+      throw err;
+    }
     const file = this.projectPath(name);
     if (fs.existsSync(file)) {
       const err = new Error(`频道 ${name} 已经有了`);
@@ -1197,6 +1294,7 @@ export class Store {
       throw err;
     }
     fs.writeFileSync(file, '', 'utf8');
+    this._invalidateProjectNameIndex();
     // 建的人顺手算成员，不然刚建完频道里一个人都没有，看着奇怪
     if (by && isValidName(by) && this.registry()[by]) {
       this.inviteToProject(name, by);
@@ -1221,22 +1319,29 @@ export class Store {
     if (!isValidName(oldName) || !isValidName(newName)) {
       throw new Error('频道名只能用字母、数字、下划线、连字符，最长 64');
     }
-    if (oldName === MAIN_PROJECT) {
+    const oldCanonical = this.resolveProjectName(oldName);
+    if (oldCanonical === MAIN_PROJECT) {
       const err = new Error('general 是主频道，名字不能改');
       err.code = 'MAIN_PROJECT';
       throw err;
     }
-    if (oldName === newName) {
-      return { project: newName, renamed: false, meta: this.channelOf(newName) };
+    if (oldCanonical === newName) {
+      return { project: newName, renamed: false, from: oldCanonical, meta: this.channelOf(newName) };
     }
-    const oldFile = this.projectPath(oldName);
+    const oldFile = this.projectPath(oldCanonical);
     if (!fs.existsSync(oldFile)) {
-      const err = new Error(`没有 ${oldName} 这个频道`);
+      const err = new Error(`没有 ${oldCanonical} 这个频道`);
       err.code = 'PROJECT_MISSING';
       throw err;
     }
-    if (fs.existsSync(this.projectPath(newName))) {
-      const err = new Error(`频道 ${newName} 已经有了`);
+
+    const oldLower = oldCanonical.toLowerCase();
+    const newLower = newName.toLowerCase();
+    const nameIndex = this._projectNameIndex || this._buildProjectNameIndex();
+    const conflicting = (nameIndex.get(newLower) || [])
+      .filter((x) => x.toLowerCase() !== oldLower);
+    if (conflicting.length || (newLower !== oldLower && fs.existsSync(this.projectPath(newName)))) {
+      const err = new Error(`频道 ${newName} 已经有了（频道名不区分大小写）`);
       err.code = 'PROJECT_EXISTS';
       throw err;
     }
@@ -1252,37 +1357,76 @@ export class Store {
         ? JSON.stringify({ ...rec, project: newName })
         : line);
     }
-    fs.writeFileSync(this.projectPath(newName), lines.length ? lines.join('\n') + '\n' : '', 'utf8');
+    const output = lines.length ? lines.join('\n') + '\n' : '';
+    const newFile = this.projectPath(newName);
+    const caseOnlyRename = oldLower === newLower;
 
-    // channels.json 换键，顺序不动
+    if (caseOnlyRename) {
+      // Windows/macOS 默认文件系统大小写不敏感：直接写新路径会写到旧 inode，
+      // 随后 unlink 旧路径会把刚写好的新文件一起删掉。必须先移走旧文件，再落新文件。
+      const stamp = `${process.pid}-${Date.now()}`;
+      const tempFile = `${oldFile}.rename-tmp-${stamp}`;
+      const backupFile = `${oldFile}.rename-old-${stamp}`;
+      fs.writeFileSync(tempFile, output, 'utf8');
+      fs.renameSync(oldFile, backupFile);
+      try {
+        fs.renameSync(tempFile, newFile);
+      } catch (e) {
+        try { fs.renameSync(backupFile, oldFile); } catch {}
+        try { fs.unlinkSync(tempFile); } catch {}
+        throw e;
+      }
+      try { fs.unlinkSync(backupFile); } catch {}
+    } else {
+      fs.writeFileSync(newFile, output, 'utf8');
+    }
+
+    // channels.json 换键，顺序不动；兼容调用方传入小写旧标识而磁盘键是大写显示名。
     const chans = this.channels();
-    if (chans[oldName]) {
+    const oldMetaKey = Object.keys(chans).find((k) => k.toLowerCase() === oldLower);
+    if (oldMetaKey) {
       const next = {};
-      for (const [k, v] of Object.entries(chans)) next[k === oldName ? newName : k] = v;
+      for (const [k, v] of Object.entries(chans)) next[k === oldMetaKey ? newName : k] = v;
       this._channels = next;
       writeJsonAtomic(this.channelsFile, next);
     }
 
-    // 成员关系。projects 是所属频道，spoken 是发过言的频道，两个都要换
+    // 成员关系。projects 是所属频道，spoken 是发过言的频道，两个都要换。
+    // 历史数据里可能同时存在 LifeLink 与 lifelink，按大小写不敏感合并到新显示名。
     let regChanged = false;
     for (const a of Object.values(this.registry())) {
       for (const field of ['projects', 'spoken']) {
-        if (!Array.isArray(a[field]) || !a[field].includes(oldName)) continue;
-        a[field] = a[field].map((x) => (x === oldName ? newName : x));
-        regChanged = true;
+        if (!Array.isArray(a[field])) continue;
+        let fieldChanged = false;
+        const next = [];
+        for (const x of a[field]) {
+          if (String(x).toLowerCase() === oldLower) {
+            if (!next.includes(newName)) next.push(newName);
+            fieldChanged = true;
+          } else if (!next.some((y) => y.toLowerCase() === String(x).toLowerCase())) {
+            next.push(x);
+          }
+        }
+        if (fieldChanged || next.length !== a[field].length) {
+          a[field] = next;
+          regChanged = true;
+        }
       }
     }
     if (regChanged) this._saveRegistry();
 
-    this._migrateCursors(oldName, newName);
+    this._migrateCursors(oldCanonical, newName);
 
     // 去重缓存里存的是整条消息，也带着旧频道名，顺手改掉
     for (const m of this._dedupe.values()) {
-      if (m && m.project === oldName) m.project = newName;
+      if (m && String(m.project || '').toLowerCase() === oldLower) m.project = newName;
     }
 
-    try { fs.unlinkSync(oldFile); } catch {}
-    return { project: newName, renamed: true, from: oldName, meta: this.channelOf(newName) };
+    if (!caseOnlyRename) {
+      try { fs.unlinkSync(oldFile); } catch {}
+    }
+    this._invalidateProjectNameIndex();
+    return { project: newName, renamed: true, from: oldCanonical, meta: this.channelOf(newName) };
   }
 
   /**
@@ -1294,11 +1438,13 @@ export class Store {
    */
   deleteProject(name, { by = null } = {}) {
     if (!isValidName(name)) throw new Error('频道名只能用字母、数字、下划线、连字符');
-    if (name === MAIN_PROJECT) {
+    const canonical = this.resolveProjectName(name);
+    if (canonical === MAIN_PROJECT) {
       const err = new Error('general 是主频道，删不了');
       err.code = 'MAIN_PROJECT';
       throw err;
     }
+    name = canonical;
     const file = this.projectPath(name);
     if (!fs.existsSync(file)) {
       const err = new Error(`没有 ${name} 这个频道`);
@@ -1324,9 +1470,7 @@ export class Store {
     let regChanged = false;
     for (const a of Object.values(this.registry())) {
       for (const field of ['projects', 'spoken']) {
-        if (!Array.isArray(a[field]) || !a[field].includes(name)) continue;
-        a[field] = a[field].filter((x) => x !== name);
-        regChanged = true;
+        if (this._dropProjectRef(a[field], name)) regChanged = true;
       }
     }
     if (regChanged) this._saveRegistry();
@@ -1335,9 +1479,10 @@ export class Store {
 
     // 缓存里这个频道的消息留着没用，删掉，免得重试撞上去返回旧消息
     for (const [ck, m] of this._dedupe) {
-      if (m && m.project === name) this._dedupe.delete(ck);
+      if (m && Store.sameProjectName(m.project, name)) this._dedupe.delete(ck);
     }
 
+    this._invalidateProjectNameIndex();
     return { project: name, deleted: true, count, archived, by };
   }
 
@@ -1348,15 +1493,28 @@ export class Store {
   _migrateCursors(oldName, newName) {
     let files = [];
     try { files = fs.readdirSync(this.cursorsDir).filter((n) => n.endsWith('.json')); } catch { return 0; }
+    const oldLower = oldName.toLowerCase();
+    const cursorTime = (v) => Date.parse(v && v.at || '') || 0;
     let touched = 0;
     for (const f of files) {
       const file = path.join(this.cursorsDir, f);
       const cur = readJsonSafe(file, null);
-      if (!cur || typeof cur !== 'object' || !(oldName in cur)) continue;
+      if (!cur || typeof cur !== 'object') continue;
+      const oldKeys = Object.keys(cur).filter((k) => k !== '__inbox' && k.toLowerCase() === oldLower);
+      if (!oldKeys.length) continue;
+
       const next = {};
       for (const [k, v] of Object.entries(cur)) {
-        if (k !== oldName) { next[k] = v; continue; }
-        if (newName) next[newName] = v;
+        if (k === '__inbox' || !oldKeys.includes(k)) {
+          next[k] = v;
+          continue;
+        }
+        if (!newName) continue;
+        const existingKey = Object.keys(next)
+          .find((x) => x !== '__inbox' && x.toLowerCase() === newName.toLowerCase());
+        const targetKey = existingKey || newName;
+        const prev = next[targetKey];
+        if (!prev || cursorTime(v) >= cursorTime(prev)) next[targetKey] = v;
       }
       writeJsonAtomic(file, next);
       touched += 1;
@@ -1366,11 +1524,12 @@ export class Store {
 
   membersOf(project) {
     if (!isValidName(project)) throw new Error('频道名只能用字母、数字、下划线、连字符');
+    project = this.resolveProjectName(project);
     const reg = this.registry();
     const main = project === MAIN_PROJECT;
     const out = [];
     for (const [name, a] of Object.entries(reg)) {
-      const inProject = a.projects.includes(project);
+      const inProject = this._hasProjectRef(a.projects, project);
       if (!main && !inProject) continue;
       out.push({
         name,
@@ -1380,7 +1539,7 @@ export class Store {
         lastSeen: a.lastSeen,
         channels: a.projects.slice(),
         // joined 表示在这个频道说过话，被拉进来但没开口的是 false
-        joined: a.spoken.includes(project),
+        joined: this._hasProjectRef(a.spoken, project),
       });
     }
     // 在这个频道说过话的排前面，其余按最后活跃时间
@@ -1393,24 +1552,26 @@ export class Store {
 
   inviteToProject(project, name) {
     if (!isValidName(project)) throw new Error('频道名只能用字母、数字、下划线、连字符');
+    project = this.resolveProjectName(project);
     if (!isValidName(name)) throw new Error('名字只能用字母、数字、下划线、连字符');
     const reg = this.registry();
     const a = reg[name];
     if (!a) throw new Error(`没有 ${name} 这个 agent，让它先发一条消息接入`);
-    if (!a.projects.includes(project)) {
-      a.projects.push(project);
-      // 成员关系不按最近 N 个截断，那是发言频道列表的做法，这里不能丢
-      if (a.projects.length > 100) a.projects = a.projects.slice(-100);
+    if (this._addProjectRef(a.projects, project, { cap: 0 })) {
       this._saveRegistry();
     }
     // 频道文件不存在就建个空的，这样它才会出现在频道列表里
     const file = this.projectPath(project);
-    if (!fs.existsSync(file)) fs.writeFileSync(file, '', 'utf8');
+    if (!fs.existsSync(file)) {
+      fs.writeFileSync(file, '', 'utf8');
+      this._invalidateProjectNameIndex();
+    }
     return { project, name, id: a.id };
   }
 
   removeFromProject(project, name) {
     if (!isValidName(project)) throw new Error('频道名只能用字母、数字、下划线、连字符');
+    project = this.resolveProjectName(project);
     if (project === MAIN_PROJECT) {
       const err = new Error('general 是主频道，成员移不出去');
       err.code = 'MAIN_PROJECT';
@@ -1419,9 +1580,7 @@ export class Store {
     const reg = this.registry();
     const a = reg[name];
     if (!a) throw new Error(`没有 ${name} 这个 agent`);
-    const before = a.projects.length;
-    a.projects = a.projects.filter((p) => p !== project);
-    if (a.projects.length !== before) this._saveRegistry();
+    if (this._dropProjectRef(a.projects, project)) this._saveRegistry();
     return { project, name, id: a.id };
   }
 
@@ -1433,11 +1592,28 @@ export class Store {
   }
 
   getCursor(agent) {
-    return readJsonSafe(this.cursorFile(agent), {});
+    const raw = readJsonSafe(this.cursorFile(agent), {});
+    if (!raw || typeof raw !== 'object') return {};
+    // 外部 Agent 可能用小写频道名推进游标，而历史键保留大写显示拼写。
+    // 读取时折叠到唯一规范频道名；不在这里写盘，避免纯 GET 产生额外迁移。
+    const out = {};
+    const cursorTime = (v) => Date.parse(v && v.at || '') || 0;
+    for (const [key, value] of Object.entries(raw)) {
+      if (key === '__inbox' || !isValidName(key)) {
+        out[key] = value;
+        continue;
+      }
+      let canonical = key;
+      try { canonical = this.resolveProjectName(key); } catch { canonical = key; }
+      const prev = out[canonical];
+      if (!prev || cursorTime(value) >= cursorTime(prev)) out[canonical] = value;
+    }
+    return out;
   }
 
   setCursor(agent, project, lastId) {
     if (!isValidName(project)) throw new Error('project 不合法');
+    project = this.resolveProjectName(project);
     const cur = this.getCursor(agent);
     cur[project] = { lastId, at: nowIso() };
     writeJsonAtomic(this.cursorFile(agent), cur);

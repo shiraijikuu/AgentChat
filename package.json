@@ -32,7 +32,7 @@
     "start": "electron .",
     "serve": "node src/standalone.mjs",
     "cli": "node src/cli.mjs",
-    "test": "node test/selfcheck.mjs && node --test test/project-workspace.test.mjs test/wake-policy.test.mjs test/card-protocol.test.mjs test/project-open-http.test.mjs test/memory-bootstrap.test.mjs test/memory-bootstrap-http.test.mjs test/migration.test.mjs test/read-state.test.mjs test/reading-api.test.mjs test/custom-select-core.test.mjs test/scroll-memory-core.test.mjs",
+    "test": "node test/selfcheck.mjs && node --test test/project-workspace.test.mjs test/wake-policy.test.mjs test/card-protocol.test.mjs test/project-open-http.test.mjs test/memory-bootstrap.test.mjs test/memory-bootstrap-http.test.mjs test/migration.test.mjs test/read-state.test.mjs test/reading-api.test.mjs test/project-name-case.test.mjs test/custom-select-core.test.mjs test/scroll-memory-core.test.mjs",
     "icon": "powershell -ExecutionPolicy Bypass -File build/make-icon.ps1",
     "dist": "node scripts/dist.mjs"
   },

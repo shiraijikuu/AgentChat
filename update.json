@@ -1,15 +1,15 @@
 {
   "version": "1.1.0",
-  "build": 35,
+  "build": 36,
   "releaseDate": "2026-12-21",
   "downloads": {
     "windows": "https://github.com/shiraijikuu/AgentChat/releases/download/V1.1.0/AgentChat-1.1.0-setup.exe",
     "windowsZip": "https://github.com/shiraijikuu/AgentChat/releases/download/V1.1.0/AgentChat-1.1.0-win.zip"
   },
-  "sha256": "8923151806761bb456900effdf9c9359823e8eddadff89e46d929a1cc9477f7e",
-  "size": 105841920,
-  "sha256Zip": "e88f0850188cdd2ee2d901ff44bb4abf28113027de4425a1c337cb8320bc20c2",
-  "sizeZip": 141596491,
+  "sha256": "4adda94e87d6b864c5f7c6d84974bb23597699d0b53cef677a6f099613deedef",
+  "size": 105854913,
+  "sha256Zip": "bd49d87b6f4a1a9f66f142dad5dba3f30aea5f6b49c3af11429368e3865a07d2",
+  "sizeZip": 141610246,
   "notes": {
     "zh": "AgentChat V1.1.0：本地优先的多 Agent 协作工具，新增项目空间、生成式卡片、本地项目记忆、跨频道阅读位置恢复、图片预览与消息提醒优化，并保留身份、频道绑定和历史数据。V1.0.0 可直接升级；自动更新仍按语义版本和内部构建号判断。"
   }
