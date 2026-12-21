@@ -1442,6 +1442,10 @@ async function main() {
       && customSelectJs.includes("menu.matches(':popover-open')")
       && customSelectJs.includes('Popover 关闭时不会设置 hidden 属性')
       && customSelectJs.includes('showPopover()'));
+    ok('模态弹窗内下拉菜单挂回 dialog 子树并在弹窗关闭时回收',
+      customSelectJs.includes("select.closest('dialog') || document.body")
+      && customSelectJs.includes('e.target.contains(openController.menu)')
+      && html.includes('overscroll-behavior: contain'));
     ok('频道阅读位置按锚点/贴底状态持久化并在切回时恢复',
       html.includes('getSavedChatScroll')
       && html.includes('flushChatScrollPosition')

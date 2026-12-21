@@ -82,7 +82,11 @@ function enhanceSelect(select) {
     } else {
       menu.hidden = true;
     }
-    document.body.appendChild(menu);
+    // 模态 <dialog> 会把 dialog 外的节点标记为 inert。菜单虽然能通过 Popover
+    // 浮到最上层，但挂到 body 时仍可能看得见、点不中，滚轮事件也会落到遮罩/弹窗。
+    // 弹窗内的菜单必须留在该 dialog 子树中；普通页面继续挂 body，避免被局部裁剪。
+    const portal = select.closest('dialog') || document.body;
+    portal.appendChild(menu);
     wrap._acMenu = menu;
   }
 
@@ -393,6 +397,13 @@ function boot() {
     }
   });
   window.addEventListener('resize', () => closeOpenMenu());
+  document.addEventListener('close', (e) => {
+    if (e.target instanceof HTMLDialogElement
+      && openController?.menu
+      && e.target.contains(openController.menu)) {
+      closeOpenMenu();
+    }
+  }, true);
   window.addEventListener('scroll', (e) => {
     if (!openController) return;
     if (e.target instanceof Node && openController.menu.contains(e.target)) return;
