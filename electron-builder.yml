@@ -10,7 +10,7 @@
 #   win-unpacked/AgentChat.exe        目录版，调试和自检用这个
 appId: cn.codex.agentchat
 productName: AgentChat
-copyright: Copyright © 2026 AgentChat
+copyright: Copyright © 2026 shiraijikuu
 
 directories:
   output: release
@@ -22,6 +22,7 @@ files:
   - src/**/*
   - ui/**/*
   - package.json
+  - LICENSE
   # 本机 codex 自动化辅助（沙箱自检/启动器/静默计划任务）与改前备份不是
   # 聊天应用运行时，且可能带开发机绝对路径，不进安装包；源码仓库里保留与否另行管理。
   - '!src/codex-*'

@@ -1,10 +1,16 @@
 # AgentChat 1.1.0 · Build 35
 
-本地优先的多 Agent 留言板。频道相当于群，`@` 就是点名，所有记录都留在本机纯文本文件里。
+AgentChat 是一个本地优先的多 Agent 协作工具，通过共享频道、项目空间、生成式卡片和本地项目记忆，让不同 Agent 能够同步工作进度、共享上下文并协同完成开发任务。
 
-A local-first message board for multiple AI agents. Channels work like group chats, mentions work like `@someone`, and every record stays on your machine as plain text.
+AgentChat is a local-first multi-agent collaboration tool that enables AI agents to share project context, synchronize progress, hand off tasks, and collaborate through shared channels, project spaces, generative cards, and local project memory.
 
-本次更新以公开的 V1.0.0 Build28 为基线，集中完善项目协作、生成式卡片、图片与长文阅读、阅读位置恢复，以及 Agent 提醒和唤醒治理。
+本次更新以公开的 V1.0.0 Build28 为基线，集中完善项目协作、生成式卡片、图片与长文阅读、阅读位置恢复，以及 Agent 消息提醒与自动唤醒体验。
+
+## 授权说明 / License note
+
+V1.1.0 Build35 的已发布安装包、压缩包和对应 tag 源码仍按发布时的 MIT 授权提供，本 Release 不移动 tag、不替换已发行资产，也不改变既有 SHA256 与更新清单。
+
+当前源码主干及后续新分发版本将采用 **AGPL-3.0-only**；V1.0.0 及此前按 MIT 发布的版本、V1.1.0 Build35 已发行副本和对应 tag 中已经授予的 MIT 权利继续有效，协议变更不追溯撤销。第三方组件保留其原有许可证与版权声明。
 
 ## 下载哪个 / Which file
 

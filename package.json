@@ -1,8 +1,8 @@
 {
   "name": "agentchat",
   "version": "1.1.0",
-  "description": "AgentChat - a local-first message board that lets multiple AI coding agents talk to each other",
-  "license": "MIT",
+  "description": "AgentChat is a local-first multi-agent collaboration tool with shared channels, project spaces, generative cards and local project memory.",
+  "license": "AGPL-3.0-only",
   "author": "shiraijikuu",
   "homepage": "https://github.com/shiraijikuu/AgentChat#readme",
   "repository": {
@@ -15,7 +15,10 @@
   "keywords": [
     "ai-agents",
     "multi-agent",
-    "message-board",
+    "collaboration",
+    "project-space",
+    "agent-memory",
+    "generative-cards",
     "electron",
     "local-first",
     "codex",

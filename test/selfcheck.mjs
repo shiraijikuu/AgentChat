@@ -39,6 +39,29 @@ function rmrf(p) {
   try { fs.rmSync(p, { recursive: true, force: true }); } catch {}
 }
 
+// ProjectQuickPanel 是独立的本机旁路项目，未随 AgentChat 仓库发布。
+// 有源码（开发机或显式指定路径）时执行跨项目契约；干净 CI 中不把这个外部目录误当成 AgentChat 自身缺陷。
+// 需要强制校验时设置 REQUIRE_QP_CONTRACT=1，路径缺失会直接失败。
+let qpPanelCache;
+function readOptionalQpPanel() {
+  if (qpPanelCache !== undefined) return qpPanelCache;
+  const explicit = process.env.PROJECT_QUICK_PANEL_PANEL_CS;
+  const candidates = explicit
+    ? [explicit]
+    : [path.resolve(HERE, '../../ProjectQuickPanel/Panel.cs')];
+  const file = candidates.find((candidate) => fs.existsSync(candidate));
+  if (file) {
+    qpPanelCache = { file, src: fs.readFileSync(file, 'utf8') };
+    return qpPanelCache;
+  }
+  if (process.env.REQUIRE_QP_CONTRACT === '1') {
+    throw new Error(`缺少 ProjectQuickPanel/Panel.cs：${candidates.join(', ')}`);
+  }
+  console.log('  skip QP 跨项目源码契约（未提供 ProjectQuickPanel 源码；设置 REQUIRE_QP_CONTRACT=1 可强制）');
+  qpPanelCache = null;
+  return null;
+}
+
 const api = (p) => `http://${HOST}:${PORT}${p}`;
 
 async function post(body) {
@@ -1363,7 +1386,8 @@ async function main() {
     const css = fs.readFileSync(new URL('../ui/workbench.css', import.meta.url), 'utf8');
     const serverSrc = fs.readFileSync(new URL('../src/server.mjs', import.meta.url), 'utf8');
     const electronSrc = fs.readFileSync(new URL('../electron/main.mjs', import.meta.url), 'utf8');
-    const qpSrc = fs.readFileSync(new URL('../../ProjectQuickPanel/Panel.cs', import.meta.url), 'utf8');
+    const qpPanel = readOptionalQpPanel();
+    const qpSrc = qpPanel?.src || '';
 
     ok('项目页可调用模块作用域频道跳转', html.includes('Object.assign(window') && html.includes('switchProject') && workbenchJs.includes('await window.switchProject'));
     ok('频道头部提供返回关联项目入口', html.includes('btnOpenProjectFromChannel') && workbenchJs.includes('openChannelProject'));
@@ -1375,8 +1399,12 @@ async function main() {
     ok('提示词重新生成不覆盖已保存文件', serverSrc.includes("regenerate") && html.includes('regenerate: true'));
     ok('唤醒频道具备跟随全局/关闭/允许三态', html.includes("['default', '跟随全局']") && html.includes("['off', '始终关闭']") && html.includes("['on', '允许唤醒']"));
     ok('打开目录使用 Electron 原生 shell 并回传真实结果', electronSrc.includes('showItemInFolder') && serverSrc.includes('__AGENTCHAT_NATIVE_SHELL__') && workbenchJs.includes('r.message'));
-    ok('QP 外观使用轻量文本契约和文件事件同步', serverSrc.includes('/api/project-space/qp-appearance') && qpSrc.includes('FileSystemWatcher') && qpSrc.includes('accent='));
-    ok('QP 用户可见名称统一为项目', !qpSrc.includes('项目快切'));
+    ok('QP 外观使用轻量文本契约和文件事件同步',
+      serverSrc.includes('/api/project-space/qp-appearance')
+      && (!qpPanel || (qpSrc.includes('FileSystemWatcher') && qpSrc.includes('accent='))));
+    if (qpPanel) {
+      ok('QP 用户可见名称统一为项目', !qpSrc.includes('项目快切'));
+    }
   }
 
   // ---- R7：P0 交互锁、滚动、@语义、卡片响应式与 Agent 引导 ----
@@ -1391,7 +1419,8 @@ async function main() {
     const storeSrc = fs.readFileSync(new URL('../src/store.mjs', import.meta.url), 'utf8');
     const memorySrc = fs.readFileSync(new URL('../src/memory-bootstrap.mjs', import.meta.url), 'utf8');
     const serverSrc = fs.readFileSync(new URL('../src/server.mjs', import.meta.url), 'utf8');
-    const qpPanelSrc = fs.readFileSync(new URL('../../ProjectQuickPanel/Panel.cs', import.meta.url), 'utf8');
+    const qpR7Panel = readOptionalQpPanel();
+    const qpPanelSrc = qpR7Panel?.src || '';
     const cardGuideUrl = new URL('../docs/generative-cards.md', import.meta.url);
     const cardGuide = fs.existsSync(cardGuideUrl) ? fs.readFileSync(cardGuideUrl, 'utf8') : '';
 
@@ -1440,7 +1469,10 @@ async function main() {
     ok('全局提示词生成结果包含实际绑定准则路径托管块', memorySrc.includes('实际准则文件路径') && memorySrc.includes('AGENTCHAT-GUIDE-BINDINGS:START') && memorySrc.includes('syncPromptBindingSection'));
     ok('空频道使用线性图标且移除重复的欢迎页接入按钮', html.includes('<svg viewBox="0 0 24 24" fill="none"') && !html.includes('id="btnHowWelcome"') && html.includes('id="btnHowGlobal"'));
     ok('频道次要文字和唤醒频道列表降低视觉重量', html.includes('.proj .n {') && html.includes('opacity: .86') && html.includes('.wakeChannelList {') && html.includes('border-top:') && !html.includes('border: 1px solid var(--border); border-radius: 10px; background: color-mix(in srgb,var(--bg) 72%'));
-    ok('QP 深色正文标题使用独立提亮色且 AC 定时拉取 QP 外观', qpPanelSrc.includes('readerAccent = night') && qpPanelSrc.includes('156, 196, 255') && html.includes('setInterval(() =>') && html.includes('pullQuickPanelAppearance()'));
+    ok('QP 深色正文标题使用独立提亮色且 AC 定时拉取 QP 外观',
+      html.includes('setInterval(() =>')
+      && html.includes('pullQuickPanelAppearance()')
+      && (!qpR7Panel || (qpPanelSrc.includes('readerAccent = night') && qpPanelSrc.includes('156, 196, 255'))));
   }
 
   console.log(`\n通过 ${pass}，失败 ${fail}`);
