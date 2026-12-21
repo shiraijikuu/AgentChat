@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { messageSearchText } from './card-protocol.mjs';
 
 // node:sqlite 是 Electron 44 / Node 22+ 内置模块，无需原生依赖、无需额外打包。
 // 用动态 import 是为了在不支持的运行时里也能让服务主流程正常启动（搜索降级）。
@@ -279,8 +280,10 @@ export class SearchIndex {
       tsMs,
       date: localYmd(tsMs),
       body: String(m.body ?? ''),
+      searchBody: messageSearchText(m.body),
       replyTo: m.replyTo || null,
-      hash: bodyHash(m.body),
+      // v2：卡片 fence 索引改为可读摘要；旧库通过 hash 变化触发逐行更新。
+      hash: bodyHash(`search-v2:${messageSearchText(m.body)}`),
     };
   }
 
@@ -294,7 +297,7 @@ export class SearchIndex {
         const r = this.stmts.insMsg.run(
           x.id, x.project, x.sender, x.senderId, x.type, x.tsMs, x.date, x.body, x.replyTo, x.hash,
         );
-        this.stmts.ftsIns.run(Number(r.lastInsertRowid), x.body, x.project);
+        this.stmts.ftsIns.run(Number(r.lastInsertRowid), x.searchBody, x.project);
       } else if (
         existing.project !== x.project || existing.body_hash !== x.hash ||
         existing.sender !== x.sender || existing.sender_id !== x.senderId ||
@@ -305,7 +308,7 @@ export class SearchIndex {
           existing.rowid,
         );
         this.stmts.ftsDel.run(existing.rowid);
-        this.stmts.ftsIns.run(existing.rowid, x.body, x.project);
+        this.stmts.ftsIns.run(existing.rowid, x.searchBody, x.project);
       }
       this.status.messages = this.stmts.countMsg.get().n;
       return true;
@@ -558,8 +561,10 @@ export class SearchIndex {
         params.push(opts.project);
       }
       if (opts.sender) {
-        where.push('(sender_id = ? OR sender = ?)');
-        params.push(opts.sender, opts.sender);
+        const sender = String(opts.sender).trim();
+        // 同时兼容稳定 ID、历史显示名和输入片段；成员量很小，LIKE 成本可忽略。
+        where.push("(sender_id = ? OR sender = ? OR sender LIKE ? ESCAPE '\\')");
+        params.push(sender, sender, `%${escapeLike(sender)}%`);
       }
       if (opts.startMs != null) { where.push('ts_ms >= ?'); params.push(opts.startMs); }
       if (opts.endMs != null) { where.push('ts_ms < ?'); params.push(opts.endMs); }
@@ -589,7 +594,10 @@ export class SearchIndex {
         ORDER BY ts_ms DESC, rowid DESC
         LIMIT ? OFFSET ?
       `).all(...params, limit, offset);
-      return { total, items };
+      return {
+        total,
+        items: items.map((item) => ({ ...item, summary: messageSearchText(item.body) })),
+      };
     };
 
     try {

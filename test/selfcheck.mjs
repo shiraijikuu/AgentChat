@@ -589,11 +589,10 @@ async function main() {
     urlMixed.files?.length === 1 && urlMixed.files[0].path === 'D:/work/f.mjs',
     JSON.stringify(urlMixed.files?.map((f) => f.path)));
 
-  const bare = (await post({ project: 'ident', from: 'allcaller', body: '@全体 单独写不算全体', agentKey: allKey })).data.msg;
-  ok('@全体 不是合法收件人，最终按漏写规则回落全体',
-    bare.body === '@全体成员 @全体 单独写不算全体' && bare.mentionsAll === true,
-    JSON.stringify({ body: bare.body, mentionsAll: bare.mentionsAll }));
-  ok('@全体 也不当成人名', !(bare.mentions || []).includes('全体'));
+  const bare = (await post({ project: 'ident', from: 'allcaller', body: '@全体 单独写不算保留字', agentKey: allKey })).data.msg;
+  ok('非保留字的 @全体 不触发全体语义，也不被当成人名',
+    bare.body === '@全体 单独写不算保留字' && bare.mentionsAll === false && bare.mentions.length === 0,
+    JSON.stringify({ body: bare.body, mentions: bare.mentions, mentionsAll: bare.mentionsAll }));
 
   // 保留字不能被注册成名字
   const reserved = await post({ project: 'ident', from: 'all', body: '我想叫 all', agentKey: crypto.randomBytes(24).toString('hex') });
@@ -607,8 +606,8 @@ async function main() {
     `共 ${inboxCaller.count} 条：${JSON.stringify((inboxCaller.messages || []).map((m) => [m.from, String(m.body).slice(0, 20), m.mentionsAll]))}`);
   ok('从没露过面的名字不在全体里', !allMentions.includes('ibagent'));
 
-  // ---- 13 收件人兜底 ----
-  console.log('\n收件人规则：回复自动 @ 原发送者；漏写 @ 自动通知本频道全体');
+  // ---- 13 收件人规则 ----
+  console.log('\n收件人规则：普通消息不自动 @；回复自动 @ 原发送者');
   const rrAliceKey = crypto.randomBytes(24).toString('hex');
   const rrBobKey = crypto.randomBytes(24).toString('hex');
   const rrCarolKey = crypto.randomBytes(24).toString('hex');
@@ -649,18 +648,18 @@ async function main() {
   const fallback = (await post({
     project: 'recipient-rules', from: 'rr-alice', body: '漏写收件人', agentKey: rrAliceKey,
   })).data.msg;
-  ok('新消息漏写 @ 时自动补全体成员', fallback.body === '@全体成员 漏写收件人' && fallback.mentionsAll === true,
-    JSON.stringify({ body: fallback.body, mentionsAll: fallback.mentionsAll }));
-  ok('自动全体只含本频道其他成员',
-    JSON.stringify((fallback.mentions || []).slice().sort()) === JSON.stringify(['rr-bob', 'rr-carol']),
+  ok('普通消息没有显式 @ 时不改写正文或补全体',
+    fallback.body === '漏写收件人' && fallback.mentionsAll === false && fallback.autoAll === false,
+    JSON.stringify({ body: fallback.body, mentionsAll: fallback.mentionsAll, autoAll: fallback.autoAll }));
+  ok('普通消息不产生任何收件人提及',
+    Array.isArray(fallback.mentions) && fallback.mentions.length === 0,
     JSON.stringify(fallback.mentions));
-  ok('自动全体排除发送者', !(fallback.mentions || []).includes('rr-alice'), JSON.stringify(fallback.mentions));
 
   const missingReply = (await post({
     project: 'recipient-rules', from: 'rr-alice', body: '引用不存在', replyTo: 'missing-message-id', agentKey: rrAliceKey,
   })).data.msg;
-  ok('不存在的 replyTo 不会虚构收件人而是回落全体',
-    missingReply.body === '@全体成员 引用不存在' && missingReply.mentionsAll === true,
+  ok('不存在的 replyTo 不会虚构收件人或补全体',
+    missingReply.body === '引用不存在' && missingReply.mentionsAll === false && missingReply.mentions.length === 0,
     JSON.stringify({ body: missingReply.body, mentions: missingReply.mentions }));
 
   const otherChannelBase = (await post({
@@ -670,8 +669,8 @@ async function main() {
   const crossReply = (await post({
     project: 'recipient-rules', from: 'rr-bob', body: '跨频道引用', replyTo: otherChannelBase.id, agentKey: rrBobKey,
   })).data.msg;
-  ok('跨频道 replyTo 不会 @ 另一频道发送者',
-    crossReply.body === '@全体成员 跨频道引用' && !(crossReply.mentions || []).includes('rr-outsider'),
+  ok('跨频道 replyTo 不会 @ 另一频道发送者，也不补全体',
+    crossReply.body === '跨频道引用' && crossReply.mentionsAll === false && !(crossReply.mentions || []).includes('rr-outsider'),
     JSON.stringify({ body: crossReply.body, mentions: crossReply.mentions }));
 
   const selfBase = (await post({
@@ -680,8 +679,8 @@ async function main() {
   const selfReply = (await post({
     project: 'recipient-rules', from: 'rr-alice', body: '回复自己', replyTo: selfBase.id, agentKey: rrAliceKey,
   })).data.msg;
-  ok('回复自己的消息不会 @ 自己而是回落全体',
-    selfReply.body === '@全体成员 回复自己' && !(selfReply.mentions || []).includes('rr-alice'),
+  ok('回复自己的消息不会 @ 自己，也不补全体',
+    selfReply.body === '回复自己' && selfReply.mentionsAll === false && !(selfReply.mentions || []).includes('rr-alice'),
     JSON.stringify({ body: selfReply.body, mentions: selfReply.mentions }));
   ok('启用新规则后不会改写既有消息',
     fs.readFileSync(recipientRulesFile, 'utf8').startsWith(historicalPrefix));
@@ -689,8 +688,8 @@ async function main() {
   const solo = (await post({
     project: 'recipient-solo', from: 'rr-solo', body: '单人频道消息', agentKey: crypto.randomBytes(24).toString('hex'),
   })).data.msg;
-  ok('单人频道也补全体标记但不会 @ 自己',
-    solo.body === '@全体成员 单人频道消息' && solo.mentionsAll === true && solo.mentions.length === 0,
+  ok('单人频道普通消息保持原文且不产生 @',
+    solo.body === '单人频道消息' && solo.mentionsAll === false && solo.mentions.length === 0,
     JSON.stringify({ body: solo.body, mentions: solo.mentions, mentionsAll: solo.mentionsAll }));
 
   // ---- 14 频道绑项目 ----
@@ -741,6 +740,18 @@ async function main() {
     body: JSON.stringify({ project: 'boundch', dir: '../../etc' }),
   });
   ok('非法目录名被拒', badDir.status === 400, `status=${badDir.status}`);
+
+  const chineseDir = await fetch(api('/api/channel-meta'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ project: 'boundch', dir: '中文项目', note: '中文目录绑定' }),
+  }).then((r) => r.json());
+  ok('中文项目目录可以绑定', chineseDir.meta?.dir === '中文项目', JSON.stringify(chineseDir.meta));
+  await fetch(api('/api/channel-meta'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ project: 'boundch', dir: null }),
+  });
 
   // 元数据要落盘，服务重启后还在
   const channelsFile = path.join(DIR, 'channels.json');
@@ -890,6 +901,26 @@ async function main() {
 
   const keyBadName = await fetch(api('/api/key?name=' + encodeURIComponent('../etc'))).then((r) => r.status);
   ok('非法名字被拒', keyBadName === 400, `status=${keyBadName}`);
+
+  const uiBefore = await fetch(api('/api/ui-identity')).then((r) => r.json());
+  ok('未记录界面身份时返回 null', uiBefore.name === null, JSON.stringify(uiBefore));
+
+  const uiUnknown = await fetch(api('/api/ui-identity'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'no_such_ui_user' }),
+  }).then((r) => r.status);
+  ok('不能给不存在的身份写界面绑定', uiUnknown === 404, `status=${uiUnknown}`);
+
+  const uiSave = await fetch(api('/api/ui-identity'), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'uikeyuser' }),
+  }).then((r) => r.json());
+  ok('能记录当前界面身份名', uiSave.ok === true && uiSave.name === 'uikeyuser', JSON.stringify(uiSave));
+
+  const uiAfter = await fetch(api('/api/ui-identity')).then((r) => r.json());
+  ok('重启后能读回界面身份名', uiAfter.name === 'uikeyuser', JSON.stringify(uiAfter));
 
   // 读回来的 key 拿去发言，应该通
   const useKey = await post({ project: 'general', from: 'uikeyuser', body: '用数据目录里那把 key', agentKey: gotKey.key });
@@ -1279,7 +1310,8 @@ async function main() {
     ok('@导航点击复用 locateId 定位', /btnMention[\s\S]{0,1200}?await locateId\(/.test(html));
     ok('引用块可点击并带 reply-id', has('quote isLink') && has('data-reply-id'));
     ok('回复跳转记录返回锚点并可返回', has('rememberReturnAnchor') && has('jumpToReply') && has('btnReturn'));
-    ok('历史定位片段点击回最新走重载', /state\.liveTail !== false[\s\S]{0,400}?loadMessages\(/.test(html));
+    ok('回到最新按钮统一走强制最新跳转', has('jumpToLatestMessage') && has("loadMessages(state.project, 0, null, { forceBottom: true })"));
+    ok('聊天滚动区分贴底跟随、用户上翻和锚点恢复', has('bottomPinned') && has('userInterruptsChatScroll') && has('captureChatAnchor') && has('scheduleChatAnchorStable'));
     ok('窄屏与减弱动效适配悬浮栈', has('.fabStack') && has('@media (max-width: 860px)'));
   }
 
@@ -1300,6 +1332,115 @@ async function main() {
     ok('改名后迁移前端阅读位点与本地计数键', has('afterChannelRenamed') && has('state.readState[to]') && has('readKey(to)'));
     ok('阅读状态存储提供改名键迁移', readStateSrc.includes('renameKey(oldName, newName)'));
     ok('改名路由接线阅读位点迁移', serverSrc.includes('readState.renameKey('));
+  }
+
+  // ---- R5：统一图片组件、可见性释放、阅读器与视觉层接线 ----
+  console.log('\nR5 视觉与本地图片：前端契约');
+  {
+    const imageJs = fs.readFileSync(new URL('../ui/image-viewer.js', import.meta.url), 'utf8');
+    const workbenchJs = fs.readFileSync(new URL('../ui/workbench.js', import.meta.url), 'utf8');
+    const cardJs = fs.readFileSync(new URL('../ui/card-renderer.js', import.meta.url), 'utf8');
+    const css = fs.readFileSync(new URL('../ui/workbench.css', import.meta.url), 'utf8');
+    const serverSrc = fs.readFileSync(new URL('../src/server.mjs', import.meta.url), 'utf8');
+
+    ok('本地图片统一走授权只读接口', serverSrc.includes('/api/local-image') && imageJs.includes('/api/local-image?path='));
+    ok('频道、Markdown 与卡片复用图片组件', workbenchJs.includes("from './image-viewer.js'") && workbenchJs.includes('mountMarkdownImages') && cardJs.includes('createImage'));
+    ok('图片支持懒加载、错误占位和原图保存', imageJs.includes('IntersectionObserver') && imageJs.includes('图片暂不可用') && imageJs.includes('保存原图'));
+    ok('远离视口后释放解码并保留比例占位', imageJs.includes('RELEASE_DELAY_MS') && imageJs.includes("removeAttribute('src')") && css.includes('--image-ratio'));
+    ok('动态可见性 Gate 同时判断页面可见与窗口焦点', imageJs.includes('document.visibilityState') && imageJs.includes('document.hasFocus()') && imageJs.includes("addEventListener('blur'"));
+    ok('图片查看器关闭时按捕获节点移除遮罩并释放指针', imageJs.includes('const el = viewerEl') && imageJs.includes('el.remove()') && imageJs.includes('releasePointerCapture') && css.includes('pointer-events:none'));
+    ok('桌面图片工具栏避开原生窗口控制区', css.includes('body.desktop .ac-iv-bar'));
+    ok('项目概览不再渲染重复 KV 路径列表', workbenchJs.includes('wb-context') && !workbenchJs.includes("class: 'wb-kv'"));
+    ok('阅读器、分段 Tab、图片画廊和灯箱样式存在', css.includes('.wb-reader') && css.includes('.wb-tabs') && css.includes('.ac-image-gallery') && css.includes('.ac-image-viewer'));
+    ok('Markdown 图片属性进行引号转义', workbenchJs.includes('const attr = (value)') && workbenchJs.includes('&quot;'));
+  }
+
+  // ---- R6：两轮真实体验反馈的回归契约 ----
+  console.log('\nR6 质量收敛：接线与安全边界');
+  {
+    const html = fs.readFileSync(new URL('../ui/index.html', import.meta.url), 'utf8');
+    const workbenchJs = fs.readFileSync(new URL('../ui/workbench.js', import.meta.url), 'utf8');
+    const css = fs.readFileSync(new URL('../ui/workbench.css', import.meta.url), 'utf8');
+    const serverSrc = fs.readFileSync(new URL('../src/server.mjs', import.meta.url), 'utf8');
+    const electronSrc = fs.readFileSync(new URL('../electron/main.mjs', import.meta.url), 'utf8');
+    const qpSrc = fs.readFileSync(new URL('../../ProjectQuickPanel/Panel.cs', import.meta.url), 'utf8');
+
+    ok('项目页可调用模块作用域频道跳转', html.includes('Object.assign(window') && html.includes('switchProject') && workbenchJs.includes('await window.switchProject'));
+    ok('频道头部提供返回关联项目入口', html.includes('btnOpenProjectFromChannel') && workbenchJs.includes('openChannelProject'));
+    ok('搜索结束后刷新按钮状态，支持仅发送者筛选', html.includes("params.set('sender'") && html.includes('renderSrchResults();') && html.includes('srch.sender'));
+    ok('长篇文档滚动容器具备完整高度约束', css.includes('.wb-main') && css.includes('min-height:0') && css.includes('overscroll-behavior:contain'));
+    ok('极简导航使用 64px 窄栏、线性 SVG 与底部设置', css.includes('64px') && workbenchJs.includes('createElementNS') && workbenchJs.includes('buildShell'));
+    ok('项目列表优先展示频道说明而非重复总结文件名', workbenchJs.includes('projectListSubtitle') && workbenchJs.includes('p.note'));
+    ok('全局提示词可编辑且初始化落盘、读取优先明文文件', !html.includes('id="memPrompt" class="memPrompt" readonly') && serverSrc.includes('GLOBAL_PROMPT_FILE') && serverSrc.includes("source: 'file'"));
+    ok('提示词重新生成不覆盖已保存文件', serverSrc.includes("regenerate") && html.includes('regenerate: true'));
+    ok('唤醒频道具备跟随全局/关闭/允许三态', html.includes("['default', '跟随全局']") && html.includes("['off', '始终关闭']") && html.includes("['on', '允许唤醒']"));
+    ok('打开目录使用 Electron 原生 shell 并回传真实结果', electronSrc.includes('showItemInFolder') && serverSrc.includes('__AGENTCHAT_NATIVE_SHELL__') && workbenchJs.includes('r.message'));
+    ok('QP 外观使用轻量文本契约和文件事件同步', serverSrc.includes('/api/project-space/qp-appearance') && qpSrc.includes('FileSystemWatcher') && qpSrc.includes('accent='));
+    ok('QP 用户可见名称统一为项目', !qpSrc.includes('项目快切'));
+  }
+
+  // ---- R7：P0 交互锁、滚动、@语义、卡片响应式与 Agent 引导 ----
+  console.log('\nR7 收敛：交互、滚动、身份语义与卡片引导');
+  {
+    const html = fs.readFileSync(new URL('../ui/index.html', import.meta.url), 'utf8');
+    const cardCss = fs.readFileSync(new URL('../ui/cards.css', import.meta.url), 'utf8');
+    const customSelectJs = fs.readFileSync(new URL('../ui/custom-select.mjs', import.meta.url), 'utf8');
+    const scrollCoreJs = fs.readFileSync(new URL('../ui/scroll-memory-core.mjs', import.meta.url), 'utf8');
+    const workbenchCss34 = fs.readFileSync(new URL('../ui/workbench.css', import.meta.url), 'utf8');
+    const workbenchJs34 = fs.readFileSync(new URL('../ui/workbench.js', import.meta.url), 'utf8');
+    const storeSrc = fs.readFileSync(new URL('../src/store.mjs', import.meta.url), 'utf8');
+    const memorySrc = fs.readFileSync(new URL('../src/memory-bootstrap.mjs', import.meta.url), 'utf8');
+    const serverSrc = fs.readFileSync(new URL('../src/server.mjs', import.meta.url), 'utf8');
+    const qpPanelSrc = fs.readFileSync(new URL('../../ProjectQuickPanel/Panel.cs', import.meta.url), 'utf8');
+    const cardGuideUrl = new URL('../docs/generative-cards.md', import.meta.url);
+    const cardGuide = fs.existsSync(cardGuideUrl) ? fs.readFileSync(cardGuideUrl, 'utf8') : '';
+
+    ok('文件引用重叠区间先去重再替换，避免长路径文字重复', html.includes('const uniqueSpans = []') && html.includes('sp.start < last.end'));
+    ok('深色消息链接和 @ 名称使用更高对比的链接令牌', html.includes('--link: #9cc4ff') && html.includes('.at { color: var(--link)') && html.includes('.fref') && html.includes('color: var(--link)'));
+    ok('复选框跟随强调色，下拉使用统一自定义组件而非原生选中背景',
+      html.includes('input[type="checkbox"]')
+      && html.includes('accent-color: var(--accent)')
+      && html.includes('./custom-select.mjs')
+      && !html.includes('select option:checked')
+      && customSelectJs.includes("setAttribute('role', 'listbox')")
+      && customSelectJs.includes("'ArrowDown'")
+      && customSelectJs.includes("'Escape'")
+      && customSelectJs.includes("'Enter'")
+      && customSelectJs.includes('MutationObserver')
+      && customSelectJs.includes("dispatchEvent(new Event('change'")
+      && customSelectJs.includes('.ac-select-menu')
+      && customSelectJs.includes("menu.popover = 'manual'")
+      && customSelectJs.includes("menu.matches(':popover-open')")
+      && customSelectJs.includes('Popover 关闭时不会设置 hidden 属性')
+      && customSelectJs.includes('showPopover()'));
+    ok('频道阅读位置按锚点/贴底状态持久化并在切回时恢复',
+      html.includes('getSavedChatScroll')
+      && html.includes('flushChatScrollPosition')
+      && html.includes('/api/read-state')
+      && html.includes('shouldUseSavedAnchor')
+      && scrollCoreJs.includes('export function shouldUseSavedAnchor')
+      && html.includes('markProgrammaticChatScroll')
+      && html.includes('recentChatUserGesture')
+      && workbenchCss34.includes('.stream .msg:has(.ac-card)')
+      && workbenchJs34.includes('ACChatScroll?.suspend')
+      && workbenchJs34.includes('ACChatScroll?.resume'));
+    ok('项目文档长行内代码换行，宽表格使用局部滚动容器',
+      workbenchCss34.includes('overflow-wrap:anywhere')
+      && workbenchCss34.includes('.wb-table-scroll')
+      && workbenchJs34.includes('<div class="wb-table-scroll">'));
+    ok('卡片按消息容器宽度响应式换行', html.includes('.stream') && html.includes('container-type: inline-size') && cardCss.includes('@container (max-width:620px)'));
+    ok('宽卡片限制最大阅读宽度且窄屏统计自动换列', cardCss.includes('max-width:880px') && cardCss.includes('grid-template-columns:1fr !important'));
+    ok('普通无显式收件人消息不再生成 autoAll 兜底', storeSrc.includes('autoAll: false') && !storeSrc.includes('autoAllMention'));
+    ok('全局提示词包含生成式卡片使用引导和文档路径', memorySrc.includes('生成式卡片汇报') && memorySrc.includes('docs/generative-cards.md'));
+    ok('卡片指南包含完整协议、CLI、HTTP、MCP 和产品原则', cardGuide.includes('agentchat-card') && cardGuide.includes('--body-file') && cardGuide.includes('/api/post') && cardGuide.includes('MCP') && cardGuide.includes('结论优先'));
+    ok('卡片指南提供可复制的旧提示词更新片段', cardGuide.includes('已有全局提示词的更新片段') && cardGuide.includes('不得虚构数据'));
+    ok('准则绑定只保存外部引用并支持解绑不删文件', memorySrc.includes('GUIDE_BINDINGS_FILE') && memorySrc.includes('export function bindGuideFile') && memorySrc.includes('deletedFile: false') && memorySrc.includes('绝不删除'));
+    ok('准则绑定提供绑定、解绑、系统选择器和配置后自动补缺接口', serverSrc.includes('/api/memory-bootstrap/guide-bind') && serverSrc.includes('/api/memory-bootstrap/guide-unbind') && serverSrc.includes('/api/memory-bootstrap/pick-markdown') && serverSrc.includes('initializeMemoryRoot(patch.agentsDir'));
+    ok('准则设置 UI 展示实际路径、状态、浏览、绑定、解绑和缺失编辑禁用', html.includes('id="memBindingBox"') && html.includes('id="btnPickGuide"') && html.includes('id="btnBindGuide"') && html.includes('id="btnUnbindGuide"') && html.includes('updateGuideSaveState') && html.includes('绑定文件缺失') && html.includes('useBindingKey') && html.includes('Promise.all([loadMemoryGuide(), generateMemoryPrompt()])'));
+    ok('全局提示词生成结果包含实际绑定准则路径托管块', memorySrc.includes('实际准则文件路径') && memorySrc.includes('AGENTCHAT-GUIDE-BINDINGS:START') && memorySrc.includes('syncPromptBindingSection'));
+    ok('空频道使用线性图标且移除重复的欢迎页接入按钮', html.includes('<svg viewBox="0 0 24 24" fill="none"') && !html.includes('id="btnHowWelcome"') && html.includes('id="btnHowGlobal"'));
+    ok('频道次要文字和唤醒频道列表降低视觉重量', html.includes('.proj .n {') && html.includes('opacity: .86') && html.includes('.wakeChannelList {') && html.includes('border-top:') && !html.includes('border: 1px solid var(--border); border-radius: 10px; background: color-mix(in srgb,var(--bg) 72%'));
+    ok('QP 深色正文标题使用独立提亮色且 AC 定时拉取 QP 外观', qpPanelSrc.includes('readerAccent = night') && qpPanelSrc.includes('156, 196, 255') && html.includes('setInterval(() =>') && html.includes('pullQuickPanelAppearance()'));
   }
 
   console.log(`\n通过 ${pass}，失败 ${fail}`);

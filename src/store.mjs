@@ -14,6 +14,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 
 const NAME_RE = /^[A-Za-z0-9_-]+$/;
+const PROJECT_DIR_MAX = 120;
 const MAX_BODY = 20000;
 const MAX_MENTIONS = 200;
 const MAX_FILES = 20;
@@ -46,6 +47,18 @@ export function nowIso() {
 
 export function isValidName(n) {
   return typeof n === 'string' && n.length > 0 && n.length <= 64 && NAME_RE.test(n);
+}
+
+// 频道名受消息文件、CLI 和旧协议约束，只能用 ASCII 标识；但频道绑定的是文件系统
+// 项目目录，不能套用同一规则，否则中文项目目录无法关联。这里只要求它是单个合法段。
+export function isValidProjectDirName(n) {
+  if (typeof n !== 'string') return false;
+  const d = n.trim();
+  if (!d || d.length > PROJECT_DIR_MAX || d === '.' || d === '..' || d.startsWith('.')) return false;
+  if (d.includes('/') || d.includes('\\') || path.basename(d) !== d) return false;
+  if (/[<>:"|?*\0-\u001f]/.test(d)) return false;
+  if (/[ .]$/.test(d)) return false;
+  return true;
 }
 
 // 消息 ts（带偏移的 ISO）-> 运行机器本地日期 YYYY-MM-DD。
@@ -599,12 +612,12 @@ export class Store {
       const d = patch.dir;
       if (d === null || d === '') {
         next.dir = null;
-      } else if (isValidName(String(d))) {
-        next.dir = String(d);
+      } else if (isValidProjectDirName(String(d))) {
+        next.dir = String(d).trim();
         next.boundAt = nowIso();
         next.boundBy = by || null;
       } else {
-        throw new Error('要绑的项目目录名只能用字母、数字、下划线、连字符');
+        throw new Error('要绑的项目目录必须是合法的单个文件夹名，不能包含路径分隔符或 ..');
       }
     }
     if ('title' in patch) next.title = String(patch.title ?? '').slice(0, 120);
@@ -795,18 +808,20 @@ export class Store {
 
     // 回复必须让原发送者真正收到。replyTo 只在当前频道内解析，不能拿另一频道的
     // 消息 id 把陌生人带进来；回复自己也不把自己塞进收件人。
+    let autoReplyMention = false;
     if (replyTo) {
       const original = this.readAll(project).find((m) => m.id === replyTo);
       if (original?.from && original.from !== from && !recipients().includes(original.from)) {
         text = `@${original.from} ${text}`;
+        autoReplyMention = true;
       }
     }
 
-    // 新消息漏写收件人时，宁可通知当前频道全体，也不要静默落成没人会读的记录。
-    // 单人频道展开后可以是空数组，但 mentionsAll 仍明确记录这是一次频道广播。
-    if (!mentionsAllIn(text) && recipients().length === 0) text = `@全体成员 ${text}`;
+    // 没有显式收件人时，消息仍是普通频道消息：不改写正文、不补 @全体、不制造收件箱提及。
+    // 频道历史对所有成员可见；“被 @”与“能读到频道”是两件事。需要派工时发送者显式 @，
+    // 或由回复关系补 @。历史 autoAll=true 消息保持原样，不批量迁移。
 
-    // 解析放在这里，因为上面可能改写 text（补 @收件人、补 @全体成员），
+    // 解析放在这里，因为上面可能改写 text（回复补 @收件人），
     // 用改写前的正文解析，files 的 occurrence 区间就跟落盘的 body 对不上。
     const refs = parseFileRefs(text);
 
@@ -827,6 +842,10 @@ export class Store {
       files: refs.files,
       fileCandidates: refs.candidates,
       replyTo: replyTo || null,
+      // autoAll 仅为兼容旧字段保留；R7 起系统不再把无收件人消息标记为自动全体。
+      // 显式 @全体仍由 mentionsAll/mentions 表达，回复补 @ 用 autoReply 标记。
+      autoReply: autoReplyMention,
+      autoAll: false,
       ck,
     };
 

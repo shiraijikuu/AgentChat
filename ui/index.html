@@ -64,7 +64,91 @@
   --shadow-modal: 0 18px 48px rgba(0, 0, 0, .6);
   --focus: #7fb0ff;
 }
+:root, [data-theme="light"] { --link: #1d4ed8; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --link: #9cc4ff; }
+}
+[data-theme="dark"] { --link: #9cc4ff; }
+input[type="checkbox"] { accent-color: var(--accent); }
 * { box-sizing: border-box; }
+
+/* Build34：原生 option 的选中高亮由 Chromium/系统绘制，深浅主题和自定义强调色无法
+   稳定覆盖。所有单选 select 渐进增强为同一套轻量组件；未加载 JS 时仍保留原生控件。 */
+.ac-select {
+  position: relative; display: inline-flex; vertical-align: middle;
+  min-width: 0; max-width: 100%;
+}
+.ac-select-native {
+  position: absolute !important; width: 1px !important; height: 1px !important;
+  margin: 0 !important; padding: 0 !important; border: 0 !important;
+  opacity: 0 !important; pointer-events: none !important; overflow: hidden;
+}
+.ac-select-trigger {
+  width: 100%; min-width: 0; height: 32px; padding: 0 32px 0 10px;
+  display: inline-flex; align-items: center; gap: 8px;
+  border: 1px solid var(--border); border-radius: 9px;
+  background: var(--panel); color: var(--text);
+  font: inherit; font-size: 13px; line-height: 1.2; text-align: left;
+  cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  transition: border-color var(--dur-fast), background var(--dur-fast), box-shadow var(--dur-fast);
+}
+.ac-select-trigger::after {
+  content: ""; position: absolute; right: 12px; top: 50%; width: 7px; height: 7px;
+  border-right: 1.6px solid var(--muted); border-bottom: 1.6px solid var(--muted);
+  transform: translateY(-65%) rotate(45deg); pointer-events: none;
+  transition: transform var(--dur-fast);
+}
+.ac-select-trigger > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ac-select-trigger:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 48%, var(--border)); background: var(--soft); }
+.ac-select-trigger:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.ac-select-trigger.is-open { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.ac-select-trigger.is-open::after { transform: translateY(-35%) rotate(225deg); }
+.ac-select-trigger:disabled { opacity: .5; cursor: not-allowed; }
+.ac-select.is-disabled { opacity: 1; }
+.ac-select-trigger.is-placeholder { color: var(--muted); }
+.ac-select-menu {
+  position: fixed; inset: auto; margin: 0; z-index: 1200;
+  min-width: 120px; max-width: min(420px, calc(100vw - 24px));
+  max-height: 280px; overflow: auto; overscroll-behavior: contain;
+  padding: 5px; border: 1px solid var(--border); border-radius: 11px;
+  background: color-mix(in srgb, var(--panel) 97%, var(--bg));
+  color: var(--text); box-shadow: var(--shadow-menu);
+}
+.ac-select-menu:not(:popover-open)[hidden] { display: none; }
+.ac-select-menu:popover-open { display: block; }
+.ac-select-option {
+  min-height: 32px; padding: 7px 28px 7px 10px; border-radius: 8px;
+  display: flex; align-items: center; font-size: 13px; line-height: 1.35;
+  cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  position: relative;
+}
+.ac-select-option.is-active { background: var(--accent-soft); color: var(--accent); }
+.ac-select-option.is-selected { font-weight: 650; color: var(--accent); }
+.ac-select-option.is-selected::after {
+  content: "✓"; position: absolute; right: 10px; font-size: 12px; font-weight: 800;
+}
+.ac-select-option.is-disabled { opacity: .42; cursor: not-allowed; }
+.ac-select-group {
+  padding: 8px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: .04em;
+  color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.composer .ac-select { flex: none; }
+.composer .ac-select-trigger {
+  height: auto; min-height: 40px; padding: 9px 30px 9px 8px;
+  border-radius: 8px; background: var(--bg);
+}
+.dialog .field .ac-select,
+.settingRow .ac-select,
+.howProjRow .ac-select,
+.srchRow .ac-select,
+.wakeChannelRow .ac-select { flex: 1; min-width: 0; }
+.settingRow .ac-select { min-width: 220px; }
+.wakeChannelRow .ac-select-trigger { height: 30px; border-radius: 8px; font-size: 12px; }
+.srchRow .ac-select-trigger { height: 28px; padding: 0 28px 0 8px; border-radius: var(--r-sm); font-size: 12px; }
+.howProjRow .ac-select-trigger { height: 32px; }
+@media (max-width: 760px) {
+  .settingRow .ac-select { width: 100%; min-width: 0; }
+}
 /* 滚动条。默认那套带上下箭头的灰条在浅色背景上很扎眼，换成细的圆角滑块。
    10px 里留 3px 透明边，实际只看到 4px，不挤内容；悬停才加深一点。
    颜色走 --scroll，四套主题各自有值，自定义主题由 appearanceToCss 现算，
@@ -130,7 +214,7 @@ aside {
 .proj .nm { flex: 1; overflow: hidden; min-width: 0; }
 /* 频道名一行，绑了项目的话下面再一行说明 */
 .proj .nm .t { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.proj .n { font-size: 11px; opacity: .65; }
+.proj .n { font-size: 11px; color: var(--muted); opacity: .86; }
 .badge {
   min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
   background: var(--accent); color: #fff; font-size: 11px; font-weight: 500;
@@ -179,7 +263,7 @@ header button.hot { border-color: var(--accent); color: var(--accent); }
 
 .stream {
   flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column;
-  gap: 12px; min-height: 0;
+  gap: 12px; min-height: 0; container-type: inline-size;
 }
 .msg { display: flex; flex-direction: column; gap: 3px; max-width: 74%; }
 .msg.own { align-self: flex-end; align-items: flex-end; }
@@ -198,16 +282,17 @@ header button.hot { border-color: var(--accent); color: var(--accent); }
 }
 .msg.own .bubble { background: var(--bubble-own); color: #fff; border-color: transparent; }
 .msg.tome .bubble { box-shadow: 0 0 0 2px rgba(37,99,235,.35); }
-.at { color: var(--accent); font-weight: 500; }
+.at { color: var(--link); font-weight: 600; }
 .msg.own .at { color: #dbeafe; }
 /* @全体成员 比 @个人 更显眼一点，一眼能看出这条是喊所有人的 */
 .at.all { color: #dc2626; font-weight: 600; }
 .msg.own .at.all { color: #fff; }
 /* 文件路径引用。点一下用系统默认程序打开，同时把路径复制到剪贴板。 */
 .fref {
-  color: var(--accent); text-decoration: none; cursor: pointer;
+  color: var(--link); text-decoration: none; cursor: pointer;
   border-bottom: 1px dashed currentColor; padding: 0 1px;
-  font-family: ui-monospace, Consolas, monospace; font-size: .94em;
+  font-family: var(--mono-font); font-size: .94em;
+  overflow-wrap: anywhere; word-break: break-all;
 }
 .fref:hover { background: rgba(37,99,235,.1); }
 .msg.own .fref { color: #dbeafe; border-bottom-color: rgba(219,234,254,.6); }
@@ -276,7 +361,8 @@ header button.hot { border-color: var(--accent); color: var(--accent); }
   display: none; flex: 1; flex-direction: column; align-items: center; justify-content: center;
   gap: 16px; color: var(--muted); font-size: 13px;
 }
-.welcome .big { font-size: 46px; line-height: 1; opacity: .3; }
+.welcome .big { width: 54px; height: 54px; display: grid; place-items: center; color: var(--muted); opacity: .42; }
+.welcome .big svg { width: 46px; height: 46px; }
 main.no-channel > header,
 main.no-channel > .stream,
 main.no-channel > .composer,
@@ -563,6 +649,33 @@ dialog.settingsDialog { width: min(900px, calc(100% - 44px)); max-width: 900px; 
 .settingsHint { min-height: 18px; color: var(--muted); font-size: 12px; }
 .settingsHint.bad { color: var(--bad); }
 .settingsHint.ok { color: var(--ok); }
+.memDisclosure { border-color: color-mix(in srgb, var(--accent) 30%, var(--border)); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+.memCheckRow { display: flex; gap: 9px; align-items: flex-start; font-size: 12.5px; line-height: 1.6; color: var(--muted); margin: 8px 0 12px; cursor: pointer; }
+.memCheckRow input { margin-top: 3px; accent-color: var(--accent); }
+.memPrompt { width: 100%; box-sizing: border-box; min-height: 210px; resize: vertical; margin: 8px 0 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg); color: var(--text); font: 12px/1.65 var(--mono, Consolas, "Microsoft YaHei", monospace); white-space: pre-wrap; }
+.memEditor { min-height: 260px; }
+.memResult { max-height: 180px; overflow: auto; margin: 10px 0 0; padding: 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg); font-size: 12px; white-space: pre-wrap; }
+.memBindingBox { margin: 10px 0 12px; padding: 12px; border: 1px solid color-mix(in srgb, var(--accent) 24%, var(--border)); border-radius: 10px; background: color-mix(in srgb, var(--accent) 5%, var(--panel)); }
+.memBindingHead { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.memBindingState { margin-left: auto; font-size: 12px; color: var(--muted); }
+.memBindingState.ok { color: #15803d; }
+.memBindingState.bad { color: #dc2626; }
+.memBindingState.warn { color: #b45309; }
+.memBindingHint { font-size: 12px; line-height: 1.6; color: var(--muted); }
+.memPathPickRow { display: flex; gap: 8px; min-width: 0; }
+.memPathPickRow input { flex: 1; min-width: 0; }
+.row.wrap { flex-wrap: wrap; }
+.wakeChannelList { display: flex; flex-direction: column; margin: 10px 0 12px; border-top: 1px solid color-mix(in srgb, var(--border) 72%, transparent); }
+.wakeChannelRow {
+  display: grid; grid-template-columns: minmax(0,1fr) 132px; align-items: center; gap: 12px;
+  padding: 10px 2px; border: 0; border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent); border-radius: 0; background: transparent;
+}
+.wakeChannelMeta { min-width: 0; }
+.wakeChannelName { display: block; font-size: 12.5px; font-weight: 650; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wakeChannelNote { display: block; margin-top: 1px; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wakeChannelRow select { height: 30px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font: inherit; font-size: 12px; }
+.wakeLimitRow { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin: 8px 0 12px; color: var(--muted); font-size: 12.5px; }
+.wakeLimitRow input { width: 84px; }
 details.advanced { margin-top: 10px; }
 details.advanced summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
 @media (max-width: 760px) {
@@ -724,6 +837,9 @@ main.search-open .composer { margin-right: var(--srch-w); transition: margin-rig
   background: var(--bg); color: var(--text); font: inherit; font-size: 12px; min-width: 0;
 }
 .srchRow input[type=date] { flex: 1; }
+.srchField { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.srchField > span { flex: none; font-size: 11.5px; color: var(--muted); font-weight: 650; }
+.srchField input { flex: 1; min-width: 0; }
 .srchStatus { font-size: 11px; color: var(--muted); min-height: 14px; }
 .srchResults { flex: 1; overflow-y: auto; min-height: 0; padding: 6px 8px; }
 .srchEmpty { color: var(--muted); font-size: 12px; text-align: center; padding: 30px 16px; line-height: 1.8; }
@@ -870,9 +986,12 @@ mark.kw {
   </aside>
   <main id="main" class="no-channel">
     <div class="welcome" id="welcome">
-      <div class="big">💬</div>
+      <div class="big" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7A8.38 8.38 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3 8.38 8.38 0 0 1 21 11.5Z"/>
+        </svg>
+      </div>
       <div>左边选一个频道开始</div>
-      <button class="welcomeHow" id="btnHowWelcome" type="button">接入 Agent</button>
     </div>
     <button class="newPill" id="newPill" type="button" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="newChev" d="M6 15l6-6 6 6"/></svg>
@@ -906,6 +1025,10 @@ mark.kw {
         <button class="hbtn" id="btnToggleSearch" type="button" title="搜索本频道或全部消息">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="M10.6 10.6L14 14"/></svg>
           <span>搜索</span>
+        </button>
+        <button class="hbtn wb-open-project" id="btnOpenProjectFromChannel" type="button" hidden title="打开当前频道绑定的项目记忆">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v2"/><path d="M3 19l3-9h16l-3 9Z"/></svg>
+          <span>项目</span>
         </button>
         <button class="hbtn" id="btnHow" type="button">接入方式</button>
       </div>
@@ -957,7 +1080,10 @@ mark.kw {
           </div>
         </div>
         <div class="srchRow">
-          <input id="srchSender" type="text" placeholder="发送者（可留空）" autocomplete="off" spellcheck="false" style="flex:1">
+          <label class="srchField">
+            <span>发送者</span>
+            <input id="srchSender" type="text" placeholder="名称或 ID，可留空" autocomplete="off" spellcheck="false">
+          </label>
         </div>
         <div class="srchRow">
           <input id="srchStart" type="date" aria-label="开始日期">
@@ -1073,6 +1199,7 @@ mark.kw {
     <nav class="settingsNav" aria-label="设置分类">
       <h2>设置</h2>
       <button type="button" class="active" data-settings-page="identity">身份</button>
+      <button type="button" data-settings-page="memory">项目与记忆</button>
       <button type="button" data-settings-page="appearance">外观</button>
       <button type="button" data-settings-page="update">更新</button>
       <button type="button" data-settings-page="behavior">行为</button>
@@ -1088,6 +1215,109 @@ mark.kw {
             <button class="settingsBtn primary" id="btnSaveName" type="button">保存名字</button>
           </div>
           <div class="settingsHint" id="settingsIdentityStatus"></div>
+        </div>
+      </section>
+
+      <section class="settingsPage" data-page="memory">
+        <h2>项目与记忆</h2>
+        <div class="settingCard memDisclosure">
+          <h3>透明与自主控制</h3>
+          <p>AgentChat 提供的 Agent 工作准则仅用于项目上下文恢复、记忆维护及成果汇报。所有默认准则与生成的提示词均公开透明，用户可自行检查、修改或停用。软件不会通过该功能向 Agent 添加未展示的隐藏指令，也不要求 Agent 绕过其自身权限及安全规则。是否采用这些准则由用户自主决定。</p>
+        </div>
+
+        <div class="settingCard">
+          <h3>记忆目录</h3>
+          <p>选择本机 AGENTS 项目记忆根目录和默认代码工作区。配置保存在当前用户的 AgentChat 设置中，不写入项目文档。</p>
+          <div class="settingRow">
+            <label for="memAgentsDir">AGENTS 记忆根目录</label>
+            <input id="memAgentsDir" type="text" placeholder="例如 D:/AGENTS" spellcheck="false">
+          </div>
+          <div class="settingRow">
+            <label for="memCodeRoot">默认代码工作区（可选）</label>
+            <input id="memCodeRoot" type="text" placeholder="例如 D:/codex" spellcheck="false">
+          </div>
+          <div class="row">
+            <button class="settingsBtn primary" id="btnSaveMemoryConfig" type="button">保存目录设置</button>
+            <button class="settingsBtn" id="btnReloadMemoryStatus" type="button">重新检测</button>
+          </div>
+          <div class="settingsHint" id="memoryConfigHint"></div>
+        </div>
+
+        <div class="settingCard">
+          <h3>通用记忆规范初始化</h3>
+          <p>只创建缺失的总结、日记和 AgentChat 汇报准则，不覆盖已有文件。已有根 <code>AGENTS.md</code> 默认不自动改写。</p>
+          <div class="settingRow">
+            <label for="memProjectSelect">项目</label>
+            <select id="memProjectSelect">
+              <option value="">仅初始化全局准则</option>
+            </select>
+          </div>
+          <label class="memCheckRow">
+            <input id="memMergeRootEntry" type="checkbox">
+            <span>允许在已有根 AGENTS.md 末尾追加/更新 AgentChat 托管入口块（不删除原文）</span>
+          </label>
+          <div class="row">
+            <button class="settingsBtn primary" id="btnInitMemory" type="button">初始化所选内容</button>
+          </div>
+          <pre class="memResult" id="memoryInitResult" hidden></pre>
+        </div>
+
+        <div class="settingCard">
+          <h3>准则文件绑定与编辑</h3>
+          <p>每类准则可以使用 AgentChat 自动创建的默认 Markdown，也可以绑定你已有的 Markdown 文件。绑定只保存实际路径引用，不复制、迁移或覆盖原文件；解除绑定不会删除原文件。</p>
+          <div class="settingRow">
+            <label for="memGuideSelect">准则类别</label>
+            <select id="memGuideSelect"></select>
+          </div>
+
+          <div id="memBindingBox" class="memBindingBox" hidden>
+            <div class="memBindingHead">
+              <strong id="memBindingName"></strong>
+              <span class="memBindingState" id="memBindingState"></span>
+            </div>
+            <div class="settingRow">
+              <label for="memBindingPath">实际文件路径</label>
+              <div class="memPathPickRow">
+                <input id="memBindingPath" type="text" spellcheck="false" placeholder="粘贴已有 Markdown 文件的绝对路径，例如 E:\codex\AGENTS\RULES.md">
+                <button class="settingsBtn" id="btnPickGuide" type="button">浏览…</button>
+              </div>
+            </div>
+            <div class="row wrap">
+              <button class="settingsBtn primary" id="btnBindGuide" type="button">绑定已有文件</button>
+              <button class="settingsBtn" id="btnUnbindGuide" type="button">恢复使用默认文件</button>
+              <button class="settingsBtn" id="btnRevealGuide" type="button">在资源管理器中显示</button>
+            </div>
+            <div class="settingsHint" id="memBindingHint"></div>
+          </div>
+
+          <div class="memModeRow">
+            <button class="settingsBtn" id="btnPreviewGuide" type="button">Markdown 阅读</button>
+            <span class="spacer"></span>
+            <span class="settingsHint" id="memGuideModeHint"></span>
+          </div>
+          <textarea id="memGuideEditor" class="memPrompt memEditor" spellcheck="false" placeholder="选择准则后加载原文；空白新文件需输入内容后才能保存"></textarea>
+          <div id="memGuidePreview" class="memPreview" hidden></div>
+          <div class="row wrap">
+            <button class="settingsBtn primary" id="btnSaveGuide" type="button" disabled>保存当前准则</button>
+            <button class="settingsBtn" id="btnReloadGuide" type="button">重新读取</button>
+            <button class="settingsBtn" id="btnOpenMemoryDir" type="button">打开记忆目录</button>
+          </div>
+          <div class="settingsHint" id="memoryGuideHint"></div>
+        </div>
+
+        <div class="settingCard">
+          <h3>全局 Agent 提示词</h3>
+          <p>所有项目共用一份身份和工作流提示词；不会按项目生成独立 Agent 身份。下方显示的内容就是复制内容，不会在复制时追加隐藏指令。</p>
+          <div class="memModeRow">
+            <button class="settingsBtn" id="btnPreviewPrompt" type="button">Markdown 阅读</button>
+          </div>
+          <textarea id="memPrompt" class="memPrompt" spellcheck="false" placeholder="初始化后可直接编辑，再保存为明文 Markdown 文件"></textarea>
+          <div id="memPromptPreview" class="memPreview" hidden></div>
+          <div class="row">
+            <button class="settingsBtn" id="btnGeneratePrompt" type="button">按当前目录生成</button>
+            <button class="settingsBtn primary" id="btnCopyPrompt" type="button">复制提示词</button>
+            <button class="settingsBtn" id="btnSavePromptFile" type="button">保存为明文 Markdown</button>
+          </div>
         </div>
       </section>
 
@@ -1162,6 +1392,32 @@ mark.kw {
           </div>
           <div class="settingsHint" id="behaviorHint"></div>
         </div>
+
+        <div class="settingCard">
+          <h3>Agent 主动唤醒</h3>
+          <p>默认不允许“漏写收件人后自动补出的全体消息”拉起 Agent。这里只控制自动补 @、自动回复和循环保护；显式 @、用户主动派发和已有 Hook 命令始终按原配置执行。</p>
+          <label class="memCheckRow">
+            <input id="wakeFallbackAll" type="checkbox">
+            <span>全局允许自动补出的 @全体成员 触发已配置的通知或启动命令（不建议开启）</span>
+          </label>
+          <label class="memCheckRow">
+            <input id="wakeLoopGuard" type="checkbox">
+            <span>启用自动回复循环保护，按频道限制短时间内的自动唤醒次数</span>
+          </label>
+          <div class="wakeLimitRow">
+            <label for="wakeMaxPerMinute">每个频道每分钟最多自动唤醒</label>
+            <input id="wakeMaxPerMinute" type="number" min="1" max="100" step="1">
+            <span>次；超出后只跳过自动触发，不影响消息落库和显式操作。</span>
+          </div>
+          <h4>按频道设置</h4>
+          <p>“跟随全局”沿用上方总开关；“始终关闭”会抑制该频道的自动广播唤醒；“允许唤醒”仅对自动补出的全体消息放开。显式 @ 和用户派工不受影响。</p>
+          <div class="wakeChannelList" id="wakeChannels">正在读取频道…</div>
+          <div class="row">
+            <button class="settingsBtn primary" id="btnSaveWakeSettings" type="button">保存唤醒设置</button>
+            <button class="settingsBtn" id="btnReloadWakeSettings" type="button">重新读取</button>
+          </div>
+          <div class="settingsHint" id="wakeSettingsHint"></div>
+        </div>
       </section>
 
       <div class="settingsFoot">
@@ -1174,8 +1430,17 @@ mark.kw {
 <!-- 右键频道弹出来的菜单。位置由 JS 按鼠标坐标摆，点别处就收。 -->
 <div id="ctxMenu" class="ctx" hidden></div>
 
+<script type="module" src="./custom-select.mjs"></script>
 <script type="module">
 import { appearanceToCss, contrastRatio } from './appearance.mjs';
+import {
+  CHAT_BOTTOM_GAP,
+  distanceToBottom as scrollDistanceToBottom,
+  isNearBottom as scrollIsNearBottom,
+  normalizeScrollAnchor,
+  newerScrollAnchor,
+  shouldUseSavedAnchor,
+} from './scroll-memory-core.mjs';
 const $ = (id) => document.getElementById(id);
 const meInput = $('meName');
 // 默认名字不再写死在界面里。
@@ -1231,6 +1496,32 @@ function saveServerKey(name, key) {
   }).catch(() => {});
 }
 
+// 记录“这个数据目录的界面最后用谁”。不存 key，也不会触发注册或 Agent 唤醒。
+function saveUiIdentity(name) {
+  if (!name) return;
+  fetch('/api/ui-identity', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ name }),
+  }).catch(() => {});
+}
+
+async function restoreUiIdentity() {
+  if (meInput.value.trim()) return null;
+  try {
+    const r = await fetch('/api/ui-identity');
+    if (!r.ok) return null;
+    const d = await r.json();
+    if (!d.name) return null;
+    meInput.value = d.name;
+    localStorage.setItem('chat.me', d.name);
+    $('meDisplayName').textContent = d.name;
+    return d.name;
+  } catch {
+    return null;
+  }
+}
+
 let idState = { name: '', ok: false, agent: null };
 
 function renderIdLine() {
@@ -1256,7 +1547,7 @@ function renderIdLine() {
   }
 }
 
-async function checkIdentity(force = false) {
+async function checkIdentity(force = false, allowCreate = true) {
   const name = meInput.value.trim();
   if (!name) {
     idState = { name: '', ok: false, agent: null };
@@ -1265,16 +1556,28 @@ async function checkIdentity(force = false) {
   }
   if (!force && idState.name === name && idState.ok) return idState;
 
-  const post = async (k) => {
+  // 启动/打开设置时只恢复已有 key，不因为默认名或健康检查里的名字而自动注册新成员。
+  // 真正发消息或用户在身份弹窗里显式确认时才允许服务端签发新身份。
+  let k = myKey();
+  if (!k) {
+    const existing = await serverKey(name);
+    if (existing) k = existing;
+  }
+  if (!k && !allowCreate) {
+    idState = { name, ok: false, agent: null, unregistered: true };
+    renderIdLine();
+    return idState;
+  }
+
+  const post = async (keyToUse) => {
     const r = await fetch('/api/register', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name, key: k || undefined }),
+      body: JSON.stringify({ name, key: keyToUse || undefined }),
     });
     return r.json();
   };
 
-  let k = myKey();
   let d = null;
   try {
     d = await post(k);
@@ -1300,6 +1603,7 @@ async function checkIdentity(force = false) {
   if (d.usable && k) {
     setMyKey(k);
     saveServerKey(name, k);
+    saveUiIdentity(name);
   }
 
   idState = { name, ok: !!d.usable, agent: d.agent || null };
@@ -1355,6 +1659,7 @@ $('btnIdUseKey').addEventListener('click', async () => {
   }
   setMyKey(k);
   saveServerKey(name, k);
+  saveUiIdentity(name);
   idState = { name, ok: true, agent: d.agent };
   renderIdLine();
   $('idDlg').close();
@@ -1376,6 +1681,7 @@ $('btnIdTake').addEventListener('click', async () => {
   }
   setMyKey(d.key);
   saveServerKey(name, d.key);
+  saveUiIdentity(name);
   idState = { name, ok: true, agent: d.agent };
   renderIdLine();
   $('idDlg').close();
@@ -1441,12 +1747,15 @@ const state = {
   highlightId: null,        // 定位后需要闪烁的目标消息
   scrollToHighlight: false, // 仅定位后的那一次渲染需要强制居中
   anchorId: null,           // 向上翻页前的第一条消息，渲染后用它保持视口位置
+  forceBottom: false,       // 用户主动点“回到最新”时，本次渲染必须落到底部
+  jumpToken: 0,             // 新的用户滚动意图会取消尚未稳定的回底/位置恢复
+  scrollRestore: null,      // 切频道或窗口尺寸变化后的消息锚点恢复
   currentDate: null,
   // ---- 搜索侧栏 ----
   searchOpen: false,
   search: {
     scope: 'current', q: '', sender: '', start: '', end: '', quick: 'all',
-    items: [], total: 0, offset: 0, seq: 0, loading: false, degraded: false,
+    items: [], total: 0, offset: 0, seq: 0, loading: false, degraded: false, error: '',
     selectedId: null,
   },
 };
@@ -1520,7 +1829,23 @@ function decorateBody(text, m) {
       if (!clash) spans.push({ start: o.start, end: o.end, kind: 'cand', c, o });
     }
   }
-  spans.sort((a, b) => b.start - a.start);
+  // 同一正文区间可能因多个文件字段、行号变体或历史重复 occurrences 重叠。
+  // 占位符替换要求区间互不重叠，否则按旧下标切片会把同一段文字重复拼进结果。
+  // 先按起点升序、长区间优先做一次贪心去重，再从后往前替换。
+  spans.sort((a, b) => (a.start - b.start) || (b.end - a.end));
+  const uniqueSpans = [];
+  for (const sp of spans) {
+    const last = uniqueSpans[uniqueSpans.length - 1];
+    if (last && sp.start < last.end) {
+      const sameRange = last.start === sp.start && last.end === sp.end;
+      if (!sameRange && sp.end > last.end) {
+        uniqueSpans[uniqueSpans.length - 1] = sp;
+      }
+      continue;
+    }
+    uniqueSpans.push(sp);
+  }
+  uniqueSpans.sort((a, b) => b.start - a.start);
 
   let note = '';
   if (meta && meta.degraded) {
@@ -1528,13 +1853,13 @@ function decorateBody(text, m) {
   } else if (meta && meta.source === 'derived') {
     note = '这条是老消息，文件引用按当前规则重新解析';
   }
-  const nCand = spans.filter((s) => s.kind === 'cand').length;
+  const nCand = uniqueSpans.filter((s) => s.kind === 'cand').length;
   if (nCand) {
     const extra = `有 ${nCand} 处路径解析不确定，已标「待确认」，点开可看备选`;
     note = note ? `${note}；${extra}` : extra;
   }
 
-  return { html: bodyHtml(text, spans), note };
+  return { html: bodyHtml(text, uniqueSpans), note };
 }
 
 // spans 为 null 表示不做文件装饰（无法校验的情况）。
@@ -1552,26 +1877,45 @@ function bodyHtml(text, spans) {
   for (const m of src.matchAll(TICK_RE)) codeRanges.push([m.index, m.index + m[0].length]);
   const inCode = (a, b) => codeRanges.some(([x, y]) => a < y && x < b);
 
-  // 二、文件引用落位。区间是相对原始正文的 UTF-16 下标，从后往前替换，
-  // 前面的下标不受影响。占位符用 \uE000 i \uE001。
-  let s = src;
-  if (Array.isArray(spans)) {
-    const usable = spans.filter((sp) => !inCode(sp.start, sp.end));
-    for (const sp of usable) {
-      if (sp.start < 0 || sp.end > s.length || sp.start >= sp.end) continue;
-      refs.push(sp);
-      s = s.slice(0, sp.start) + `\uE000${refs.length - 1}\uE001` + s.slice(sp.end);
+  // 二、先识别标准 Markdown 图片，再和文件引用一起按区间从后往前落位。
+  // 图片语法中的路径不应再被文件引用替换成链接文本，否则会残留 ![]() 符号。
+  const imageRanges = [];
+  const mdImages = [];
+  const MD_IMAGE_RE = /!\[([^\]]*)\]\(([^)\s]+)(?:\s+["'][^"']*["'])?\)/g;
+  for (const m of src.matchAll(MD_IMAGE_RE)) {
+    const start = m.index ?? 0;
+    const end = start + m[0].length;
+    if (!inCode(start, end)) {
+      imageRanges.push([start, end]);
+      mdImages.push({ alt: m[1] || '', path: m[2] || '' });
     }
   }
+  const insideImage = (a, b) => imageRanges.some(([x, y]) => a >= x && b <= y);
+  const operations = [];
+  if (Array.isArray(spans)) {
+    for (const sp of spans) {
+      if (inCode(sp.start, sp.end) || insideImage(sp.start, sp.end)) continue;
+      if (sp.start < 0 || sp.end > src.length || sp.start >= sp.end) continue;
+      refs.push(sp);
+      operations.push({ start: sp.start, end: sp.end, token: `\uE000${refs.length - 1}\uE001` });
+    }
+  }
+  mdImages.forEach((img, i) => {
+    const range = imageRanges[i];
+    operations.push({ start: range[0], end: range[1], token: `\uE100${i}\uE101` });
+  });
+  operations.sort((a, b) => b.start - a.start);
+  let s = src;
+  for (const op of operations) s = s.slice(0, op.start) + op.token + s.slice(op.end);
 
-  // 三、代码块抽成占位符 \uE002 i \uE003。这时候正文里已经只有文件占位符，
+  // 三、代码块抽成占位符 \uE002 i \uE003。这时候正文里已经只有文件/图片占位符，
   // 代码内容里不会再有真路径，两套占位符互不干扰。
   const holdCode = (c) => {
     codes.push(c);
     return `\uE002${codes.length - 1}\uE003`;
   };
   // 围栏代码块，语言名忽略不做高亮。末尾那个换行去掉，不然代码块下面多一行空白。
-  s = s.replace(FENCE_RE, (m, lang, code) => holdCode({ code: code.replace(/\n$/, ''), inline: false }));
+  s = s.replace(FENCE_RE, (m, lang, code) => holdCode({ lang: (lang || '').trim(), code: code.replace(/\n$/, ''), inline: false }));
   // 行内代码。不许跨行，避免把两个反引号之间的整段正文吃掉。
   s = s.replace(TICK_RE, (m, code) => holdCode({ code, inline: true }));
 
@@ -1588,7 +1932,9 @@ function bodyHtml(text, spans) {
     const c = codes[Number(i)];
     if (!c) return '';
     const esc = escapeHtml(c.code);
-    return c.inline ? `<code class="inline">${esc}</code>` : `<pre class="code"><code>${esc}</code></pre>`;
+    if (c.inline) return `<code class="inline">${esc}</code>`;
+    const langClass = c.lang && /^[a-z0-9_-]{1,32}$/i.test(c.lang) ? ` language-${escapeHtml(c.lang)}` : '';
+    return `<pre class="code${langClass}"><code>${esc}</code></pre>`;
   });
 
   s = s.replace(/\uE000(\d+)\uE001/g, (_, i) => {
@@ -1603,6 +1949,20 @@ function bodyHtml(text, spans) {
     const p = sp.f.path;
     const lineTag = sp.o.line ? ':' + sp.o.line + (sp.o.lineEnd ? '-' + sp.o.lineEnd : '') : '';
     return `<a class="fref" href="${escapeHtml(pathHref(p))}" data-path="${escapeHtml(p + lineTag)}" target="_blank" title="点击用默认程序打开，路径会同时复制">${shown}</a>`;
+  });
+
+  s = s.replace(/\uE100(\d+)\uE101/g, (_, i) => {
+    const img = mdImages[Number(i)];
+    if (!img) return '';
+    const alt = escapeHtml(img.alt || '图片');
+    const rawPath = String(img.path || '').replace(/^<|>$/g, '');
+    const title = escapeHtml(rawPath);
+    if (/^https?:\/\//i.test(rawPath)) {
+      return `<img class="md-inline-img" src="${escapeHtml(rawPath)}" alt="${alt}" title="${title}" loading="lazy">`;
+    }
+    const localPath = rawPath.replace(/:(\d+)(-(\d+))?$/, '');
+    // 空锚点交给 image-viewer 挂载图片/失败态，正文不再保留 Markdown 符号和完整路径文本。
+    return `<a class="fref md-image-ref is-image" data-path="${escapeHtml(localPath)}" title="${title}" aria-label="${alt}"></a>`;
   });
 
   return s;
@@ -1698,11 +2058,403 @@ function renderProjects(list) {
   }
 }
 
+function messageIdSelector(id) {
+  return `[data-id="${(window.CSS && CSS.escape) ? CSS.escape(id) : id}"]`;
+}
+
+function buildDateSep(ymd) {
+  const ds = document.createElement('div');
+  ds.className = 'dateSep';
+  ds.dataset.date = ymd;
+  const pill = document.createElement('span');
+  pill.className = 'dateSepPill';
+  pill.textContent = dateSepText(ymd);
+  ds.appendChild(pill);
+  return ds;
+}
+
+function buildUnreadDivider(count) {
+  const dv = document.createElement('div');
+  dv.className = 'newDivider';
+  dv.textContent = `以下是 ${count} 条新消息`;
+  return dv;
+}
+
+function buildMessageNode(m, me) {
+  const ymd = ymdOf(m.ts);
+  const ms = Array.isArray(m.mentions) ? m.mentions : [];
+  const mentioned = ms.includes(me) && m.from !== me;
+  const wrap = document.createElement('div');
+  wrap.className = 'msg' + (m.from === me ? ' own' : '') + (mentioned ? ' tome' : '')
+    + (state.highlightId === m.id ? ' flash' : '');
+  wrap.dataset.id = m.id;
+  if (ymd) wrap.dataset.date = ymd;
+  wrap.oncontextmenu = (e) => {
+    e.preventDefault();
+    openMsgCtx(m, e.clientX, e.clientY);
+  };
+
+  const who = document.createElement('div');
+  who.className = 'who';
+  const name = document.createElement('span');
+  name.textContent = m.from;
+  who.appendChild(name);
+  if (m.type && m.type !== 'post') {
+    const tag = document.createElement('span');
+    tag.className = 'tag ' + m.type;
+    tag.textContent = { ask: '提问', answer: '答复', notice: '通告', handoff: '交接' }[m.type] || m.type;
+    who.appendChild(tag);
+  }
+  if (mentioned) {
+    const mk = document.createElement('span');
+    mk.className = 'tome-mark';
+    mk.textContent = '提到你';
+    who.appendChild(mk);
+  }
+  const time = document.createElement('span');
+  time.textContent = fmtTime(m.ts);
+  who.appendChild(time);
+
+  if (m.replyTo) {
+    const target = state.messages.find((x) => x.id === m.replyTo);
+    const q = document.createElement('div');
+    q.className = 'quote isLink';
+    q.dataset.replyId = m.replyTo;
+    q.setAttribute('role', 'button');
+    q.tabIndex = 0;
+    q.title = '定位回复的原消息';
+    q.textContent = target ? `回复 ${target.from}：${target.body.slice(0, 50)}` : `回复 ${m.replyTo}`;
+    wrap.append(who, q);
+  } else {
+    wrap.appendChild(who);
+  }
+
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  const deco = decorateBody(m.body, m);
+  bubble.innerHTML = deco.html;
+  wrap.appendChild(bubble);
+  if (deco.note) {
+    const n = document.createElement('div');
+    n.className = 'filesnote';
+    n.textContent = deco.note;
+    wrap.appendChild(n);
+  }
+  return wrap;
+}
+
+function appendMessageFragment(frag, m, ctx, me) {
+  if (state.dividerId && !ctx.dividerDone && m.id === state.dividerId) {
+    frag.appendChild(buildUnreadDivider(state.dividerCount));
+    ctx.dividerDone = true;
+  }
+  const ymd = ymdOf(m.ts);
+  if (ymd && ymd !== ctx.lastDate) {
+    ctx.lastDate = ymd;
+    frag.appendChild(buildDateSep(ymd));
+  }
+  frag.appendChild(buildMessageNode(m, me));
+}
+
+// ---- 聊天滚动所有权 ----
+// bottomPinned 表示“视口属于最新消息”：自己在底部、新消息到达或用户主动回最新时，
+// 图片/卡片异步撑高内容都继续贴底；用户向上翻阅后立即放弃贴底，不抢阅读位置。
+const CHAT_SCROLL_POS_KEY = 'agentchat.chatScrollPos.v1';
+let bottomPinned = true;
+let chatResizeObserver = null;
+let scrollSaveTimer = 0;
+let scrollRestoreTimer = 0;
+let scrollSyncTimer = 0;
+let chatPointerScrolling = false;
+let programmaticScrollUntil = 0;
+let lastUserScrollAt = 0;
+let anchorCorrectionUntil = 0;
+
+function chatDistanceToBottom() {
+  const box = $('stream');
+  if (!box) return Number.POSITIVE_INFINITY;
+  return scrollDistanceToBottom(box.scrollHeight, box.scrollTop, box.clientHeight);
+}
+
+function chatNearBottom() {
+  const box = $('stream');
+  return !!box && scrollIsNearBottom(box.scrollHeight, box.scrollTop, box.clientHeight, CHAT_BOTTOM_GAP);
+}
+
+function markProgrammaticChatScroll(duration = 220) {
+  programmaticScrollUntil = Math.max(programmaticScrollUntil, performance.now() + duration);
+}
+
+function markChatUserScrollGesture() {
+  lastUserScrollAt = performance.now();
+  // 用户输入优先于程序恢复；即便恢复滚动事件还在队列里，也不能把这次输入当成布局抖动。
+  programmaticScrollUntil = 0;
+}
+
+function recentChatUserGesture(windowMs = 900) {
+  return performance.now() - lastUserScrollAt <= windowMs;
+}
+
+function cancelScheduledScrollRestore() {
+  state.jumpToken += 1;
+  state.scrollRestore = null;
+  anchorCorrectionUntil = 0;
+  clearTimeout(scrollRestoreTimer);
+  scrollRestoreTimer = 0;
+}
+
+function readChatScrollPositions() {
+  try {
+    const raw = localStorage.getItem(CHAT_SCROLL_POS_KEY);
+    const map = raw ? JSON.parse(raw) : {};
+    return map && typeof map === 'object' ? map : {};
+  } catch {
+    return {};
+  }
+}
+
+function getSavedChatScroll(project = state.project) {
+  if (!project) return null;
+  const local = normalizeScrollAnchor(readChatScrollPositions()[project]);
+  const remote = normalizeScrollAnchor(state.readState?.[project]?.scroll);
+  return newerScrollAnchor(local, remote);
+}
+
+function postChatScrollPosition(project, pos) {
+  if (!project || !pos) return Promise.resolve();
+  return fetch('/api/read-state', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ project, scroll: pos }),
+  }).then((r) => {
+    if (!r.ok) throw new Error(`scroll state ${r.status}`);
+    return r.json();
+  }).then((d) => {
+    if (d?.state?.scroll) {
+      state.readState[project] = { ...(state.readState[project] || {}), scroll: d.state.scroll };
+    }
+  }).catch(() => {
+    // 服务端不可用时 localStorage 仍保留本次位置，不影响阅读和发消息。
+  });
+}
+
+function writeChatScrollPosition(pos, { immediate = false } = {}) {
+  if (!state.project || !pos) return;
+  const project = state.project;
+  const normalized = normalizeScrollAnchor({ ...pos, updatedAt: Date.now() });
+  try {
+    const map = readChatScrollPositions();
+    map[project] = normalized;
+    localStorage.setItem(CHAT_SCROLL_POS_KEY, JSON.stringify(map));
+  } catch {
+    // localStorage 不可用时只丢失本地缓存，服务端 read-state 仍可保存。
+  }
+  state.readState[project] = { ...(state.readState[project] || {}), scroll: normalized };
+  clearTimeout(scrollSyncTimer);
+  if (immediate) {
+    scrollSyncTimer = 0;
+    void postChatScrollPosition(project, normalized);
+  } else {
+    scrollSyncTimer = setTimeout(() => {
+      scrollSyncTimer = 0;
+      void postChatScrollPosition(project, normalized);
+    }, 350);
+  }
+}
+
+async function flushChatScrollPosition(pos = captureChatAnchor()) {
+  if (!state.project || !pos) return;
+  clearTimeout(scrollSaveTimer);
+  clearTimeout(scrollSyncTimer);
+  scrollSaveTimer = 0;
+  scrollSyncTimer = 0;
+  const normalized = normalizeScrollAnchor({ ...pos, updatedAt: Date.now() });
+  try {
+    const map = readChatScrollPositions();
+    map[state.project] = normalized;
+    localStorage.setItem(CHAT_SCROLL_POS_KEY, JSON.stringify(map));
+  } catch { /* ignore */ }
+  state.readState[state.project] = { ...(state.readState[state.project] || {}), scroll: normalized };
+  await postChatScrollPosition(state.project, normalized);
+}
+
+function captureChatAnchor() {
+  const box = $('stream');
+  if (!box || !state.messages.length || !box.clientHeight) return null;
+  if (chatNearBottom()) return normalizeScrollAnchor({ bottom: true, top: box.scrollTop });
+  const boxTop = box.getBoundingClientRect().top;
+  let chosen = null;
+  for (const el of box.querySelectorAll('.msg[data-id]')) {
+    const rect = el.getBoundingClientRect();
+    if (rect.bottom >= boxTop + 8) { chosen = el; break; }
+  }
+  if (!chosen?.dataset?.id) {
+    return normalizeScrollAnchor({ bottom: false, top: box.scrollTop });
+  }
+  return normalizeScrollAnchor({
+    bottom: false,
+    id: chosen.dataset.id,
+    offset: chosen.getBoundingClientRect().top - boxTop,
+    top: box.scrollTop,
+  });
+}
+
+function saveChatScrollPosition({ immediate = false } = {}) {
+  clearTimeout(scrollSaveTimer);
+  const run = () => {
+    scrollSaveTimer = 0;
+    if (!state.project || state.forceBottom) return;
+    const pos = captureChatAnchor();
+    if (!pos) return;
+    state.scrollRestore = pos.bottom ? null : pos;
+    bottomPinned = pos.bottom;
+    writeChatScrollPosition(pos, { immediate });
+  };
+  if (immediate) run();
+  else scrollSaveTimer = setTimeout(run, 160);
+}
+
+function restoreChatAnchor(pos = state.scrollRestore) {
+  const box = $('stream');
+  if (!box || !pos || !box.clientHeight) return false;
+  const anchor = normalizeScrollAnchor(pos);
+  if (!anchor) return false;
+  markProgrammaticChatScroll();
+  if (anchor.bottom || (!anchor.id && anchor.top === null)) {
+    box.scrollTop = box.scrollHeight;
+    return true;
+  }
+  if (anchor.id) {
+    const el = box.querySelector(messageIdSelector(anchor.id));
+    if (el) {
+      const currentOffset = el.getBoundingClientRect().top - box.getBoundingClientRect().top;
+      const desiredOffset = Number.isFinite(anchor.offset) ? anchor.offset : 0;
+      box.scrollTop += currentOffset - desiredOffset;
+      return true;
+    }
+  }
+  if (anchor.top !== null) {
+    box.scrollTop = Math.max(0, anchor.top);
+    return true;
+  }
+  return false;
+}
+
+function scheduleChatAnchorStable(token, attempts = 18) {
+  clearTimeout(scrollRestoreTimer);
+  if (token !== state.jumpToken || !state.scrollRestore) return;
+  anchorCorrectionUntil = performance.now() + 3200;
+  const run = () => {
+    if (token !== state.jumpToken || !state.scrollRestore) return;
+    if (!recentChatUserGesture(700)) restoreChatAnchor();
+    attempts -= 1;
+    // 图片和卡片可能在首帧后继续改变高度；短时间按同一消息锚点校正。
+    // 窗口结束后交给浏览器原生 overflow-anchor，避免 ResizeObserver 与用户滚轮长期互相抢位置。
+    if (attempts > 0) scrollRestoreTimer = setTimeout(() => scheduleChatAnchorStable(token, attempts), 90);
+    else scrollRestoreTimer = 0;
+  };
+  requestAnimationFrame(run);
+}
+
+function observeChatContent() {
+  const box = $('stream');
+  if (!box || !('ResizeObserver' in window)) return;
+  chatResizeObserver?.disconnect();
+  chatResizeObserver = new ResizeObserver(() => {
+    if (!state.project || state.loadingEarlier || !box.clientHeight) return;
+    if (state.scrollRestore
+      && performance.now() < anchorCorrectionUntil
+      && !recentChatUserGesture(700)) {
+      restoreChatAnchor();
+    } else if (!state.scrollRestore && bottomPinned && !recentChatUserGesture(250)) {
+      markProgrammaticChatScroll(120);
+      box.scrollTop = box.scrollHeight;
+    }
+  });
+  box.querySelectorAll('.msg,.dateSep,.loadEarlier').forEach((node) => chatResizeObserver.observe(node));
+}
+
+function noteChatNodes(nodes) {
+  if (!chatResizeObserver) observeChatContent();
+  for (const node of nodes || []) {
+    if (node?.nodeType === 1) chatResizeObserver.observe(node);
+  }
+}
+
+function userInterruptsChatScroll() {
+  markChatUserScrollGesture();
+  // 用户主动向上/拖动阅读时，取消尚未完成的回底或旧锚点稳定校正。
+  if (!chatNearBottom()) {
+    bottomPinned = false;
+    const pos = captureChatAnchor();
+    if (pos) {
+      state.scrollRestore = pos;
+      writeChatScrollPosition(pos);
+    }
+    cancelScheduledScrollRestore();
+    // cancel 会清空 scrollRestore；这里保存的是用户接管后的新锚点，供迟到高度变化校正。
+    if (pos && !pos.bottom) state.scrollRestore = pos;
+  } else {
+    bottomPinned = true;
+    state.scrollRestore = null;
+    saveChatScrollPosition();
+  }
+}
+
+function suspendChatScroll() {
+  if (!state.project) return;
+  saveChatScrollPosition({ immediate: true });
+}
+
+function resumeChatScroll() {
+  if (!state.project || state.forceBottom || state.scrollToHighlight || state.scrollToDivider) return;
+  const saved = state.scrollRestore || getSavedChatScroll(state.project);
+  if (!saved || saved.bottom) return;
+  state.scrollRestore = saved;
+  bottomPinned = false;
+  const token = state.jumpToken;
+  requestAnimationFrame(() => {
+    restoreChatAnchor(saved);
+    scheduleChatAnchorStable(token);
+  });
+}
+
+window.ACChatScroll = {
+  saveNow: () => flushChatScrollPosition(),
+  suspend: suspendChatScroll,
+  resume: resumeChatScroll,
+};
+
+function jumpToLatestMessage() {
+  const box = $('stream');
+  if (!state.project || !box) return;
+  const token = ++state.jumpToken;
+  state.scrollRestore = null;
+  clearTimeout(scrollRestoreTimer);
+  bottomPinned = true;
+  state.forceBottom = true;
+  state.scrollRestore = null;
+  anchorCorrectionUntil = 0;
+  markProgrammaticChatScroll(300);
+  writeChatScrollPosition({ bottom: true, top: 0 }, { immediate: true });
+  hideNewPill();
+  if (state.liveTail === false) {
+    return loadMessages(state.project, 0, null, { forceBottom: true });
+  }
+  box.scrollTo({ top: box.scrollHeight, behavior: 'auto' });
+  requestAnimationFrame(() => {
+    if (token === state.jumpToken && bottomPinned) box.scrollTop = box.scrollHeight;
+    updateLatestFab();
+  });
+  return Promise.resolve();
+}
+
 function renderMessages() {
   const box = $('stream');
   const prevTop = box.scrollTop;
-  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  const atBottom = bottomPinned || chatNearBottom();
   box.innerHTML = '';
+  chatResizeObserver?.disconnect();
   const me = meInput.value.trim();
   if (!state.messages.length) {
     const e = document.createElement('div');
@@ -1712,132 +2464,123 @@ function renderMessages() {
     updateLatestFab();
     return;
   }
-  let lastDate = '';
-  for (const m of state.messages) {
-    // 上次看到的那条前面插一条分隔线，像微信那样。这条一直留到换频道，
-    // 免得读到一半来了条新消息，线突然没了。
-    if (state.dividerId && m.id === state.dividerId) {
-      const dv = document.createElement('div');
-      dv.className = 'newDivider';
-      dv.textContent = `以下是 ${state.dividerCount} 条新消息`;
-      box.appendChild(dv);
-    }
-    // 日期分隔线：按消息自带时间戳换算到本机日期，跨天/跨年插入居中胶囊。
-    const ymd = ymdOf(m.ts);
-    if (ymd && ymd !== lastDate) {
-      lastDate = ymd;
-      const ds = document.createElement('div');
-      ds.className = 'dateSep';
-      ds.dataset.date = ymd;
-      const pill = document.createElement('span');
-      pill.className = 'dateSepPill';
-      pill.textContent = dateSepText(ymd);
-      ds.appendChild(pill);
-      box.appendChild(ds);
-    }
-    const ms = Array.isArray(m.mentions) ? m.mentions : [];
-    const mentioned = ms.includes(me) && m.from !== me;
-    const wrap = document.createElement('div');
-    wrap.className = 'msg' + (m.from === me ? ' own' : '') + (mentioned ? ' tome' : '')
-      + (state.highlightId === m.id ? ' flash' : '');
-    // 未读提示条要能滚到第一条未读，靠这个 id 找元素
-    wrap.dataset.id = m.id;
-    if (ymd) wrap.dataset.date = ymd;
-    // 右键这条消息，可以引用回复，也可以复制
-    wrap.oncontextmenu = (e) => {
-      e.preventDefault();
-      openMsgCtx(m, e.clientX, e.clientY);
-    };
 
-    const who = document.createElement('div');
-    who.className = 'who';
-    const name = document.createElement('span');
-    name.textContent = m.from;
-    who.appendChild(name);
-    if (m.type && m.type !== 'post') {
-      const tag = document.createElement('span');
-      tag.className = 'tag ' + m.type;
-      tag.textContent = { ask: '提问', answer: '答复', notice: '通告', handoff: '交接' }[m.type] || m.type;
-      who.appendChild(tag);
-    }
-    if (mentioned) {
-      const mk = document.createElement('span');
-      mk.className = 'tome-mark';
-      mk.textContent = '提到你';
-      who.appendChild(mk);
-    }
-    const time = document.createElement('span');
-    time.textContent = fmtTime(m.ts);
-    who.appendChild(time);
+  const frag = document.createDocumentFragment();
+  const ctx = { lastDate: '', dividerDone: false };
+  for (const m of state.messages) appendMessageFragment(frag, m, ctx, me);
+  box.appendChild(frag);
+  observeChatContent();
+  markProgrammaticChatScroll(320);
 
-    if (m.replyTo) {
-      const target = state.messages.find((x) => x.id === m.replyTo);
-      const q = document.createElement('div');
-      // 原文不在当前窗口也能点：locateId 会走 around 接口取上下文。
-      q.className = 'quote isLink';
-      q.dataset.replyId = m.replyTo;
-      q.setAttribute('role', 'button');
-      q.tabIndex = 0;
-      q.title = '定位回复的原消息';
-      q.textContent = target ? `回复 ${target.from}：${target.body.slice(0, 50)}` : `回复 ${m.replyTo}`;
-      wrap.append(who, q);
-    } else {
-      wrap.appendChild(who);
-    }
-
-    const bubble = document.createElement('div');
-    bubble.className = 'bubble';
-    const deco = decorateBody(m.body, m);
-    bubble.innerHTML = deco.html;
-    wrap.appendChild(bubble);
-    if (deco.note) {
-      const n = document.createElement('div');
-      n.className = 'filesnote';
-      n.textContent = deco.note;
-      wrap.appendChild(n);
-    }
-    box.appendChild(wrap);
-  }
-  // 刚打开频道就停在第一条未读上，接着往下读就是新内容。
-  // 直接滚到底的话，还得自己往上翻才知道上次看到哪儿。
   const dv = state.dividerId ? box.querySelector('.newDivider') : null;
-  const idSel = (id) => `[data-id="${(window.CSS && CSS.escape) ? CSS.escape(id) : id}"]`;
-  if (state.anchorId) {
-    // 向上翻页前插了更早的消息：让原来的第一条仍停在视口同一位置。
-    const anchorId = state.anchorId;
-    state.anchorId = null;
-    const el = box.querySelector(idSel(anchorId));
-    if (el) {
-      const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
-      box.scrollTop = Math.max(0, top - 12);
+  let restored = false;
+  if (state.forceBottom) {
+    box.scrollTop = box.scrollHeight;
+    bottomPinned = true;
+  } else if (state.scrollRestore && !state.scrollToHighlight && !state.scrollToDivider && !state.anchorId) {
+    restored = restoreChatAnchor();
+    bottomPinned = !!state.scrollRestore.bottom;
+  }
+
+  if (!state.forceBottom && !restored) {
+    if (state.anchorId) {
+      const anchorId = state.anchorId;
+      state.anchorId = null;
+      const el = box.querySelector(messageIdSelector(anchorId));
+      if (el) {
+        const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+        box.scrollTop = Math.max(0, top - 12);
+      } else {
+        box.scrollTop = prevTop;
+      }
+    } else if (state.scrollToHighlight && state.highlightId) {
+      state.scrollToHighlight = false;
+      bottomPinned = false;
+      const el = box.querySelector(messageIdSelector(state.highlightId));
+      if (el) el.scrollIntoView({ block: 'center' });
+    } else if (dv && state.scrollToDivider) {
+      state.scrollToDivider = false;
+      bottomPinned = false;
+      const top = dv.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
+      box.scrollTop = Math.max(0, top - 8);
+    } else if (atBottom) {
+      box.scrollTop = box.scrollHeight;
+      bottomPinned = true;
     } else {
       box.scrollTop = prevTop;
+      bottomPinned = false;
     }
-  } else if (state.scrollToHighlight && state.highlightId) {
-    // 搜索/日历跳转：把目标消息滚到视口中央。
-    state.scrollToHighlight = false;
-    const el = box.querySelector(idSel(state.highlightId));
-    if (el) el.scrollIntoView({ block: 'center' });
-  } else if (dv && state.scrollToDivider) {
-    state.scrollToDivider = false;
-    const top = dv.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop;
-    box.scrollTop = Math.max(0, top - 8);
-  } else if (atBottom) {
-    box.scrollTop = box.scrollHeight;
-  } else {
-    box.scrollTop = prevTop;
   }
-  // 高亮闪烁结束后清掉目标，避免之后无关重渲染又给它加动画。
+
+  state.forceBottom = false;
+  if (state.scrollRestore) {
+    const token = state.jumpToken;
+    scheduleChatAnchorStable(token);
+  }
+
   if (state.highlightId) {
     const hid = state.highlightId;
     setTimeout(() => {
-      const el = box.querySelector(idSel(hid));
+      const el = box.querySelector(messageIdSelector(hid));
       if (el) el.classList.remove('flash');
       if (state.highlightId === hid) state.highlightId = null;
     }, 2000);
   }
-  updateDateLabel();
-  // 程序化滚动（锚点/高亮/定位/贴底）完成后刷新悬浮按钮显隐与计数。
+  scheduleDateLabel();
+  updateLatestFab();
+}
+
+// 新消息只追加自己的节点。SSE/自发消息高频到达时，不再把整个频道的 Markdown、
+// 卡片和图片 DOM 全部重建，避免打断历史滚动位置并造成重复解码。
+function appendMessageNode(m) {
+  const box = $('stream');
+  if (!box || !state.messages.includes(m)) return;
+  if (!state.messages.length || box.querySelector('.empty')) {
+    renderMessages();
+    return;
+  }
+  const me = meInput.value.trim();
+  const prevLast = state.messages[state.messages.indexOf(m) - 1];
+  const ctx = {
+    lastDate: prevLast ? ymdOf(prevLast.ts) : '',
+    dividerDone: !state.dividerId || !!box.querySelector('.newDivider'),
+  };
+  const nearBottom = bottomPinned || chatNearBottom();
+  const frag = document.createDocumentFragment();
+  appendMessageFragment(frag, m, ctx, me);
+  box.appendChild(frag);
+  noteChatNodes([box.lastElementChild]);
+  if (nearBottom) {
+    bottomPinned = true;
+    markProgrammaticChatScroll(160);
+    box.scrollTop = box.scrollHeight;
+  }
+  scheduleDateLabel();
+  updateLatestFab();
+}
+
+// 向上翻页时把旧消息插到现有 DOM 前面，并用锚点元素的视口位移保持阅读位置。
+// 已渲染的消息不重建，图片观察器和卡片渲染器会自动处理新增节点。
+function prependOlderMessages(older, anchorId) {
+  const box = $('stream');
+  if (!older.length) return;
+  const anchor = anchorId ? box.querySelector(messageIdSelector(anchorId)) : null;
+  const beforeTop = anchor ? anchor.getBoundingClientRect().top : 0;
+  const me = meInput.value.trim();
+  const frag = document.createDocumentFragment();
+  const ctx = { lastDate: '', dividerDone: true };
+  for (const m of older) appendMessageFragment(frag, m, ctx, me);
+  const boundaryYmd = ymdOf(older[older.length - 1].ts);
+  const firstDate = box.querySelector('.dateSep');
+  if (firstDate && boundaryYmd && firstDate.dataset.date === boundaryYmd) firstDate.remove();
+  box.prepend(frag);
+  noteChatNodes([...box.children].slice(0, older.length + 1));
+  if (anchor) {
+    const afterTop = anchor.getBoundingClientRect().top;
+    markProgrammaticChatScroll(180);
+    box.scrollTop += afterTop - beforeTop;
+  }
+  scheduleDateLabel();
   updateLatestFab();
 }
 
@@ -1853,6 +2596,8 @@ function renderHeader() {
   if (state.members.length) parts.push(`${state.members.length} 人`);
   if (state.isMain) parts.push('主频道');
   $('projMeta').textContent = parts.join(' · ');
+  const projectBtn = $('btnOpenProjectFromChannel');
+  if (projectBtn) projectBtn.hidden = !cur.dir;
 }
 
 // 名字转成稳定的颜色，同一个 agent 在列表和消息里看起来一致
@@ -2127,17 +2872,21 @@ function updateChev() {
 }
 
 $('newPill').addEventListener('click', () => {
-  // 历史定位窗口里收到的新消息没有插入片段，点胶囊直接回到最新全量。
-  if (!state.liveTail) {
-    hideNewPill();
-    loadMessages(state.project);
+  // 胶囊代表“有未读新消息”：先定位首条；真正回最新由右下角按钮负责。
+  if (state.liveTail === false) {
+    jumpToLatestMessage();
     return;
   }
   const box = $('stream');
   const id = state.newSince.firstId;
   const el = id ? box.querySelector(`[data-id="${id}"]`) : null;
-  if (el) el.scrollIntoView({ block: 'center' });
-  else box.scrollTop = box.scrollHeight;
+  if (el) {
+    bottomPinned = false;
+    el.scrollIntoView({ block: 'center' });
+  } else {
+    jumpToLatestMessage();
+    return;
+  }
   hideNewPill();
 });
 
@@ -2171,24 +2920,56 @@ function updateLatestFab() {
   }
 }
 
-$('btnLatest').addEventListener('click', async () => {
-  const box = $('stream');
-  hideNewPill();
-  if (state.liveTail !== false) {
-    // 最新消息仍在当前连续窗口（含向上分页加载过的更早记录）：平滑滚到底即可，
-    // 滚动监听在进入贴底阈值后会隐藏按钮。
-    box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
-    setTimeout(updateLatestFab, 420);
-  } else {
-    // 历史定位片段与最新之间存在未加载区间：重拉最近一个窗口，
-    // 保证落点是频道真正的最新消息，而不是片段底部。
-    await loadMessages(state.project);
-    updateLatestFab();
-  }
+$('btnLatest').addEventListener('click', () => {
+  jumpToLatestMessage();
 });
 
-// 独立于顶部未读条的滚动监听，只负责悬浮按钮显隐，不改原有未读箭头逻辑。
-$('stream').addEventListener('scroll', updateLatestFab, { passive: true });
+// 独立于顶部未读条的滚动监听，只负责悬浮按钮显隐和贴底状态，不改未读箭头逻辑。
+$('stream').addEventListener('scroll', () => {
+  // 频道切换清空/重建 DOM 时会产生一次性的顶部 scroll 事件；那不是用户回底，
+  // 不能在锚点恢复前把 scrollRestore 清掉。
+  if (performance.now() < programmaticScrollUntil && !recentChatUserGesture(900)) {
+    updateLatestFab();
+    return;
+  }
+  bottomPinned = chatNearBottom();
+  if (bottomPinned) {
+    state.scrollRestore = null;
+    anchorCorrectionUntil = 0;
+    clearTimeout(scrollRestoreTimer);
+  }
+  updateLatestFab();
+}, { passive: true });
+
+// 滚轮是明确的用户接管；不要让异步图片/卡片高度校正或回底动画继续抢位置。
+$('stream').addEventListener('wheel', () => {
+  markChatUserScrollGesture();
+  userInterruptsChatScroll();
+}, { passive: true });
+$('stream').addEventListener('touchstart', (e) => {
+  const startY = e.touches?.[0]?.clientY;
+  if (typeof startY !== 'number') return;
+  const box = $('stream');
+  const onMove = (ev) => {
+    const y = ev.touches?.[0]?.clientY;
+    if (typeof y === 'number' && y > startY && !chatNearBottom()) userInterruptsChatScroll();
+  };
+  box.addEventListener('touchmove', onMove, { passive: true, once: true });
+}, { passive: true });
+
+// 窗口尺寸/DPI 变化会让消息重新换行；按当前可见消息锚点校正，避免视口突然跳到别处。
+let chatResizeRaf = 0;
+window.addEventListener('resize', () => {
+  if (!state.project || state.forceBottom) return;
+  const anchor = captureChatAnchor();
+  cancelAnimationFrame(chatResizeRaf);
+  chatResizeRaf = requestAnimationFrame(() => {
+    if (!state.project || bottomPinned) return;
+    state.scrollRestore = anchor;
+    restoreChatAnchor(anchor);
+    scheduleChatAnchorStable(state.jumpToken);
+  });
+});
 
 // ---- @ 提及导航 ----
 // 队列来自进入频道时按上次阅读位点拉取的 /api/mentions，浏览历史时新到的 @
@@ -2326,12 +3107,63 @@ $('stream').addEventListener('keydown', (e) => {
 });
 
 // 滚回底部就当读过了，提示条收起来
+let chatUserScrollRaf = 0;
+function scheduleChatUserScrollCheck() {
+  cancelAnimationFrame(chatUserScrollRaf);
+  chatUserScrollRaf = requestAnimationFrame(() => {
+    // 程序恢复锚点也会产生 scroll 事件；只有真实输入手势后的这一帧才更新用户所有权。
+    userInterruptsChatScroll();
+  });
+}
+
 $('stream').addEventListener('scroll', () => {
+  if (performance.now() < programmaticScrollUntil && !recentChatUserGesture(900)) return;
   const box = $('stream');
-  if (box.scrollHeight - box.scrollTop - box.clientHeight < 60) hideNewPill();
-  else if (!state.newSince.count) return;
-  else updateChev();
+  if (chatNearBottom()) {
+    hideNewPill();
+    if (!state.loadingEarlier && !state.anchorId) {
+      bottomPinned = true;
+      state.scrollRestore = null;
+      anchorCorrectionUntil = 0;
+    }
+  } else if (state.newSince.count) {
+    updateChev();
+  }
+  if (chatPointerScrolling) scheduleChatUserScrollCheck();
+  // 程序恢复和异步高度校正本身已经持有锚点；只有真实滚动/手势后的位置才允许覆盖保存。
+  if (recentChatUserGesture(1000) || (bottomPinned && !state.scrollRestore)) {
+    saveChatScrollPosition();
+  }
 });
+$('stream').addEventListener('wheel', () => {
+  markChatUserScrollGesture();
+  scheduleChatUserScrollCheck();
+}, { passive: true });
+$('stream').addEventListener('touchmove', () => {
+  markChatUserScrollGesture();
+  scheduleChatUserScrollCheck();
+}, { passive: true });
+$('stream').addEventListener('pointerdown', (e) => {
+  // 拖动滚动条时指针在滚动容器上；点击消息也会置位，但没有后续滚动就不会改锚点。
+  if (e.button === 0) {
+    chatPointerScrolling = true;
+    markChatUserScrollGesture();
+  }
+});
+window.addEventListener('pointerup', () => { chatPointerScrolling = false; });
+window.addEventListener('pointercancel', () => { chatPointerScrolling = false; });
+$('stream').addEventListener('keydown', (e) => {
+  if (['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) {
+    markChatUserScrollGesture();
+    scheduleChatUserScrollCheck();
+  }
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') suspendChatScroll();
+  else resumeChatScroll();
+});
+window.addEventListener('pagehide', suspendChatScroll);
+window.addEventListener('focus', resumeChatScroll);
 
 async function loadProjects() {
   try {
@@ -2370,8 +3202,11 @@ async function loadProjects() {
   }
 }
 
-async function loadMessages(project, pending = 0, locate = null) {
+async function loadMessages(project, pending = 0, locate = null, opts = {}) {
+  const forceBottom = !!opts.forceBottom;
   const d = await (await fetch('/api/messages?project=' + encodeURIComponent(project))).json();
+  // 请求返回前用户可能已经切走；旧频道结果不能覆盖当前视图。
+  if (state.project !== project) return;
   state.messages = d.messages || [];
   state.seen = new Set(state.messages.map((m) => m.id));
   // 常规进入走服务端“最近一个窗口”（默认上限 500），连续到最新；
@@ -2384,6 +3219,12 @@ async function loadMessages(project, pending = 0, locate = null) {
   state.newestId = state.messages[state.messages.length - 1] ? state.messages[state.messages.length - 1].id : null;
   state.highlightId = null;
   state.scrollToHighlight = false;
+  state.anchorId = null;
+  state.forceBottom = forceBottom;
+  state.scrollRestore = null;
+  anchorCorrectionUntil = 0;
+  state.jumpToken += 1;
+  clearTimeout(scrollRestoreTimer);
   // 旧阅读位点必须在 markRead 覆盖前取出来：未读分隔线与 @ 导航都以它为基线。
   const base = readBaseline(project);
   // 打开就算读过了。攒下的条数由 switchProject 先抓下来传进来，
@@ -2392,22 +3233,45 @@ async function loadMessages(project, pending = 0, locate = null) {
   markRead(project, state.messages.length, { lastId: state.newestId, lastTs: tailMsg && tailMsg.ts });
   // 攒下的未读从第几条开始。优先用持久化的 lastReadId 精确定位（消息被截断、
   // 迁移合并或换端口后序号有偏差时仍能对准）；id 不在当前窗口再退回 pending 差值。
-  if (pending > 0) {
-    let idx = -1;
+  // 未读分隔线只负责标记位置；是否滚动到它，还要让位于用户已经保存的历史锚点。
+  let dividerIndex = -1;
+  if (!forceBottom && pending > 0) {
     if (base.id) {
       const at = state.messages.findIndex((x) => x.id === base.id);
-      if (at >= 0) idx = at + 1;
+      if (at >= 0) dividerIndex = at + 1;
     }
-    if (idx < 0) idx = Math.max(0, state.messages.length - pending);
-    idx = Math.min(idx, state.messages.length - 1);
-    const first = state.messages[idx];
-    state.dividerId = first ? first.id : null;
-    state.dividerCount = state.messages.length - idx;
-    state.scrollToDivider = true;
-  } else {
+    if (dividerIndex < 0) dividerIndex = Math.max(0, state.messages.length - pending);
+    dividerIndex = Math.min(dividerIndex, state.messages.length - 1);
+  }
+
+  if (forceBottom) {
     state.dividerId = null;
     state.dividerCount = 0;
     state.scrollToDivider = false;
+    state.scrollRestore = null;
+    bottomPinned = true;
+  } else {
+    const dividerMessage = dividerIndex >= 0 ? state.messages[dividerIndex] : null;
+    state.dividerId = dividerMessage ? dividerMessage.id : null;
+    state.dividerCount = dividerMessage ? state.messages.length - dividerIndex : 0;
+    state.scrollToDivider = false;
+
+    const saved = locate ? null : (getSavedChatScroll(project) || { bottom: true });
+    if (locate) {
+      state.scrollRestore = null;
+      bottomPinned = false;
+    } else if (shouldUseSavedAnchor(saved, { pending, forceBottom, locate })) {
+      state.scrollRestore = saved;
+      bottomPinned = !!saved.bottom;
+    } else if (pending > 0 && dividerMessage) {
+      // 首次进入且仍有未读：滚动到第一条未读，而不是简单贴底。
+      state.scrollRestore = null;
+      state.scrollToDivider = true;
+      bottomPinned = false;
+    } else {
+      state.scrollRestore = saved;
+      bottomPinned = !!saved.bottom;
+    }
   }
   renderMessages();
   renderHeader();
@@ -2422,6 +3286,7 @@ async function loadMessages(project, pending = 0, locate = null) {
 }
 
 async function switchProject(name, opts = null) {
+  if (state.project && state.project !== name) await flushChatScrollPosition();
   const pending = state.unread[name] || 0;
   state.project = name;
   // 引用的是上一个频道里的消息，换频道就作废，不然 replyTo 指过去也对不上
@@ -2446,6 +3311,7 @@ async function switchProject(name, opts = null) {
 // 不然想回到全貌只能刷新页面，刷新还会丢掉刚滚到一半的位置。
 // 不推进已读游标，刚才看过的照样算看过。
 async function closeProject() {
+  if (state.project) await flushChatScrollPosition();
   state.project = '';
   cancelReply();
   state.returnTo = null;
@@ -2461,6 +3327,9 @@ async function closeProject() {
   state.dividerId = null;
   state.dividerCount = 0;
   state.scrollToDivider = false;
+  state.scrollRestore = null;
+  state.forceBottom = false;
+  bottomPinned = true;
   renderMessages();
   await loadProjects();
 }
@@ -2519,7 +3388,7 @@ $('composer').addEventListener('submit', async (e) => {
     if (!state.seen.has(d.msg.id)) {
       state.seen.add(d.msg.id);
       state.messages.push(d.msg);
-      renderMessages();
+      appendMessageNode(d.msg);
       renderHeader();
     }
     loadProjects();
@@ -2667,12 +3536,14 @@ es.onmessage = (ev) => {
       } else if (!state.seen.has(d.msg.id)) {
         state.seen.add(d.msg.id);
         state.messages.push(d.msg);
-        renderMessages();
-        renderHeader();
+      appendMessageNode(d.msg);
+      renderHeader();
         // 停在底部说明这条当场就看见了，直接算读过。翻着历史的话就亮提示条，
         // 别把人正在看的位置冲掉。
         const box = $('stream');
-        if (box.scrollHeight - box.scrollTop - box.clientHeight < 60) {
+        if (bottomPinned || box.scrollHeight - box.scrollTop - box.clientHeight < 60) {
+          bottomPinned = true;
+          box.scrollTop = box.scrollHeight;
           // 刚到的这条让总数加一，别用 messages.length 顶替，那个是截断过的
           markRead(d.project, channelCount(d.project) + 1, { lastId: d.msg.id, lastTs: d.msg.ts });
         } else {
@@ -2773,7 +3644,6 @@ async function openHow(preferProject) {
 // 频道内原入口、侧栏全局入口、空状态入口共用同一弹窗与生成逻辑。
 $('btnHow').addEventListener('click', () => openHow(state.project));
 $('btnHowGlobal').addEventListener('click', () => openHow(state.project));
-$('btnHowWelcome').addEventListener('click', () => openHow(state.project));
 $('howProject').addEventListener('change', (e) => {
   $('howCmd').textContent = buildHowCommand(location.origin, e.target.value);
 });
@@ -2861,6 +3731,7 @@ async function loadAppSettings() {
   $('closeAction').disabled = !savedSettings.available;
   $('behaviorHint').textContent = savedSettings.available ? '修改后立即保存。' : '当前不是桌面应用，无法保存窗口行为。';
   syncAppearanceForm();
+  syncQuickPanelAppearance();
   return savedSettings;
 }
 
@@ -2871,7 +3742,48 @@ async function saveAppSettings(patch) {
   const d = await r.json();
   if (!r.ok) throw new Error(d.error || '保存失败');
   savedSettings = { available: true, closeAction: d.closeAction, appearance: { ...d.appearance } };
+  syncQuickPanelAppearance();
   return savedSettings;
+}
+
+function syncQuickPanelAppearance() {
+  const theme = document.documentElement.dataset.theme;
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+  if (!theme) return;
+  fetch('/api/project-space/qp-appearance', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ theme, accent }),
+  }).catch(() => {});
+}
+
+let qpFocusPulling = false;
+async function pullQuickPanelAppearance() {
+  if (qpFocusPulling || $('settingsDlg')?.open) return;
+  qpFocusPulling = true;
+  try {
+    const r = await fetch('/api/project-space/qp-appearance');
+    const d = await r.json();
+    const qpTheme = d.appearance?.theme;
+    const qpAccent = String(d.appearance?.accent || '').toUpperCase();
+    if (!r.ok || !qpTheme || !savedSettings.available) return;
+    const patch = {};
+    if (qpTheme !== document.documentElement.dataset.theme) patch.mode = qpTheme;
+    if (/^#[0-9A-F]{6}$/.test(qpAccent)) {
+      const currentAccent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim().toUpperCase();
+      if (qpAccent !== currentAccent) patch.accent = qpAccent;
+    }
+    if (!Object.keys(patch).length) return;
+    const appearance = { ...savedSettings.appearance, ...patch };
+    await saveAppSettings({ appearance });
+    appearanceDraft = { ...appearance };
+    applyAppearance(appearance);
+    syncAppearanceForm();
+  } catch {
+    // 项目面板数据目录未配置时不影响 AC 主界面。
+  } finally {
+    qpFocusPulling = false;
+  }
 }
 
 function showSettingsPage(page) {
@@ -2884,11 +3796,13 @@ function showSettingsPage(page) {
   document.querySelectorAll('[data-settings-page]').forEach((b) => b.classList.toggle('active', b.dataset.settingsPage === page));
   document.querySelectorAll('.settingsPage').forEach((p) => p.classList.toggle('active', p.dataset.page === page));
   if (page === 'update') fetchUpdate(false);
+  if (page === 'memory' && typeof loadMemoryStatus === 'function') loadMemoryStatus();
+  if (page === 'behavior' && typeof loadWakeSettings === 'function') loadWakeSettings();
 }
 
 async function openSettings(page = 'identity') {
   await loadAppSettings();
-  await checkIdentity(true);
+  await checkIdentity(true, false);
   showSettingsPage(page);
   if (!$('settingsDlg').open) $('settingsDlg').showModal();
 }
@@ -2904,6 +3818,597 @@ $('btnSettings').addEventListener('click', () => openSettings('identity'));
 $('btnSettingsClose').addEventListener('click', closeSettings);
 $('settingsDlg').addEventListener('cancel', (e) => { e.preventDefault(); closeSettings(); });
 document.querySelectorAll('[data-settings-page]').forEach((b) => b.addEventListener('click', () => showSettingsPage(b.dataset.settingsPage)));
+
+// ---------------- Agent 唤醒与循环保护 ----------------
+function setWakeHint(text, kind = '') {
+  const el = $('wakeSettingsHint');
+  if (!el) return;
+  el.textContent = text;
+  el.className = 'settingsHint' + (kind ? ` ${kind}` : '');
+}
+
+function wakeChannelValue(value) {
+  if (value === true || value === 'on') return 'on';
+  if (value === false || value === 'off') return 'off';
+  return 'default';
+}
+
+function renderWakeChannels(channels, enabledMap) {
+  const host = $('wakeChannels');
+  if (!channels.length) {
+    host.textContent = '暂无频道；新建频道后可按频道设置。';
+    return;
+  }
+  host.innerHTML = '';
+  for (const ch of channels) {
+    const row = document.createElement('div');
+    row.className = 'wakeChannelRow';
+
+    const meta = document.createElement('div');
+    meta.className = 'wakeChannelMeta';
+    const name = document.createElement('span');
+    name.className = 'wakeChannelName';
+    name.textContent = ch.name;
+    meta.appendChild(name);
+    if (ch.note) {
+      const note = document.createElement('span');
+      note.className = 'wakeChannelNote';
+      note.textContent = ch.note;
+      note.title = ch.note;
+      meta.appendChild(note);
+    }
+
+    const select = document.createElement('select');
+    select.dataset.channel = ch.name;
+    select.setAttribute('aria-label', `${ch.name} 自动唤醒策略`);
+    for (const [value, label] of [['default', '跟随全局'], ['off', '始终关闭'], ['on', '允许唤醒']]) {
+      const opt = document.createElement('option');
+      opt.value = value;
+      opt.textContent = label;
+      if (wakeChannelValue(enabledMap[ch.name]) === value) opt.selected = true;
+      select.appendChild(opt);
+    }
+    row.append(meta, select);
+    host.appendChild(row);
+  }
+}
+
+async function loadWakeSettings() {
+  setWakeHint('正在读取唤醒设置…');
+  try {
+    const r = await fetch('/api/wake-settings');
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '读取失败');
+    const s = d.settings || {};
+    $('wakeFallbackAll').checked = s.fallbackAll === true;
+    $('wakeLoopGuard').checked = s.loopGuard?.enabled !== false;
+    $('wakeMaxPerMinute').value = s.loopGuard?.maxPerMinute || 8;
+    renderWakeChannels(d.channels || [], s.channels || {});
+    setWakeHint('仅在已配置通知或启动命令时产生实际唤醒动作。', '');
+  } catch (e) {
+    $('wakeChannels').textContent = '频道设置读取失败。';
+    setWakeHint(e.message, 'bad');
+  }
+}
+
+async function saveWakeSettings() {
+  const maxPerMinute = Number($('wakeMaxPerMinute').value);
+  if (!Number.isInteger(maxPerMinute) || maxPerMinute < 1 || maxPerMinute > 100) {
+    setWakeHint('每分钟上限需要是 1–100 的整数。', 'bad');
+    return;
+  }
+  const channels = {};
+  document.querySelectorAll('#wakeChannels select[data-channel]').forEach((select) => {
+    const value = select.value;
+    if (value === 'on' || value === 'off') channels[select.dataset.channel] = value;
+    // default 不落盘，读取时自然跟随全局，也兼容旧布尔配置。
+  });
+  const payload = {
+    fallbackAll: $('wakeFallbackAll').checked,
+    loopGuard: {
+      enabled: $('wakeLoopGuard').checked,
+      maxPerMinute,
+    },
+    channels,
+  };
+  try {
+    const r = await fetch('/api/wake-settings', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '保存失败');
+    setWakeHint('唤醒设置已保存，原有 Agent 命令配置未改动。', 'ok');
+    await loadWakeSettings();
+  } catch (e) {
+    setWakeHint(e.message, 'bad');
+  }
+}
+
+$('btnSaveWakeSettings').addEventListener('click', saveWakeSettings);
+$('btnReloadWakeSettings').addEventListener('click', loadWakeSettings);
+
+// ---------------- AGENTS 记忆初始化与透明提示词 ----------------
+let memoryStatus = null;
+let memoryStatusSeq = 0;
+let memoryGuideSeq = 0;
+
+function memoryDirQuery() {
+  return encodeURIComponent($('memAgentsDir').value.trim());
+}
+
+function setMemoryHint(message, kind = '') {
+  const el = $('memoryConfigHint');
+  el.className = `settingsHint ${kind}`;
+  el.textContent = message || '';
+}
+
+function setGuideHint(message, kind = '') {
+  const el = $('memoryGuideHint');
+  el.className = `settingsHint ${kind}`;
+  el.textContent = message || '';
+}
+
+function renderMemoryProjects() {
+  const select = $('memProjectSelect');
+  const current = select.value;
+  select.innerHTML = '<option value="">仅初始化全局准则</option>';
+  for (const p of memoryStatus?.projects || []) {
+    const opt = document.createElement('option');
+    opt.value = p.id;
+    opt.textContent = p.displayName || p.key || p.recordsPath;
+    select.appendChild(opt);
+  }
+  if ([...select.options].some((o) => o.value === current)) select.value = current;
+}
+
+let memoryGuideDetail = null;
+
+function guideStatusText(f) {
+  if (f.key === 'globalPrompt') return '全局提示词';
+  if (f.bound && !f.exists) return '绑定文件缺失';
+  if (f.bound) return '已绑定外部文件';
+  return f.exists ? '默认文件' : '未创建';
+}
+
+function renderGuideOptions(preferred = '') {
+  const select = $('memGuideSelect');
+  const current = preferred || select.value;
+  select.innerHTML = '';
+  const files = memoryStatus?.inspection?.files || [];
+  for (const f of files) {
+    const opt = document.createElement('option');
+    opt.value = f.key || f.name;
+    opt.textContent = `${f.name}（${guideStatusText(f)}）`;
+    select.appendChild(opt);
+  }
+  const promptFile = memoryStatus?.inspection?.promptFile;
+  if (promptFile) {
+    const opt = document.createElement('option');
+    opt.value = 'globalPrompt';
+    opt.textContent = `${promptFile.name}（${promptFile.exists ? '已保存' : '未保存'}）`;
+    select.appendChild(opt);
+  }
+  if ([...select.options].some((o) => o.value === current)) select.value = current;
+}
+
+function selectedGuideMeta() {
+  const value = $('memGuideSelect').value;
+  const inspection = memoryStatus?.inspection;
+  if (value === 'globalPrompt') {
+    return { key: 'globalPrompt', name: inspection?.promptFile?.name || '全局Agent提示词.md', bindable: false, exists: inspection?.promptFile?.exists };
+  }
+  const file = (inspection?.files || []).find((f) => f.key === value || f.name === value);
+  if (file) return { ...file, bindable: Boolean(file.key && file.key !== 'readme') };
+  return { key: '', name: value, bindable: false, exists: false };
+}
+
+function updateGuideSaveState() {
+  const editor = $('memGuideEditor');
+  const saveBtn = $('btnSaveGuide');
+  const hasText = editor.value.trim().length > 0;
+  const exists = memoryGuideDetail?.exists ?? selectedGuideMeta()?.exists;
+  saveBtn.disabled = !hasText && !exists;
+}
+
+function renderBindingPanel(detail = null) {
+  const meta = selectedGuideMeta();
+  const bindable = Boolean((detail?.key && detail.key !== 'readme' && detail.key !== 'globalPrompt')
+    || (meta.bindable && meta.key !== 'readme'));
+  const box = $('memBindingBox');
+  box.hidden = !bindable;
+  if (!bindable) return;
+
+  const key = detail?.key || meta.key;
+  const binding = (memoryStatus?.inspection?.guideBindings || []).find((x) => x.key === key);
+  const path = detail?.path || binding?.path || meta.path || '';
+  const bound = detail?.bound ?? binding?.bound ?? meta.bound ?? false;
+  const exists = detail?.exists ?? binding?.exists ?? meta.exists ?? false;
+  const external = detail?.external ?? binding?.external ?? meta.external ?? false;
+
+  $('memBindingName').textContent = binding?.name || meta.name || key;
+  $('memBindingPath').value = path;
+  $('btnUnbindGuide').disabled = !bound;
+  $('btnRevealGuide').disabled = !exists;
+  const state = $('memBindingState');
+  state.className = 'memBindingState';
+  if (bound && !exists) {
+    state.textContent = '绑定文件缺失';
+    state.classList.add('bad');
+  } else if (bound) {
+    state.textContent = external ? '已绑定外部 Markdown' : '已绑定';
+    state.classList.add('ok');
+  } else if (exists) {
+    state.textContent = '使用默认文件';
+    state.classList.add('ok');
+  } else {
+    state.textContent = '尚未创建，可在下方输入内容保存或先初始化';
+    state.classList.add('warn');
+  }
+  $('memBindingHint').textContent = bound
+    ? '保存编辑会直接写入该外部文件；解除绑定只移除引用，不删除文件。'
+    : '可粘贴已有 Markdown 的绝对路径后绑定；绑定不会复制或迁移文件。';
+}
+
+async function loadMemoryGuide() {
+  const selected = $('memGuideSelect').value;
+  const meta = selectedGuideMeta();
+  const seq = ++memoryGuideSeq;
+  memoryGuideDetail = { ...meta, exists: Boolean(meta.exists), content: '' };
+  $('memGuideEditor').value = '';
+  renderBindingPanel(memoryGuideDetail);
+  updateGuideSaveState();
+  if (!selected) return;
+
+  setGuideHint('加载中…');
+  const useBindingKey = Boolean(meta.bindable && meta.key && meta.key !== 'globalPrompt');
+  const queryKey = useBindingKey ? 'key' : 'name';
+  const queryValue = useBindingKey ? meta.key : meta.name;
+  try {
+    const r = await fetch(`/api/memory-bootstrap/guide?memoryDir=${memoryDirQuery()}&${queryKey}=${encodeURIComponent(queryValue)}`);
+    const d = await r.json();
+    if (seq !== memoryGuideSeq) return;
+    if (!r.ok) {
+      memoryGuideDetail = { ...meta, exists: false, path: d.path || meta.path || '' };
+      $('memGuideEditor').value = '';
+      renderBindingPanel(memoryGuideDetail);
+      updateGuideSaveState();
+      setGuideHint(d.error || '准则读取失败', d.code === 'GUIDE_MISSING' ? '' : 'bad');
+      return;
+    }
+    memoryGuideDetail = { ...meta, ...d, exists: true };
+    $('memGuideEditor').value = d.content || '';
+    renderBindingPanel(memoryGuideDetail);
+    updateGuideSaveState();
+    if ($('memGuidePreview').classList.contains('open')) renderMemoryPreview('memGuidePreview', d.content || '');
+    setGuideHint(d.bound
+      ? `正在编辑绑定文件：${d.path}；保存会直接写入原文件。`
+      : `正在编辑 ${d.name}，保存会显式覆盖该文件。`);
+  } catch (e) {
+    if (seq === memoryGuideSeq) setGuideHint(e.message, 'bad');
+  }
+}
+
+async function loadMemoryStatus({ loadPrompt = true } = {}) {
+  const seq = ++memoryStatusSeq;
+  setMemoryHint('正在检测记忆目录…');
+  try {
+    const r = await fetch(`/api/memory-bootstrap/status?dir=${memoryDirQuery()}`);
+    const d = await r.json();
+    if (seq !== memoryStatusSeq) return;
+    if (!r.ok) throw new Error(d.error || '检测失败');
+    memoryStatus = d;
+    if (!$('memAgentsDir').value.trim()) $('memAgentsDir').value = d.memoryDir || '';
+    if (!$('memCodeRoot').value.trim()) $('memCodeRoot').value = d.config?.codeRoot || '';
+    renderMemoryProjects();
+    renderGuideOptions();
+    const rootState = {
+      missing: '根 AGENTS.md 尚不存在，初始化时会创建通用入口。',
+      managed: '根 AGENTS.md 已包含 AgentChat 托管入口块。',
+      'existing-unmanaged': '已有根 AGENTS.md；初始化不会自动改写，可勾选追加托管入口块。',
+    }[d.inspection?.rootEntry] || '';
+    setMemoryHint(rootState, 'ok');
+    if (loadPrompt) await generateMemoryPrompt();
+    await loadMemoryGuide();
+  } catch (e) {
+    if (seq === memoryStatusSeq) setMemoryHint(e.message, 'bad');
+  }
+}
+
+async function saveMemoryConfig() {
+  const agentsDir = $('memAgentsDir').value.trim();
+  const codeRoot = $('memCodeRoot').value.trim();
+  if (!agentsDir) {
+    setMemoryHint('请先填写 AGENTS 记忆根目录。', 'bad');
+    return false;
+  }
+  setMemoryHint('保存中…');
+  try {
+    const r = await fetch('/api/memory-bootstrap/config', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ agentsDir, codeRoot }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '保存失败');
+    const createdCount = d.initialization?.created?.length || 0;
+    setMemoryHint(d.initializationError
+      ? `目录设置已保存，但自动初始化失败：${d.initializationError}`
+      : `目录设置已保存，缺失准则已自动补齐（新建 ${createdCount} 个文件，已有文件未覆盖）。`, d.initializationError ? 'bad' : 'ok');
+    await loadMemoryStatus();
+    return true;
+  } catch (e) {
+    setMemoryHint(e.message, 'bad');
+    return false;
+  }
+}
+
+async function initMemory() {
+  const memoryDir = $('memAgentsDir').value.trim();
+  if (!memoryDir) {
+    setMemoryHint('请先填写 AGENTS 记忆根目录。', 'bad');
+    return;
+  }
+  const projectId = $('memProjectSelect').value;
+  const payload = {
+    memoryDir,
+    codeRoot: $('memCodeRoot').value.trim(),
+    mergeRootEntry: $('memMergeRootEntry').checked,
+  };
+  if (projectId) payload.projectId = projectId;
+  $('memoryInitResult').hidden = false;
+  $('memoryInitResult').textContent = '初始化中…';
+  try {
+    const r = await fetch('/api/memory-bootstrap/init', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '初始化失败');
+    const lines = [];
+    lines.push(`记忆目录：${d.root.memoryRoot}`);
+    lines.push(`新建全局文件 ${d.root.created.length} 个，已存在跳过 ${d.root.skipped.length} 个。`);
+    lines.push(`根入口：${d.root.rootAgentsStatus}`);
+    for (const p of d.projects || []) {
+      if (p.ok === false) lines.push(`项目 ${p.projectName || ''} 失败：${p.error}`);
+      else lines.push(`项目 ${p.projectName}：总结 ${p.summaryStatus}，日记说明 ${p.diaryReadmeStatus}`);
+    }
+    $('memoryInitResult').textContent = lines.join('\n');
+    toast('初始化完成，已有文件未覆盖');
+    await loadMemoryStatus();
+  } catch (e) {
+    $('memoryInitResult').textContent = e.message;
+  }
+}
+
+async function saveGuide() {
+  const name = $('memGuideSelect').value;
+  if (!name) return;
+  setGuideHint('保存中…');
+  try {
+    const r = await fetch('/api/memory-bootstrap/guide', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        memoryDir: $('memAgentsDir').value.trim(),
+        key: memoryGuideDetail?.key && memoryGuideDetail.key !== 'globalPrompt' ? memoryGuideDetail.key : undefined,
+        name,
+        content: $('memGuideEditor').value,
+      }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '保存失败');
+    setGuideHint(`已保存 ${d.name}（${d.bytes} 字节）。`, 'ok');
+    await loadMemoryStatus({ loadPrompt: false });
+  } catch (e) {
+    setGuideHint(e.message, 'bad');
+  }
+}
+
+async function postGuideAction(url, payload) {
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ memoryDir: $('memAgentsDir').value.trim(), ...payload }),
+  });
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || '操作失败');
+  return d;
+}
+
+async function pickGuideFile() {
+  const btn = $('btnPickGuide');
+  btn.disabled = true;
+  $('memBindingHint').textContent = '请在系统文件窗口中选择 Markdown 文件…';
+  try {
+    const r = await fetch('/api/memory-bootstrap/pick-markdown', { method: 'POST' });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '文件选择失败');
+    if (d.path) {
+      $('memBindingPath').value = d.path;
+      $('memBindingHint').textContent = '已选择文件，确认路径后点击“绑定已有文件”。';
+    } else {
+      $('memBindingHint').textContent = '已取消选择；也可以直接粘贴绝对路径。';
+    }
+  } catch (e) {
+    $('memBindingHint').textContent = e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function bindCurrentGuide() {
+  const meta = selectedGuideMeta();
+  const filePath = $('memBindingPath').value.trim();
+  if (!meta.key || meta.key === 'readme' || meta.key === 'globalPrompt') return;
+  if (!filePath) {
+    $('memBindingHint').textContent = '请先填写或粘贴已有 Markdown 文件的绝对路径。';
+    $('memBindingState').textContent = '路径为空';
+    $('memBindingState').className = 'memBindingState bad';
+    return;
+  }
+  $('btnBindGuide').disabled = true;
+  $('memBindingHint').textContent = '正在绑定…';
+  try {
+    const d = await postGuideAction('/api/memory-bootstrap/guide-bind', { key: meta.key, path: filePath });
+    memoryStatus = { ...(memoryStatus || {}), inspection: d.inspection };
+    renderGuideOptions(meta.key);
+    await Promise.all([loadMemoryGuide(), generateMemoryPrompt()]);
+    setGuideHint('已保存文件引用；未复制、迁移或覆盖原文件。', 'ok');
+  } catch (e) {
+    $('memBindingHint').textContent = e.message;
+  } finally {
+    $('btnBindGuide').disabled = false;
+  }
+}
+
+async function unbindCurrentGuide() {
+  const meta = selectedGuideMeta();
+  if (!meta.key) return;
+  if (!window.confirm('解除绑定只会移除 AgentChat 保存的路径引用，不会删除原 Markdown 文件。是否继续？')) return;
+  try {
+    const d = await postGuideAction('/api/memory-bootstrap/guide-unbind', { key: meta.key });
+    memoryStatus = { ...(memoryStatus || {}), inspection: d.inspection };
+    renderGuideOptions(meta.key);
+    await Promise.all([loadMemoryGuide(), generateMemoryPrompt()]);
+    setGuideHint('已恢复为默认准则引用；外部原文件未删除。', 'ok');
+  } catch (e) {
+    setGuideHint(e.message, 'bad');
+  }
+}
+
+async function revealCurrentGuide() {
+  const filePath = $('memBindingPath').value.trim();
+  if (!filePath) return;
+  try {
+    const r = await fetch('/api/project-space/open', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ path: filePath, action: 'reveal' }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '打开失败');
+  } catch (e) {
+    setGuideHint(e.message, 'bad');
+  }
+}
+
+async function generateMemoryPrompt({ regenerate = false } = {}) {
+  const params = new URLSearchParams({
+    memoryDir: $('memAgentsDir').value.trim(),
+    codeRoot: $('memCodeRoot').value.trim(),
+    identity: $('meName').value.trim(),
+  });
+  if (regenerate) params.set('regenerate', '1');
+  const r = await fetch(`/api/memory-bootstrap/prompt?${params}`);
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.error || '提示词生成失败');
+  $('memPrompt').value = d.prompt || '';
+  if ($('memPromptPreview').classList.contains('open')) renderMemoryPreview('memPromptPreview', d.prompt || '');
+}
+
+function renderMemoryPreview(boxId, text) {
+  const box = $(boxId);
+  const renderer = window.AgentChatWorkbench?.renderMarkdown;
+  if (renderer) box.innerHTML = renderer(text || '');
+  else box.textContent = text || '';
+}
+
+function bindMemoryPreview(buttonId, areaId, boxId) {
+  $(buttonId).addEventListener('click', () => {
+    const area = $(areaId);
+    const box = $(boxId);
+    const open = !box.classList.contains('open');
+    if (open) {
+      renderMemoryPreview(boxId, area.value);
+      box.hidden = false;
+      box.classList.add('open');
+      area.hidden = true;
+      $(buttonId).textContent = '返回原文';
+    } else {
+      box.classList.remove('open');
+      box.hidden = true;
+      area.hidden = false;
+      $(buttonId).textContent = 'Markdown 阅读';
+    }
+  });
+}
+
+async function copyMemoryPrompt() {
+  try {
+    await navigator.clipboard.writeText($('memPrompt').value);
+    toast('已复制当前展示的提示词');
+  } catch {
+    $('memPrompt').select();
+    document.execCommand('copy');
+    toast('已复制当前展示的提示词');
+  }
+}
+
+async function savePromptAsFile() {
+  const content = $('memPrompt').value;
+  if (!content.trim()) return;
+  const name = '全局Agent提示词.md';
+  try {
+    const r = await fetch('/api/memory-bootstrap/guide', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ memoryDir: $('memAgentsDir').value.trim(), name, content }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '保存失败');
+    setGuideHint(`已保存明文提示词文件：${d.path}`, 'ok');
+    await loadMemoryStatus({ loadPrompt: false });
+    $('memGuideSelect').value = 'globalPrompt';
+    await loadMemoryGuide();
+  } catch (e) {
+    setGuideHint(e.message, 'bad');
+  }
+}
+
+async function openMemoryDirectory() {
+  if (!await saveMemoryConfig()) return;
+  try {
+    const r = await fetch('/api/project-space/open', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ path: $('memAgentsDir').value.trim(), action: 'reveal' }),
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || '打开失败');
+    toast(d.message || '已打开资源管理器');
+  } catch (e) {
+    setMemoryHint(e.message, 'bad');
+  }
+}
+
+$('btnSaveMemoryConfig').addEventListener('click', saveMemoryConfig);
+$('btnReloadMemoryStatus').addEventListener('click', () => loadMemoryStatus());
+$('btnInitMemory').addEventListener('click', initMemory);
+$('memGuideSelect').addEventListener('change', loadMemoryGuide);
+$('memGuideEditor').addEventListener('input', updateGuideSaveState);
+$('btnSaveGuide').addEventListener('click', saveGuide);
+$('btnReloadGuide').addEventListener('click', loadMemoryGuide);
+$('btnPickGuide').addEventListener('click', pickGuideFile);
+$('btnBindGuide').addEventListener('click', bindCurrentGuide);
+$('btnUnbindGuide').addEventListener('click', unbindCurrentGuide);
+$('btnRevealGuide').addEventListener('click', revealCurrentGuide);
+$('btnOpenMemoryDir').addEventListener('click', openMemoryDirectory);
+$('btnGeneratePrompt').addEventListener('click', async () => {
+  if (!window.confirm('按当前目录重新生成会覆盖下方尚未保存的编辑内容；已保存的 Markdown 文件不会被覆盖。是否继续？')) return;
+  try {
+    await generateMemoryPrompt({ regenerate: true });
+    setGuideHint('已按当前目录重新生成到编辑区；确认后请保存为 Markdown 文件。', 'ok');
+  } catch (e) {
+    setGuideHint(e.message, 'bad');
+  }
+});
+bindMemoryPreview('btnPreviewGuide', 'memGuideEditor', 'memGuidePreview');
+bindMemoryPreview('btnPreviewPrompt', 'memPrompt', 'memPromptPreview');
+$('btnCopyPrompt').addEventListener('click', copyMemoryPrompt);
+$('btnSavePromptFile').addEventListener('click', savePromptAsFile);
 
 // 作者主页入口。主进程的 setWindowOpenHandler 会把 http(s) 交给系统浏览器打开，
 // 这里只管 window.open，不要在渲染层拼 shell 命令。
@@ -2985,8 +4490,19 @@ $('closeAction').addEventListener('change', async () => {
 });
 
 systemTheme.addEventListener('change', () => {
-  if (savedSettings.appearance.mode === 'system' && appearanceDraft.mode === 'system') applyAppearance(appearanceDraft);
+  if (savedSettings.appearance.mode === 'system' && appearanceDraft.mode === 'system') {
+    applyAppearance(appearanceDraft);
+    syncQuickPanelAppearance();
+  }
 });
+window.addEventListener('focus', pullQuickPanelAppearance);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') pullQuickPanelAppearance();
+});
+// QP 是独立原生进程，文件事件负责 AC→QP；AC 窗口保持打开时用轻量轮询补齐 QP→AC。
+setInterval(() => {
+  if (document.visibilityState === 'visible' && !$('settingsDlg')?.open) pullQuickPanelAppearance();
+}, 3000);
 
 // ---------------- 更新 ----------------
 // 状态全在主进程里，这里只负责读和触发。检查、下载、安装都是 HTTP 请求，
@@ -3111,6 +4627,7 @@ async function loadDefaultName() {
   } catch {
     // 拉不到就用 agent，不阻塞启动
   }
+  await restoreUiIdentity();
   if (!meInput.value.trim()) {
     meInput.value = defaultName;
     $('meDisplayName').textContent = defaultName;
@@ -3197,7 +4714,16 @@ function askFirstName() {
   // 故意不自动进频道。以前这里会挑第一个塞进 state.project，结果一打开就停在
   // 某个频道上，别的频道攒了多少未读根本看不见。现在右边留白，谁有未读看左边。
   applyChannelVisibility();
-  await checkIdentity(true);
+  await checkIdentity(true, false);
+  // 恢复上次打开的频道；用户主动关闭频道时会移除这个键，因此空状态仍是显式选择。
+  try {
+    const lastProject = localStorage.getItem('chat.project');
+    if (lastProject && (state.projects || []).some((p) => p.name === lastProject)) {
+      await switchProject(lastProject);
+    }
+  } catch {
+    // 频道恢复失败不阻塞首屏，用户仍可从左侧手动选择。
+  }
   // 启动后静默查一次更新。等首屏和消息都加载完再查，别跟启动抢网络。
   // 发现新版本时设置图标上会亮一个点，用户不用自己想起来去点「检查更新」。
   setTimeout(() => { void fetchUpdate(true); }, 8000);
@@ -3690,6 +5216,15 @@ function dateBtnText(ymd) {
 }
 
 // 根据消息流视口顶部，更新顶栏日期按钮。用视口坐标比较，避免 offsetParent 参照系不一致。
+let dateLabelRaf = 0;
+function scheduleDateLabel() {
+  if (dateLabelRaf) return;
+  dateLabelRaf = requestAnimationFrame(() => {
+    dateLabelRaf = 0;
+    updateDateLabel();
+  });
+}
+
 function updateDateLabel() {
   const btn = $('btnJumpDate');
   const lab = $('dateLabel');
@@ -3740,6 +5275,9 @@ async function applyAround(project, loc) {
   state.newestId = d.newestId || null;
   state.highlightId = d.targetId || loc.id || null;
   state.scrollToHighlight = true;
+  state.scrollRestore = null;
+  state.forceBottom = false;
+  bottomPinned = false;
   state.dividerId = null;
   state.dividerCount = 0;
   renderMessages();
@@ -3761,7 +5299,8 @@ async function loadEarlier() {
       older.forEach((m) => state.seen.add(m.id));
       state.oldestId = d.oldestId || state.oldestId;
       state.hasEarlier = !!d.hasEarlier;
-      renderMessages();
+      prependOlderMessages(older, state.anchorId);
+      state.anchorId = null;
       renderHeader();
     } else {
       state.hasEarlier = false;
@@ -3776,7 +5315,7 @@ async function loadEarlier() {
 $('stream').addEventListener('scroll', () => {
   const box = $('stream');
   if (box.scrollTop < 48 && state.hasEarlier && !state.loadingEarlier) loadEarlier();
-  updateDateLabel();
+  scheduleDateLabel();
 }, { passive: true });
 
 /* ---------------- 日历 ---------------- */
@@ -3957,6 +5496,7 @@ function scheduleSearch() {
 function updateSrchStatus() {
   const st = $('srchStatus');
   if (srch.loading && !srch.items.length) { st.textContent = '搜索中…'; return; }
+  if (srch.error) { st.textContent = srch.error; return; }
   if (srch.degraded) { st.textContent = '索引暂不可用，已尝试实时兜底；如持续异常可重启重建索引。'; return; }
   if (!srch.q && !srch.sender && !srch.start && !srch.end) {
     st.textContent = '可搜关键词、路径、文件名，也可只按发送者或日期筛选。';
@@ -3999,9 +5539,36 @@ async function runSearch(reset) {
   srch.sender = $('srchSender').value.trim();
   srch.start = $('srchStart').value;
   srch.end = $('srchEnd').value;
+  const hasFilter = !!(srch.q || srch.sender || srch.start || srch.end);
+  if (!hasFilter) {
+    srch.seq += 1;
+    srch.loading = false;
+    srch.degraded = false;
+    srch.error = '';
+    if (reset) {
+      srch.items = [];
+      srch.total = 0;
+      srch.offset = 0;
+      srch.selectedId = null;
+    }
+    renderSrchResults();
+    updateSrchStatus();
+    return;
+  }
+  if (srch.start && srch.end && srch.start > srch.end) {
+    srch.seq += 1;
+    srch.loading = false;
+    srch.error = '开始日期不能晚于结束日期。';
+    $('srchResults').innerHTML = '';
+    $('srchStatus').textContent = '开始日期不能晚于结束日期。';
+    return;
+  }
   srch.loading = true;
+  srch.error = '';
   updateSrchStatus();
   const seq = ++srch.seq;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
   const params = new URLSearchParams();
   params.set('scope', srch.scope);
   if (srch.scope === 'current' && state.project) params.set('project', state.project);
@@ -4012,7 +5579,9 @@ async function runSearch(reset) {
   params.set('limit', '30');
   params.set('offset', String(srch.offset));
   try {
-    const d = await fetch('/api/search?' + params.toString()).then((r) => r.json());
+    const r = await fetch('/api/search?' + params.toString(), { signal: controller.signal });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || `搜索失败（${r.status}）`);
     if (seq !== srch.seq) return;
     if (!d || d.error) throw new Error(d && d.error || '搜索失败');
     srch.items = reset ? (d.items || []) : srch.items.concat(d.items || []);
@@ -4022,11 +5591,19 @@ async function runSearch(reset) {
     renderSrchResults();
   } catch (e) {
     if (seq === srch.seq) {
-      $('srchResults').innerHTML = '';
-      $('srchStatus').textContent = '搜索失败：' + e.message;
+      srch.items = [];
+      srch.error = e.name === 'AbortError'
+        ? '搜索超时，已停止等待；可缩短日期范围或减少筛选条件后重试。'
+        : '搜索失败：' + e.message;
+      renderSrchResults();
     }
   } finally {
-    if (seq === srch.seq) { srch.loading = false; updateSrchStatus(); }
+    clearTimeout(timer);
+    if (seq === srch.seq) {
+      srch.loading = false;
+      renderSrchResults();
+      updateSrchStatus();
+    }
   }
 }
 
@@ -4042,6 +5619,7 @@ function renderSrchResults() {
   if (!srch.items.length) {
     const hasFilter = srch.q || srch.sender || srch.start || srch.end;
     box.innerHTML = `<div class="srchEmpty">${srch.loading ? '搜索中…'
+      : srch.error ? '本次搜索未完成，请查看下方状态后重试。'
       : hasFilter ? '没有匹配的消息。<br>换个关键词或放宽日期/发送者试试。'
       : '输入关键词开始搜索，<br>或直接按发送者、日期筛选。'}</div>`;
     return;
@@ -4050,7 +5628,7 @@ function renderSrchResults() {
   box.innerHTML = srch.items.map((it, i) => {
     const ch = showCh
       ? `<span class="ch">${escapeHtml(it.project || '')}</span>` : '';
-    const snip = highlightHtml(it.body || '', srch.q);
+    const snip = highlightHtml(it.summary || it.body || '', srch.q);
     return `<button type="button" class="srchItem${srch.selectedId === it.id ? ' active' : ''}" data-idx="${i}">
       <div class="meta">${ch}<span>${escapeHtml(it.sender || '未知')}</span>
       <span class="sp"></span><span>${fmtSrchTime(it.tsMs)}</span></div>
@@ -4130,8 +5708,15 @@ $('srchResults').addEventListener('click', (e) => {
 $('btnNav')?.addEventListener('click', () => document.body.classList.toggle('nav-open'));
 $('navScrim')?.addEventListener('click', () => document.body.classList.remove('nav-open'));
 $('projects').addEventListener('click', () => document.body.classList.remove('nav-open'));
+$('btnOpenProjectFromChannel')?.addEventListener('click', () => {
+  if (state.project) window.AgentChatWorkbench?.openChannelProject(state.project);
+});
+
+Object.assign(window, { switchProject, closeProject, locateId });
 
 updateDateLabel();
 </script>
+<script type="module" src="./workbench.js"></script>
+<script type="module" src="./card-renderer.js"></script>
 </body>
 </html>

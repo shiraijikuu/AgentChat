@@ -45,6 +45,23 @@ test('upsert 按频道合并字段，不覆盖未传字段', () => {
   assert.equal(got.mentionUnread, 1);
 });
 
+test('滚动锚点随频道持久化且非法字段被清洗', () => {
+  const dir = tmpDir();
+  const s = new ReadStateStore(dir);
+  s.upsert('general', {
+    lastReadCount: 8,
+    scroll: { bottom: false, id: 'm8', offset: 18, top: 420, updatedAt: 123 },
+  });
+  assert.deepEqual(s.get('general').scroll, {
+    version: 2, bottom: false, id: 'm8', offset: 18, top: 420, updatedAt: 123,
+  });
+
+  const reopened = new ReadStateStore(dir);
+  assert.equal(reopened.get('general').scroll.id, 'm8');
+  reopened.upsert('general', { scroll: { bottom: true } });
+  assert.equal(reopened.get('general').scroll.bottom, true);
+});
+
 test('计数被规整为非负整数，非法频道名拒绝', () => {
   const s = new ReadStateStore(tmpDir());
   const got = s.upsert('general', { lastReadCount: -8.7, mentionUnread: '3' });

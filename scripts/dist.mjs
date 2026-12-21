@@ -140,7 +140,10 @@ if (r.status !== 0) {
 // 两边各留一份会让人分不清哪份是准的，所以拷完就把源文件删掉。
 // 没有 latest.yml：那是 electron-updater 的清单，这条路不走（见 electron-builder.yml 的说明）。
 // 更新靠仓库根目录的 update.json，发版时按 scripts/build-meta.mjs 的版本和 build 改它。
-const relDir = path.join(root, 'release');
+const relDir = process.env.AGENT_CHAT_RELEASE_DIR
+  ? path.resolve(process.env.AGENT_CHAT_RELEASE_DIR)
+  : path.join(root, 'release');
+const writeUpdateManifest = process.env.AGENT_CHAT_SKIP_UPDATE_MANIFEST !== '1';
 fs.mkdirSync(relDir, { recursive: true });
 const assets = [
   `AgentChat-${VERSION}-setup.exe`,
@@ -209,7 +212,7 @@ try {
   manifest = null;
 }
 
-if (manifest) {
+if (manifest && writeUpdateManifest) {
   // 读 release/ 里的那份。上面已经把资产从 outRoot 拷过来并删了源文件，
   // 这里再按 outRoot 找会全部落空，哈希就一直停在上一轮的值上。
   const setup = path.join(relDir, `AgentChat-${VERSION}-setup.exe`);
@@ -231,5 +234,7 @@ if (manifest) {
   log(`update.json 校验字段已回填（build ${BUILD}）`);
   if (manifest.sha256) log(`  安装包 ${manifest.sha256.slice(0, 16)}… ${manifest.size} 字节`);
   if (manifest.sha256Zip) log(`  绿色包 ${manifest.sha256Zip.slice(0, 16)}… ${manifest.sizeZip} 字节`);
+} else if (!writeUpdateManifest) {
+  log('已跳过 update.json 回填（候选隔离构建，避免改动正式更新清单）');
 }
 

@@ -32,6 +32,31 @@ for (const stream of [process.stdout, process.stderr]) {
   }
 }
 
+// 内嵌 Node 服务通过这个钩子调用 Electron 原生 shell。相比后端 spawn explorer，
+// shell.openPath/showItemInFolder 能返回真实错误，也不会受打包后 PATH/窗口站影响。
+globalThis.__AGENTCHAT_NATIVE_SHELL__ = {
+  async openPath(targetPath) {
+    const error = await shell.openPath(targetPath);
+    if (error) throw new Error(error);
+    return { ok: true };
+  },
+  revealPath(targetPath, isFile) {
+    if (isFile) shell.showItemInFolder(targetPath);
+    else return shell.openPath(targetPath).then((error) => {
+      if (error) throw new Error(error);
+      return { ok: true };
+    });
+    return { ok: true };
+  },
+  async openExternal(url) {
+    await shell.openExternal(url);
+    return { ok: true };
+  },
+  isDark() {
+    return nativeTheme.shouldUseDarkColors;
+  },
+};
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 // 自绘标题栏。高度要跟界面那条 .titlebar 完全一致，否则拖动区和窗口按钮会错位。
@@ -86,8 +111,14 @@ const keepDataBesideExe = !isInstalledBuild && (
   || fs.existsSync(exeDataDir)
 );
 
-let userDataDir = DEFAULT_USER_DATA;
-if (keepDataBesideExe && isWritableDir(exeDataDir)) {
+const forcedUserDataDir = process.env.AGENT_CHAT_ELECTRON_USER_DATA
+  ? path.resolve(process.env.AGENT_CHAT_ELECTRON_USER_DATA)
+  : null;
+let userDataDir = forcedUserDataDir || DEFAULT_USER_DATA;
+if (forcedUserDataDir) {
+  fs.mkdirSync(forcedUserDataDir, { recursive: true });
+  app.setPath('userData', forcedUserDataDir);
+} else if (keepDataBesideExe && isWritableDir(exeDataDir)) {
   app.setPath('userData', exeDataDir);
   userDataDir = exeDataDir;
 }

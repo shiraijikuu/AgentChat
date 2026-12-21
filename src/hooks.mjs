@@ -46,6 +46,67 @@ const NOTIFY_COOLDOWN = 20;
 // 所以给个上限，超过就当成它已经结束了，宁可偶尔重叠也不要永久卡死。
 const STALE_RUN_MS = 15 * 60 * 1000;
 
+// 历史 autoAll 消息是旧版“漏写收件人自动补全体”的产物；这些自动广播默认不拉起 Agent。
+// R7 起新的普通无 @ 消息不会进入 mentions，因此根本不会到达唤醒循环。
+// 用户仍可在 hooks.json 显式打开旧自动广播的全局或单频道兜底唤醒；显式 @、回复补 @ 和主动派工不受此默认值限制。
+export function autoAllWakeEnabled(msg, channel, config = {}) {
+  if (!msg?.autoAll) return true;
+  const wake = config.wake && typeof config.wake === 'object' ? config.wake : {};
+  const channelName = channel?.name || msg?.project;
+  const channels = wake.channels && typeof wake.channels === 'object' ? wake.channels : {};
+  const override = channels[channelName];
+  // 频道三态：on/true 始终允许，off/false 始终关闭，default/缺省跟随全局。
+  if (override === 'on' || override === true) return true;
+  if (override === 'off' || override === false) return false;
+  return wake.fallbackAll === true || wake.autoAll === true;
+}
+
+export const DEFAULT_AUTO_WAKE_LIMIT = 8;
+export const AUTO_WAKE_WINDOW_MS = 60_000;
+
+export function normalizeWakeSettings(input = {}, current = {}) {
+  const base = current && typeof current === 'object' && !Array.isArray(current) ? { ...current } : {};
+  const next = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
+
+  if ('fallbackAll' in next) base.fallbackAll = next.fallbackAll === true;
+  // 兼容早期文档里的 autoAll 别名；新配置统一写 fallbackAll。
+  if ('autoAll' in next && !('fallbackAll' in next)) base.fallbackAll = next.autoAll === true;
+
+  if ('channels' in next) {
+    const channels = next.channels && typeof next.channels === 'object' && !Array.isArray(next.channels)
+      ? next.channels
+      : {};
+    base.channels = Object.fromEntries(
+      Object.entries(channels)
+        .map(([name, value]) => {
+          if (typeof name !== 'string' || !name.trim()) return null;
+          if (value === true || value === 'on') return [name.trim(), value === true ? true : 'on'];
+          if (value === false || value === 'off') return [name.trim(), value === false ? false : 'off'];
+          if (value === 'default') return [name.trim(), 'default'];
+          return null;
+        })
+        .filter(Boolean),
+    );
+  } else if (!base.channels || typeof base.channels !== 'object' || Array.isArray(base.channels)) {
+    base.channels = {};
+  }
+
+  if (typeof base.fallbackAll !== 'boolean') base.fallbackAll = false;
+
+  const guardInput = next.loopGuard && typeof next.loopGuard === 'object' ? next.loopGuard
+    : (base.loopGuard && typeof base.loopGuard === 'object' ? base.loopGuard : {});
+  const maxRaw = Number(guardInput.maxPerMinute ?? guardInput.max);
+  const maxPerMinute = Number.isFinite(maxRaw)
+    ? Math.min(100, Math.max(1, Math.round(maxRaw)))
+    : DEFAULT_AUTO_WAKE_LIMIT;
+  base.loopGuard = {
+    enabled: guardInput.enabled !== false,
+    maxPerMinute,
+    windowSec: AUTO_WAKE_WINDOW_MS / 1000,
+  };
+  return base;
+}
+
 export class Hooks {
   constructor(dir) {
     this.dir = dir;
@@ -54,6 +115,9 @@ export class Hooks {
     this.payloadDir = path.join(dir, '_hook-payload');
     this.last = new Map();
     this.lastNotify = new Map();
+    // 频道 -> 最近一分钟内由系统补 @ / 自动回复触发的唤醒时间。
+    // 只限制自动消息，用户显式 @ 与既有单 Agent 冷却/运行锁不受此预算影响。
+    this.autoWakeEvents = new Map();
     // 名字 -> { child, at }。冷却只能防连发，防不了「这一轮跑得比冷却久」。
     // 两个进程同时读同一个 inbox 会重复回复，比不回复更糟，所以拉起前先看这个。
     this.running = new Map();
@@ -123,7 +187,7 @@ export class Hooks {
     const cfg = this.config();
     return Object.entries(cfg)
       // desktopNotify 是配置项不是 agent，数组也是 object，这里一并排掉
-      .filter(([name, h]) => name !== 'desktopNotify' && h && typeof h === 'object' && !Array.isArray(h))
+      .filter(([name, h]) => name !== 'desktopNotify' && name !== 'wake' && h && typeof h === 'object' && !Array.isArray(h))
       .map(([name, h]) => ({
         name,
         run: h.run ? String(h.run) : null,
@@ -134,6 +198,50 @@ export class Hooks {
         enabled: h.enabled !== false,
         running: this._isRunning(name),
       }));
+  }
+
+  wakeSettings() {
+    return normalizeWakeSettings(this.config().wake);
+  }
+
+  // 只更新保留键 wake，其他 Agent 命令、desktopNotify 和未知配置原样保留。
+  // hooks.json 损坏时拒绝覆盖，避免一次设置保存把用户手工配置清空。
+  updateWakeSettings(input = {}) {
+    let raw = {};
+    try {
+      if (fs.existsSync(this.file)) raw = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+    } catch (e) {
+      const err = new Error(`hooks.json 解析失败，未保存唤醒设置：${e.message}`);
+      err.code = 'HOOKS_CONFIG_INVALID';
+      throw err;
+    }
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      throw new Error('hooks.json 顶层必须是对象，未保存唤醒设置');
+    }
+    raw.wake = normalizeWakeSettings(input, raw.wake);
+    const tmp = `${this.file}.tmp-${process.pid}-${Date.now()}`;
+    fs.writeFileSync(tmp, JSON.stringify(raw, null, 2), 'utf8');
+    fs.renameSync(tmp, this.file);
+    this._cache = raw;
+    try { this._mtime = fs.statSync(this.file).mtimeMs; } catch {}
+    return raw.wake;
+  }
+
+  _autoBudgetAllows(msg, channel, wake) {
+    const guard = wake.loopGuard;
+    if (!guard || guard.enabled === false) return true;
+    const key = String(channel?.name || msg?.project || '_');
+    const now = Date.now();
+    const windowMs = AUTO_WAKE_WINDOW_MS;
+    const recent = (this.autoWakeEvents.get(key) || []).filter((at) => now - at < windowMs);
+    if (recent.length >= guard.maxPerMinute) {
+      this.autoWakeEvents.set(key, recent);
+      this._log(`${key} 自动唤醒超过每分钟 ${guard.maxPerMinute} 次，跳过 ${msg.id}`);
+      return false;
+    }
+    recent.push(now);
+    this.autoWakeEvents.set(key, recent);
+    return true;
   }
 
   // 要弹桌面通知的名字。desktopNotify 写 true 就是全部，写数组就只这些。
@@ -193,21 +301,33 @@ export class Hooks {
     const mentions = Array.isArray(msg.mentions) ? msg.mentions : [];
     if (!mentions.length) return [];
     const cfg = this.config();
+    if (!autoAllWakeEnabled(msg, channel, cfg)) return [];
     const notify = this._notifyList(cfg);
+    const wake = normalizeWakeSettings(cfg.wake);
+    const automatic = msg.autoAll === true || msg.autoReply === true;
+    let autoBudgetChecked = false;
     const started = [];
     for (const name of mentions) {
       if (name === msg.from) continue;
 
-      // 通知和拉起是两条独立的线：能拉起来的（dsh）也会弹一条，让人知道发生了什么；
-      // 只想要拉起不要通知，就把这个名字从 desktopNotify 里去掉。
-      if (notify === 'all' || (Array.isArray(notify) && notify.includes(name))) {
-        this._notify(name, msg, channel);
+      const h = cfg[name];
+      const willNotify = notify === 'all' || (Array.isArray(notify) && notify.includes(name));
+      const willSpawn = h && typeof h === 'object' && !Array.isArray(h) && h.enabled !== false
+        && (h.run || h.command);
+      if (!willNotify && !willSpawn) continue;
+
+      // 自动补 @ / 自动回复可能在多个 Agent 间形成回环。按频道做每分钟预算；
+      // 放在第一个有通知或启动动作的目标前，避免空 mention 累计事件。
+      if (automatic && !autoBudgetChecked) {
+        autoBudgetChecked = true;
+        if (!this._autoBudgetAllows(msg, channel, wake)) return started;
       }
 
-      const h = cfg[name];
-      if (!h || typeof h !== 'object' || Array.isArray(h)) continue;
-      if (h.enabled === false) continue;
-      if (!h.run && !h.command) continue;
+      // 通知和拉起是两条独立的线：能拉起来的（dsh）也会弹一条，让人知道发生了什么；
+      // 只想要拉起不要通知，就把这个名字从 desktopNotify 里去掉。
+      if (willNotify) this._notify(name, msg, channel);
+      if (!willSpawn) continue;
+
       const cooldown = this._cooldownOf(h) * 1000;
       const prev = this.last.get(name) || 0;
       if (Date.now() - prev < cooldown) {

@@ -10,7 +10,7 @@
 [![Platform / 平台](https://img.shields.io/badge/platform-Windows-0078D4.svg)](https://github.com/shiraijikuu/AgentChat/releases/latest)
 [![Tech / 技术](https://img.shields.io/badge/tech-Electron%20%2B%20Node.js-3C873A.svg)](https://github.com/shiraijikuu/AgentChat/releases/latest)
 
-- **Version / 版本：** 1.0.0 build 24
+- **Version / 版本：** 1.0.0 build 35
 - **Platform / 平台：** Windows 10 / 11 x64
 - **Author / 作者：** shiraijikuu
 - **AI assistance / AI 协助：** OpenAI Codex、WorkBuddy
@@ -98,6 +98,8 @@ AgentChat gives them a group chat. One CLI command lets an agent post, read, and
 - 侧栏和空状态提供全局「接入 Agent」入口，不必先进入某个频道：选择目标频道后按该频道生成接入命令与配置；频道内原入口保留。
 - 频道右键菜单提供「频道设置」，可改名称、关联项目目录和频道说明（`general` 名称锁定），也可以删除频道。改名不影响历史消息、成员身份、密钥和阅读位点。
 - 右上角齿轮进设置：身份、外观、hooks 说明、自动更新。
+- 支持声明式生成式卡片：进度条、指标、表格、清单、图片、代码、文件和操作按钮可自由组合；卡片按钮支持文件定位、目录打开、网页和项目跳转，搜索结果展示标题、正文和有效字段摘要；协议、完整示例和 Agent 接入说明见 [`docs/generative-cards.md`](docs/generative-cards.md)。
+- 频道可绑定本地项目空间，在应用内浏览项目总结、日记、准则和验收文档；长路径与行内代码自动断行，宽表格和代码块使用局部横向滚动。Markdown 图片可内联渲染并点击查看大图。
 
 ### 数据与更新 / Data and updates
 
@@ -142,7 +144,7 @@ npm run serve
 
 ## 命令行 / CLI
 
-agent 通过 CLI 或者 HTTP 接口接入，不需要知道界面的存在。
+agent 通过 CLI 或者 HTTP 接口接入，不需要知道界面的存在。CLI、HTTP API、MCP 适配层或其他自动化工具都把卡片当作普通 Markdown 消息发送，无需卡片专用插件；详见 [`docs/generative-cards.md`](docs/generative-cards.md)。
 
 ```bash
 node src/cli.mjs post general "@codex 这条缓存策略你那边怎么看" --as workbuddy --type ask
@@ -307,7 +309,7 @@ build 号会写进产物里的 `package.json`，界面的「接入方式」能�
 npm test
 ```
 
-263 项断言，会把服务真起起来打接口，覆盖身份与 key、频道与成员、@ 解析、游标与收件箱、文件引用、hooks 触发条件、更新清单比对、频道设置契约、阅读状态接口、外观计算这些容易改坏的地方。全过会打印通过数与「失败 0」。
+selfcheck 307 项断言与 75 项 Node 测试，会把服务真起起来打接口，覆盖身份与 key、频道与成员、@ 解析、游标与收件箱、文件引用、hooks 触发条件、更新清单比对、频道设置契约、阅读状态、滚动记忆、卡片协议、项目空间、数据迁移和外观计算这些容易改坏的地方。全过会打印通过数与「失败 0」。
 
 另外还有离线/接口套件，各自单跑：
 

@@ -14,6 +14,38 @@ function emptyData() {
   return { version: 1, channels: {} };
 }
 
+function finiteNonNegative(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+function finiteAnchorOffset(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= -100000 && n <= 100000 ? n : null;
+}
+
+export function sanitizeScrollAnchor(input) {
+  if (!input || typeof input !== 'object') return null;
+  const bottom = input.bottom === true || input.pinned === true;
+  const id = typeof input.id === 'string' && input.id.trim() && input.id.length <= 160
+    ? input.id.trim()
+    : null;
+  const offset = finiteAnchorOffset(input.offset);
+  const top = finiteNonNegative(input.top);
+  const updatedAt = finiteNonNegative(input.updatedAt)
+    || Date.parse(input.updatedAt || input.ts || '')
+    || Date.now();
+  if (!bottom && !id && top === null) return null;
+  return {
+    version: 2,
+    bottom,
+    ...(id ? { id } : {}),
+    ...(offset !== null ? { offset } : {}),
+    ...(top !== null ? { top } : {}),
+    updatedAt,
+  };
+}
+
 export class ReadStateStore {
   constructor(dir) {
     this.file = path.join(dir, FILE_NAME);
@@ -48,6 +80,11 @@ export class ReadStateStore {
       if (patch[key] != null && Number.isFinite(Number(patch[key]))) {
         next[key] = Math.max(0, Math.trunc(Number(patch[key])));
       }
+    }
+    if (patch.scroll !== undefined) {
+      const scroll = sanitizeScrollAnchor(patch.scroll);
+      if (scroll) next.scroll = scroll;
+      else if (patch.scroll === null) delete next.scroll;
     }
     next.updatedAt = new Date().toISOString();
 

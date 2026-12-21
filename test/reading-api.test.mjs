@@ -69,6 +69,23 @@ test('read-state 初始为空，POST 后 GET 回来且落盘', async () => {
   assert.ok(fs.existsSync(path.join(dir, 'read-state.json')));
 });
 
+test('滚动锚点通过 read-state API 保存并随 GET 返回', async () => {
+  const r = await fetch(`${base}/api/read-state`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      project: 'rsdemo',
+      scroll: { bottom: false, id: 'm2', offset: 24, top: 180 },
+    }),
+  }).then((x) => x.json());
+  assert.equal(r.ok, true);
+  assert.equal(r.state.scroll.id, 'm2');
+  assert.equal(r.state.scroll.bottom, false);
+
+  const got = await fetch(`${base}/api/read-state`).then((x) => x.json());
+  assert.equal(got.channels.rsdemo.scroll.top, 180);
+});
+
 test('read-state 拒绝非法频道名', async () => {
   const r = await fetch(`${base}/api/read-state`, {
     method: 'POST',

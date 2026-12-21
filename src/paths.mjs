@@ -220,6 +220,39 @@ export function rememberDataDir(dir, { source = 'default', configFile = null } =
   }
 }
 
+// 更新用户级机器配置（不是安装目录里的便携配置）。用于首次引导中的记忆根目录等
+// 通用设置。已有配置损坏时拒绝覆盖，避免抹掉 dataDir/defaultName 等用户数据。
+export function updateUserConfig(patch, { configFile = null } = {}) {
+  if (!patch || typeof patch !== 'object' || Array.isArray(patch)) {
+    return { written: false, reason: 'invalid-patch' };
+  }
+  const file = configFile || userConfigFile();
+  let raw = {};
+  if (fs.existsSync(file)) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return { written: false, reason: 'bad-existing-config' };
+      }
+      raw = parsed;
+    } catch {
+      return { written: false, reason: 'bad-existing-config' };
+    }
+  }
+
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined || value === null || String(value).trim() === '') delete raw[key];
+    else raw[key] = value;
+  }
+
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.tmp-${process.pid}`;
+  fs.writeFileSync(tmp, JSON.stringify(raw, null, 2), 'utf8');
+  fs.renameSync(tmp, file);
+  resetConfigCache();
+  return { written: true, file, config: raw };
+}
+
 // 界面首次打开时用的名字。
 //
 // 名字一旦发出第一条消息就锁死，所以这个默认值必须能改，不能像以前那样写死在

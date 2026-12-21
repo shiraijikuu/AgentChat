@@ -1,0 +1,61 @@
+/* AgentChat 声明式卡片：全部由安全 DOM 文本节点构建，不承载文档 CSS/JS。 */
+.ac-card{width:100%;max-width:880px;border:1px solid var(--border);border-radius:13px;background:var(--panel);padding:14px 15px;margin:7px 0 3px;box-shadow:0 6px 20px rgba(15,23,42,.06)}
+.ac-card-head{margin-bottom:10px}
+.ac-card-title{font-size:15px;font-weight:750;line-height:1.35;margin:0}
+.ac-card-sub{color:var(--muted);font-size:12px;line-height:1.55;margin-top:3px;white-space:pre-wrap}
+.ac-stack{display:flex;flex-direction:column;gap:10px;min-width:0}
+.ac-row{display:flex;gap:10px;align-items:stretch;min-width:0;flex-wrap:wrap}
+.ac-col{display:flex;flex-direction:column;gap:10px;min-width:0;flex:1 1 0}
+.ac-grid{display:grid;gap:10px;min-width:0}
+.ac-stat{border:1px solid var(--border);background:color-mix(in srgb,var(--bg) 55%,var(--panel));border-radius:10px;padding:10px 12px;min-width:112px;flex:1 1 112px}
+.ac-stat .l{font-size:11.5px;color:var(--muted)}
+.ac-stat .v{font-size:21px;font-weight:780;line-height:1.25;margin-top:2px}
+.ac-stat .h{font-size:11.5px;color:var(--muted);margin-top:2px}
+.ac-stat.success .v{color:#16a34a}.ac-stat.warning .v{color:#d97706}.ac-stat.danger .v{color:#dc2626}.ac-stat.accent .v{color:var(--accent)}
+.ac-text{font-size:13px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.ac-text.muted{color:var(--muted)}
+.ac-heading{font-weight:750;line-height:1.4;margin:2px 0}
+.ac-heading[data-level="1"]{font-size:16px}.ac-heading[data-level="2"]{font-size:14.5px}.ac-heading[data-level="3"],.ac-heading[data-level="4"]{font-size:13.5px}
+.ac-divider{height:1px;background:var(--border);border:0;margin:2px 0}
+.ac-progress{min-width:0}
+.ac-progress .top{display:flex;justify-content:space-between;gap:12px;font-size:12px;margin-bottom:5px}
+.ac-progress .track{height:8px;border-radius:999px;background:var(--soft);overflow:hidden}
+.ac-progress .fill{height:100%;border-radius:inherit;background:var(--accent);transition:width .18s ease}
+.ac-table-wrap{overflow:auto;border:1px solid var(--border);border-radius:9px}
+.ac-card table{border-collapse:collapse;width:100%;font-size:12.5px}
+.ac-card th,.ac-card td{border-bottom:1px solid var(--border);padding:7px 10px;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.ac-card th{background:var(--soft);font-weight:700}
+.ac-card tr:last-child td{border-bottom:0}
+.ac-list{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;font-size:13px;line-height:1.65}
+.ac-check{display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:1.6;cursor:pointer}
+.ac-check input{margin-top:4px;accent-color:var(--accent)}
+.ac-check.done span{color:var(--muted);text-decoration:line-through}
+.ac-code{margin:0;padding:10px 12px;border-radius:9px;background:#0f172a;color:#e2e8f0;overflow:auto;font-family:var(--mono,Consolas,monospace);font-size:12px;line-height:1.6;white-space:pre}
+.ac-image{max-width:100%;border-radius:9px;border:1px solid var(--border);display:block}
+.ac-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ac-btn{border:1px solid var(--border);background:var(--panel);color:var(--text);border-radius:8px;padding:6px 12px;font:inherit;font-size:12.5px;cursor:pointer}
+.ac-btn:hover{background:var(--soft);border-color:color-mix(in srgb,var(--accent) 35%,var(--border))}
+.ac-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.ac-file{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:9px;padding:8px 10px;font-size:12.5px;cursor:pointer;background:color-mix(in srgb,var(--bg) 55%,var(--panel))}
+.ac-file:hover{background:var(--soft)}
+.ac-link{color:var(--accent);text-decoration:none;font-size:12.5px;border-bottom:1px solid color-mix(in srgb,var(--accent) 45%,transparent)}
+.ac-unsupported{border:1px dashed var(--border);color:var(--muted);border-radius:8px;padding:7px 9px;font-size:12px;background:var(--soft)}
+.ac-error{border:1px solid color-mix(in srgb,#dc2626 35%,var(--border));color:#dc2626;background:color-mix(in srgb,#dc2626 8%,transparent);border-radius:9px;padding:8px 10px;font-size:12px}
+/* 卡片所在消息可占用更合理的阅读宽度；简单卡片自身仍保留 max-width，避免无限拉伸。 */
+.msg:has(.ac-card){max-width:min(92%,980px)}
+.ac-row>.ac-col{flex-basis:240px}
+.ac-table-wrap{-webkit-overflow-scrolling:touch;max-width:100%}
+.ac-code,.ac-table-wrap,.ac-image{max-width:100%}
+@container (max-width:620px){
+  .ac-card{padding:12px}
+  .ac-stat{min-width:calc(50% - 10px);flex-basis:calc(50% - 10px)}
+  .ac-grid{grid-template-columns:1fr !important}
+  .ac-row{flex-direction:column}
+  .ac-row>.ac-col{flex-basis:auto}
+  .ac-actions .ac-btn{flex:1 1 auto;justify-content:center}
+}
+@container (max-width:380px){
+  .ac-stat{min-width:100%;flex-basis:100%}
+}
+@media(max-width:560px){.ac-card{width:100%;padding:12px}.ac-stat{min-width:calc(50% - 10px)}.ac-grid{grid-template-columns:1fr !important}}
+@media(prefers-reduced-motion:reduce){.ac-progress .fill{transition:none}}

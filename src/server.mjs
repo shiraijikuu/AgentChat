@@ -4,15 +4,28 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { Store, nowIso, MAIN_PROJECT, isValidName, localDateOf, parseMentions } from './store.mjs';
 import { Hooks } from './hooks.mjs';
-import { listAgentProjects } from './agentsDirs.mjs';
+import { listAgentProjects, agentsRoot } from './agentsDirs.mjs';
+import { ProjectWorkspace } from './project-workspace.mjs';
+import {
+  inspectMemoryRoot,
+  initializeMemoryRoot,
+  initializeProjectMemory,
+  buildGlobalPrompt,
+  readGuideFile,
+  writeGuideFile,
+  bindGuideFile,
+  unbindGuideFile,
+  GLOBAL_PROMPT_FILE,
+} from './memory-bootstrap.mjs';
 import { readKey, saveKey } from './keys.mjs';
 import { tryAcquireLock, writeRuntime, clearRuntime, releaseLock, discover } from './lock.mjs';
 import { DEFAULT_APP_SETTINGS } from '../electron/app-settings.mjs';
-import { resolveDefaultName } from './paths.mjs';
+import { resolveDefaultName, readLocalConfig, updateUserConfig } from './paths.mjs';
 import { SearchIndex, dayStartMs, nextDayStartMs } from './search-index.mjs';
 import { ReadStateStore } from './read-state.mjs';
 
@@ -37,6 +50,12 @@ const MIME = {
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.bmp': 'image/bmp',
+  '.avif': 'image/avif',
 };
 
 function sendJson(res, code, obj, extraHeaders) {
@@ -152,6 +171,22 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
   });
   setImmediate(() => { search.syncAll().catch(() => {}); });
 
+  // 项目文档空间：直接读 AGENTS 文件，不复制正文、不触发 hooks/Agent。
+  const localConfig = readLocalConfig();
+  const memoryAgentsRoot = agentsRoot(dir);
+  const workspace = new ProjectWorkspace({
+    dataDir: dir,
+    roots: [memoryAgentsRoot],
+    agentsRoot: memoryAgentsRoot,
+    quickPanelDir: process.env.PROJECT_QUICK_PANEL_DIR || localConfig.quickPanelDir || null,
+    quickPanelWorkspace: process.env.PROJECT_QUICK_PANEL_WORKSPACE || localConfig.quickPanelWorkspace || null,
+    quickPanelAgentsRoot: process.env.PROJECT_QUICK_PANEL_AGENTS_DIR || memoryAgentsRoot,
+    assetRoots: [
+      process.env.AGENT_CHAT_AGENTS_DIR || localConfig.agentsDir || null,
+      localConfig.codeRoot || null,
+    ],
+  });
+
   // 老数据没把发言记进成员表，启动时补一次，补完写标记，以后不再扫
   try {
     const bf = store.backfillMembership();
@@ -225,6 +260,463 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
         return sendJson(res, 200, listAgentProjects(dir));
       }
 
+      // 统一工作台：工作区与项目文档空间。全部为本地只读/阅读位点写入，
+      // 不经过 post/hooks，不会唤醒 Agent。
+      if (p === '/vendor/card-protocol.mjs' && req.method === 'GET') {
+        const file = path.join(HERE, 'card-protocol.mjs');
+        res.writeHead(200, { 'content-type': MIME['.mjs'], 'cache-control': 'no-store' });
+        return fs.createReadStream(file).pipe(res);
+      }
+
+      if (p === '/api/workspaces' && req.method === 'GET') {
+        return sendJson(res, 200, { workspaces: workspace.workspaces() });
+      }
+
+      if (p === '/api/project-space/projects' && req.method === 'GET') {
+        const channelProjects = store.listProjects();
+        return sendJson(res, 200, { projects: workspace.listProjects(channelProjects) });
+      }
+
+      if (p === '/api/project-space/project' && req.method === 'GET') {
+        const id = url.searchParams.get('id') || '';
+        const detail = workspace.describeProject(id, store.listProjects());
+        if (!detail) return sendJson(res, 404, { error: '项目不存在或尚未发现', code: 'PROJECT_MISSING' });
+        return sendJson(res, 200, { project: detail });
+      }
+
+      if (p === '/api/project-space/file' && req.method === 'GET') {
+        const file = url.searchParams.get('path') || '';
+        if (!file) return sendJson(res, 400, { error: '要传 path' });
+        try {
+          return sendJson(res, 200, { file: workspace.readDoc(file) });
+        } catch (e) {
+          const code = e.code === 'PATH_FORBIDDEN' ? 403
+            : e.code === 'FILE_MISSING' ? 404
+            : e.code === 'FILE_TOO_LARGE' || e.code === 'UNSUPPORTED_TYPE' ? 415 : 400;
+          return sendJson(res, code, { error: e.message, code: e.code || null });
+        }
+      }
+
+      if (p === '/api/local-image' && req.method === 'GET') {
+        const file = url.searchParams.get('path') || '';
+        if (!file) return sendJson(res, 400, { error: '要传 path' });
+        try {
+          const img = workspace.resolveImage(file);
+          const type = MIME[path.extname(img.full).toLowerCase()] || 'application/octet-stream';
+          const etag = `"${img.st.size.toString(16)}-${Math.floor(img.st.mtimeMs).toString(16)}"`;
+          if (req.headers['if-none-match'] === etag) {
+            res.writeHead(304, { etag, 'cache-control': 'private, max-age=300' });
+            return res.end();
+          }
+          res.writeHead(200, {
+            'content-type': type,
+            'content-length': img.st.size,
+            'cache-control': 'private, max-age=300',
+            etag,
+          });
+          return fs.createReadStream(img.full).pipe(res);
+        } catch (e) {
+          const code = e.code === 'PATH_FORBIDDEN' ? 403
+            : e.code === 'FILE_MISSING' ? 404
+            : e.code === 'FILE_TOO_LARGE' || e.code === 'UNSUPPORTED_TYPE' ? 415 : 400;
+          return sendJson(res, code, { error: e.message, code: e.code || null });
+        }
+      }
+
+      if (p === '/api/project-space/reading-state' && req.method === 'GET') {
+        const projects = workspace.listProjects(store.listProjects());
+        const items = {};
+        for (const project of projects) {
+          if (project.reading) items[project.id] = project.reading;
+        }
+        return sendJson(res, 200, { items });
+      }
+
+      if (p === '/api/project-space/reading-state' && req.method === 'POST') {
+        const b = await readBody(req);
+        if (!b.projectId) return sendJson(res, 400, { error: '要传 projectId' });
+        const state = workspace.saveReading(b.projectId, { docPath: b.docPath, offset: b.offset });
+        return sendJson(res, 200, { ok: true, state });
+      }
+
+      // 只做两类本机打开：资源管理器定位目录/文件，或用默认浏览器打开 HTML 成果。
+      // 不执行 exe/脚本，不自动启动 Agent 生成的本地服务；路径仍必须在工作区 roots 内。
+      if (p === '/api/project-space/open' && req.method === 'POST') {
+        const b = await readBody(req);
+        if (!b.path) return sendJson(res, 400, { error: '要传 path' });
+        if (b.action !== 'reveal' && b.action !== 'browser') {
+          return sendJson(res, 400, { error: 'action 只支持 reveal 或 browser', code: 'INVALID_ACTION' });
+        }
+        const action = b.action;
+        try {
+          const entry = workspace.resolveAllowedEntry(b.path);
+          const nativeShell = globalThis.__AGENTCHAT_NATIVE_SHELL__;
+          if (action === 'browser') {
+            if (!entry.isFile || !workspace.isBrowserArtifact(entry.full)) {
+              return sendJson(res, 400, { error: '仅支持用浏览器打开 .html/.htm 成果文件', code: 'UNSUPPORTED_TYPE' });
+            }
+            if (nativeShell?.openPath) {
+              await nativeShell.openPath(entry.full);
+            } else {
+              await new Promise((resolve, reject) => {
+                const child = spawn('cmd.exe', ['/c', 'start', '""', entry.full], {
+                  detached: true, stdio: 'ignore', windowsHide: false,
+                });
+                child.once('spawn', resolve);
+                child.once('error', reject);
+                child.unref();
+              });
+            }
+          } else if (nativeShell?.revealPath) {
+            await nativeShell.revealPath(entry.full, entry.isFile);
+          } else {
+            // 独立 Node/CLI 模式的兜底。explorer 即使成功也常返回退出码 1，
+            // 因此只等待进程成功拉起和 spawn 错误，不把 exit code 当失败。
+            await new Promise((resolve, reject) => {
+              const args = entry.isFile ? ['/select,', entry.full] : [entry.full];
+              const child = spawn('explorer.exe', args, {
+                detached: true, stdio: 'ignore', windowsHide: false,
+              });
+              child.once('spawn', resolve);
+              child.once('error', reject);
+              child.unref();
+            });
+          }
+          return sendJson(res, 200, {
+            ok: true,
+            action,
+            path: entry.full,
+            via: nativeShell ? 'electron-shell' : 'system',
+            message: action === 'browser' ? '已用系统默认程序打开' : '已打开资源管理器',
+          });
+        } catch (e) {
+          const code = e.code === 'PATH_FORBIDDEN' ? 403 : e.code === 'FILE_MISSING' ? 404 : 400;
+          return sendJson(res, code, { error: e.message, code: e.code || 'OPEN_FAILED' });
+        }
+      }
+
+      if (p === '/api/project-space/qp-appearance' && req.method === 'GET') {
+        try {
+          return sendJson(res, 200, { ok: true, appearance: workspace.readQuickPanelAppearance() });
+        } catch (e) {
+          return sendJson(res, 400, { error: e.message, code: e.code || 'QP_APPEARANCE_READ_FAILED' });
+        }
+      }
+
+      if (p === '/api/project-space/qp-appearance' && req.method === 'POST') {
+        const b = await readBody(req);
+        try {
+          const appearance = workspace.writeQuickPanelAppearance(b.theme, b.accent);
+          return sendJson(res, 200, { ok: true, appearance });
+        } catch (e) {
+          return sendJson(res, e.code === 'QP_NOT_CONFIGURED' ? 400 : 500, {
+            error: e.message, code: e.code || 'QP_APPEARANCE_WRITE_FAILED',
+          });
+        }
+      }
+
+      // 唤起独立 QP 进程打开指定文档。只启动 QP 自己的 exe，不执行请求中的文件。
+      if (p === '/api/project-space/open-quick-panel' && req.method === 'POST') {
+        const b = await readBody(req);
+        try {
+          const queued = workspace.queueQuickPanelOpen(b.projectId, {
+            docPath: b.docPath,
+            offset: b.offset,
+          });
+          const cfg = readLocalConfig();
+          const executable = process.env.PROJECT_QUICK_PANEL_EXE
+            || cfg.quickPanelExe
+            || queued.executable;
+          if (b.launch !== false) {
+            if (!fs.existsSync(executable)) {
+              return sendJson(res, 404, {
+                error: '找不到 ProjectQuickPanel.exe；打开请求已写入，可启动 QP 后由其读取。',
+                code: 'QP_EXE_MISSING',
+                requestFile: queued.requestFile,
+              });
+            }
+            try {
+              const appearance = appSettings?.snapshot?.().appearance;
+              let qpTheme = 'light';
+              if (appearance?.mode === 'dark') qpTheme = 'dark';
+              else if (appearance?.mode === 'system') qpTheme = globalThis.__AGENTCHAT_NATIVE_SHELL__?.isDark?.() ? 'dark' : 'light';
+              else if (appearance?.mode === 'custom') {
+                const bg = String(appearance.background || '#FFFFFF');
+                const r = parseInt(bg.slice(1, 3), 16) / 255;
+                const g = parseInt(bg.slice(3, 5), 16) / 255;
+                const b = parseInt(bg.slice(5, 7), 16) / 255;
+                qpTheme = (0.2126 * r + 0.7152 * g + 0.0722 * b) < 0.5 ? 'dark' : 'light';
+              }
+              workspace.writeQuickPanelAppearance(qpTheme, appearance?.accent);
+            } catch { /* QP 外观文件不可写不应阻断打开文档。 */ }
+            const launchArgs = Array.isArray(queued.launchArgs) ? queued.launchArgs : [];
+            const child = spawn(executable, launchArgs, {
+              cwd: path.dirname(executable),
+              detached: true,
+              stdio: 'ignore',
+              windowsHide: false,
+            });
+            child.unref();
+          }
+          return sendJson(res, 200, { ok: true, launched: b.launch !== false, ...queued, executable });
+        } catch (e) {
+          const code = e.code === 'PATH_FORBIDDEN' || e.code === 'QP_PATH_FORBIDDEN' ? 403
+            : e.code === 'FILE_MISSING' || e.code === 'PROJECT_MISSING' ? 404
+            : e.code === 'QP_NOT_CONFIGURED' ? 400
+            : 400;
+          return sendJson(res, code, { error: e.message, code: e.code || 'QP_OPEN_FAILED' });
+        }
+      }
+
+      // AGENTS 项目记忆通用化：状态、配置、无损初始化和全局提示词。
+      if (p === '/api/memory-bootstrap/status' && req.method === 'GET') {
+        const requested = url.searchParams.get('dir') || '';
+        const memoryDir = requested || workspace.roots[0]?.root || agentsRoot(dir);
+        const cfg = readLocalConfig();
+        return sendJson(res, 200, {
+          memoryDir,
+          inspection: inspectMemoryRoot(memoryDir),
+          config: {
+            agentsDir: typeof cfg.agentsDir === 'string' ? cfg.agentsDir : '',
+            codeRoot: typeof cfg.codeRoot === 'string' ? cfg.codeRoot : '',
+          },
+          projects: workspace.listProjects(store.listProjects()).map((x) => ({
+            id: x.id, key: x.key, displayName: x.displayName, recordsPath: x.recordsPath, channelNames: x.channelNames,
+          })),
+        });
+      }
+
+      if (p === '/api/memory-bootstrap/prompt' && req.method === 'GET') {
+        const cfg = readLocalConfig();
+        const memoryDir = url.searchParams.get('memoryDir')
+          || (typeof cfg.agentsDir === 'string' ? cfg.agentsDir : '')
+          || workspace.roots[0]?.root
+          || agentsRoot(dir);
+        const codeRoot = url.searchParams.get('codeRoot')
+          || (typeof cfg.codeRoot === 'string' ? cfg.codeRoot : '');
+        const identity = url.searchParams.get('identity') || '';
+        const regenerate = url.searchParams.get('regenerate') === '1';
+        if (!regenerate) try {
+          const saved = readGuideFile(memoryDir, GLOBAL_PROMPT_FILE);
+          return sendJson(res, 200, { prompt: saved.content, source: 'file', path: saved.path });
+        } catch (e) {
+          if (e.code !== 'GUIDE_MISSING') {
+            return sendJson(res, 400, { error: e.message, code: e.code || 'PROMPT_READ_FAILED' });
+          }
+        }
+        const baseUrl = `http://${req.headers.host || `${host}:${actualPort}`}`;
+        return sendJson(res, 200, {
+          prompt: buildGlobalPrompt({ memoryRoot: memoryDir, workspaceRoot: codeRoot, baseUrl, identity }),
+          source: 'generated',
+        });
+      }
+
+      if (p === '/api/memory-bootstrap/guide' && req.method === 'GET') {
+        const memoryDir = url.searchParams.get('memoryDir') || workspace.roots[0]?.root || agentsRoot(dir);
+        const name = url.searchParams.get('name') || url.searchParams.get('key') || '';
+        try {
+          return sendJson(res, 200, readGuideFile(memoryDir, name));
+        } catch (e) {
+          const code = e.code === 'PATH_FORBIDDEN' || e.code === 'INVALID_GUIDE_NAME' ? 403
+            : e.code === 'GUIDE_MISSING' ? 404 : 400;
+          return sendJson(res, code, { error: e.message, code: e.code || 'GUIDE_READ_FAILED' });
+        }
+      }
+
+      if (p === '/api/memory-bootstrap/guide' && req.method === 'POST') {
+        const b = await readBody(req, 2 * 1024 * 1024);
+        const memoryDir = b.memoryDir || workspace.roots[0]?.root || agentsRoot(dir);
+        try {
+          const saved = writeGuideFile(memoryDir, b.name || b.key, b.content);
+          return sendJson(res, 200, saved);
+        } catch (e) {
+          const code = e.code === 'PATH_FORBIDDEN' || e.code === 'INVALID_GUIDE_NAME' ? 403
+            : e.code === 'GUIDE_TOO_LARGE' ? 413
+            : e.code === 'GUIDE_MISSING' ? 404
+            : e.code === 'BINDINGS_INVALID' ? 409 : 400;
+          return sendJson(res, code, { error: e.message, code: e.code || 'GUIDE_WRITE_FAILED' });
+        }
+      }
+
+      if (p === '/api/memory-bootstrap/pick-markdown' && req.method === 'POST') {
+        if (process.platform !== 'win32') {
+          return sendJson(res, 501, { error: '当前平台暂不支持系统文件选择器，请手动填写绝对路径。', code: 'PICKER_UNSUPPORTED' });
+        }
+        const script = [
+          'Add-Type -AssemblyName System.Windows.Forms',
+          '$d = New-Object System.Windows.Forms.OpenFileDialog',
+          "$d.Title = '选择准则 Markdown 文件'",
+          "$d.Filter = 'Markdown (*.md;*.markdown)|*.md;*.markdown|All files (*.*)|*.*'",
+          'if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {',
+          '  [Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
+          '  Write-Output $d.FileName',
+          '}',
+        ].join('\r\n');
+        try {
+          const selected = await new Promise((resolve, reject) => {
+            const child = spawn('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-Command', script], {
+              windowsHide: false,
+              stdio: ['ignore', 'pipe', 'pipe'],
+            });
+            let out = '';
+            let err = '';
+            const timer = setTimeout(() => {
+              child.kill();
+              reject(new Error('文件选择已超时'));
+            }, 10 * 60 * 1000);
+            child.stdout.on('data', (chunk) => { out += chunk.toString('utf8'); });
+            child.stderr.on('data', (chunk) => { err += chunk.toString('utf8'); });
+            child.on('error', (e) => { clearTimeout(timer); reject(e); });
+            child.on('close', () => {
+              clearTimeout(timer);
+              if (err.trim()) reject(new Error(err.trim().slice(-500)));
+              else resolve(out.trim());
+            });
+          });
+          return sendJson(res, 200, { ok: true, path: selected || '', cancelled: !selected });
+        } catch (e) {
+          return sendJson(res, 500, { error: e.message, code: 'PICKER_FAILED' });
+        }
+      }
+
+      if (p === '/api/memory-bootstrap/guide-bind' && req.method === 'POST') {
+        const b = await readBody(req);
+        const memoryDir = b.memoryDir || workspace.roots[0]?.root || agentsRoot(dir);
+        try {
+          const result = bindGuideFile(memoryDir, b.key, b.path);
+          return sendJson(res, 200, {
+            ...result,
+            inspection: inspectMemoryRoot(memoryDir),
+          });
+        } catch (e) {
+          const code = e.code === 'INVALID_GUIDE_KEY' ? 400
+            : e.code === 'INVALID_GUIDE_PATH' ? 400
+            : e.code === 'GUIDE_MISSING' ? 404
+            : e.code === 'GUIDE_TOO_LARGE' ? 413
+            : e.code === 'BINDINGS_INVALID' ? 409 : 400;
+          return sendJson(res, code, { error: e.message, code: e.code || 'GUIDE_BIND_FAILED' });
+        }
+      }
+
+      if (p === '/api/memory-bootstrap/guide-unbind' && req.method === 'POST') {
+        const b = await readBody(req);
+        const memoryDir = b.memoryDir || workspace.roots[0]?.root || agentsRoot(dir);
+        try {
+          const result = unbindGuideFile(memoryDir, b.key);
+          return sendJson(res, 200, {
+            ...result,
+            inspection: inspectMemoryRoot(memoryDir),
+          });
+        } catch (e) {
+          return sendJson(res, 400, { error: e.message, code: e.code || 'GUIDE_UNBIND_FAILED' });
+        }
+      }
+
+      if (p === '/api/memory-bootstrap/config' && req.method === 'POST') {
+        const b = await readBody(req);
+        const patch = {};
+        if ('agentsDir' in b) {
+          if (!b.agentsDir || !path.isAbsolute(String(b.agentsDir))) {
+            return sendJson(res, 400, { error: 'AGENTS 记忆根目录需要是绝对路径' });
+          }
+          patch.agentsDir = path.resolve(String(b.agentsDir));
+        }
+        if ('codeRoot' in b) {
+          if (b.codeRoot && !path.isAbsolute(String(b.codeRoot))) {
+            return sendJson(res, 400, { error: '默认代码工作区需要是绝对路径，或留空' });
+          }
+          patch.codeRoot = b.codeRoot ? path.resolve(String(b.codeRoot)) : '';
+        }
+        const saved = updateUserConfig(patch);
+        if (!saved.written) {
+          return sendJson(res, 409, { error: '用户配置已损坏或不可写，未覆盖原文件', code: saved.reason });
+        }
+        let initialization = null;
+        let initializationError = '';
+        if (patch.agentsDir) {
+          workspace.setMemoryRoot(patch.agentsDir);
+          try {
+            const codeRoot = patch.codeRoot ?? (typeof saved.config.codeRoot === 'string' ? saved.config.codeRoot : '');
+            initialization = initializeMemoryRoot(patch.agentsDir, { workspaceRoot: codeRoot });
+            const promptPath = path.join(patch.agentsDir, '_agentchat', GLOBAL_PROMPT_FILE);
+            if (!fs.existsSync(promptPath)) {
+              const baseUrl = `http://${req.headers.host || `${host}:${actualPort}`}`;
+              const promptText = buildGlobalPrompt({
+                memoryRoot: patch.agentsDir,
+                workspaceRoot: codeRoot,
+                baseUrl,
+                identity: saved.config.defaultName || '',
+              });
+              fs.writeFileSync(promptPath, promptText, 'utf8');
+              initialization.created.push(promptPath);
+            }
+          } catch (e) {
+            initializationError = e.message;
+          }
+        }
+        return sendJson(res, 200, {
+          ok: !initializationError,
+          config: saved.config,
+          workspaces: workspace.workspaces(),
+          initialization,
+          initializationError,
+        });
+      }
+
+      if (p === '/api/memory-bootstrap/init' && req.method === 'POST') {
+        const b = await readBody(req);
+        const memoryDir = b.memoryDir
+          ? path.resolve(String(b.memoryDir))
+          : (workspace.roots[0]?.root || agentsRoot(dir));
+        if (!path.isAbsolute(memoryDir) || memoryDir === path.parse(memoryDir).root) {
+          return sendJson(res, 400, { error: '请选择具体的 AGENTS 记忆目录，而不是磁盘根目录' });
+        }
+        const codeRoot = b.codeRoot ? path.resolve(String(b.codeRoot)) : '';
+        const rootResult = initializeMemoryRoot(memoryDir, {
+          workspaceRoot: codeRoot,
+          mergeRootEntry: b.mergeRootEntry === true,
+        });
+
+        // 全局提示词同样是明文文件：首次初始化时落盘，之后以用户编辑过的文件为准，
+        // 不覆盖、不追加隐藏指令。
+        const promptPath = path.join(memoryDir, '_agentchat', GLOBAL_PROMPT_FILE);
+        if (!fs.existsSync(promptPath)) {
+          const initConfig = readLocalConfig();
+          const baseUrl = `http://${req.headers.host || `${host}:${actualPort}`}`;
+          const promptText = buildGlobalPrompt({
+            memoryRoot: memoryDir,
+            workspaceRoot: codeRoot,
+            baseUrl,
+            identity: initConfig.defaultName || '',
+          });
+          fs.writeFileSync(promptPath, promptText, 'utf8');
+          rootResult.created.push(promptPath);
+        }
+
+        const projects = [];
+        const projectNames = new Set();
+        if (b.allProjects === true) {
+          for (const p of workspace.listProjects(store.listProjects())) {
+            if (p.recordsPath) projectNames.add(path.basename(p.recordsPath));
+          }
+        } else if (b.projectName) {
+          projectNames.add(String(b.projectName));
+        } else if (b.projectId) {
+          const p = workspace.findProject(String(b.projectId), store.listProjects());
+          if (!p) return sendJson(res, 404, { error: '项目不存在或尚未发现', code: 'PROJECT_MISSING' });
+          projectNames.add(path.basename(p.recordsPath));
+        }
+
+        for (const name of projectNames) {
+          try {
+            projects.push(initializeProjectMemory(memoryDir, name, { workspaceRoot: codeRoot }));
+          } catch (e) {
+            projects.push({ ok: false, projectName: name, error: e.message });
+          }
+        }
+        return sendJson(res, 200, { ok: true, root: rootResult, projects });
+      }
+
       // 给已经存在的频道补绑项目，或者改说明
       if (p === '/api/channel-meta' && req.method === 'POST') {
         const b = await readBody(req);
@@ -288,6 +780,31 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
         if (!b.key) return sendJson(res, 400, { error: '要传 key' });
         const saved = saveKey(dir, b.name, b.key);
         return sendJson(res, 200, { ok: true, name: b.name, saved });
+      }
+
+      // 界面最后一次成功绑定的身份名。只存名字，不存 key；key 仍由 .agents 管理。
+      // 用来解决 Electron userData/localStorage 丢失、换端口或复制数据目录后左下角回退默认名。
+      if (p === '/api/ui-identity' && req.method === 'GET') {
+        let name = null;
+        try {
+          const raw = JSON.parse(fs.readFileSync(path.join(dir, 'ui-state.json'), 'utf8'));
+          if (isValidName(raw?.name) && store.registry()[raw.name] && readKey(dir, raw.name)) {
+            name = raw.name;
+          }
+        } catch {}
+        return sendJson(res, 200, { name });
+      }
+
+      if (p === '/api/ui-identity' && req.method === 'POST') {
+        const b = await readBody(req);
+        if (!isValidName(b.name)) return sendJson(res, 400, { error: '名字只能用字母、数字、下划线、连字符' });
+        if (!store.registry()[b.name]) return sendJson(res, 404, { error: '身份不存在，不能写入界面绑定' });
+        if (!readKey(dir, b.name)) return sendJson(res, 409, { error: '身份密钥不存在，不能标记为当前界面身份' });
+        const file = path.join(dir, 'ui-state.json');
+        const tmp = `${file}.tmp-${process.pid}`;
+        fs.writeFileSync(tmp, JSON.stringify({ name: b.name, updatedAt: nowIso() }, null, 2), 'utf8');
+        fs.renameSync(tmp, file);
+        return sendJson(res, 200, { ok: true, name: b.name });
       }
 
       if (p === '/api/who') {
@@ -483,6 +1000,7 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
           lastReadTs: b.lastReadTs,
           lastReadCount: b.lastReadCount,
           mentionUnread: b.mentionUnread,
+          scroll: b.scroll,
         });
         return sendJson(res, 200, { ok: true, state: cur });
       }
@@ -605,6 +1123,25 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
         });
       }
 
+      if (p === '/api/wake-settings' && req.method === 'GET') {
+        return sendJson(res, 200, {
+          file: path.join(dir, 'hooks.json'),
+          settings: hooks.wakeSettings(),
+          channels: store.listProjects().map((c) => ({ name: c.name, note: c.note || '' })),
+          agents: hooks.list().map((h) => h.name),
+        });
+      }
+
+      if (p === '/api/wake-settings' && req.method === 'POST') {
+        const b = await readBody(req);
+        try {
+          const settings = hooks.updateWakeSettings(b);
+          return sendJson(res, 200, { ok: true, settings });
+        } catch (e) {
+          return sendJson(res, 409, { error: e.message, code: e.code || 'WAKE_CONFIG_ERROR' });
+        }
+      }
+
       if (p === '/api/stream') {
         res.writeHead(200, {
           'content-type': 'text/event-stream; charset=utf-8',
@@ -702,7 +1239,7 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
     try {
       server = await listenOnce(tryPort, host);
       server.on('request', handler);
-      actualPort = tryPort;
+      actualPort = tryPort === 0 ? server.address().port : tryPort;
       break;
     } catch (e) {
       if (e.code !== 'EADDRINUSE' && e.code !== 'EACCES') {
