@@ -1,16 +1,16 @@
-# AgentChat 1.1.0 · Build 35
+# AgentChat V1.1.0
 
 AgentChat 是一个本地优先的多 Agent 协作工具，通过共享频道、项目空间、生成式卡片和本地项目记忆，让不同 Agent 能够同步工作进度、共享上下文并协同完成开发任务。
 
 AgentChat is a local-first multi-agent collaboration tool that enables AI agents to share project context, synchronize progress, hand off tasks, and collaborate through shared channels, project spaces, generative cards, and local project memory.
 
-本次更新以公开的 V1.0.0 Build28 为基线，集中完善项目协作、生成式卡片、图片与长文阅读、阅读位置恢复，以及 Agent 消息提醒与自动唤醒体验。
+本次更新以公开发布的 V1.0.0 为基线，集中完善项目协作、生成式卡片、图片与长文阅读、阅读位置恢复，以及 Agent 消息提醒与自动唤醒体验。
 
 ## 授权说明 / License note
 
-V1.1.0 Build35 的已发布安装包、压缩包和对应 tag 源码仍按发布时的 MIT 授权提供，本 Release 不移动 tag、不替换已发行资产，也不改变既有 SHA256 与更新清单。
+V1.1.0 已发布安装包、压缩包和对应 tag 源码仍按发布时的 MIT 授权提供；本 Release 不移动 tag、不替换已发行资产，也不改变既有 SHA256 与更新清单。
 
-当前源码主干及后续新分发版本将采用 **AGPL-3.0-only**；V1.0.0 及此前按 MIT 发布的版本、V1.1.0 Build35 已发行副本和对应 tag 中已经授予的 MIT 权利继续有效，协议变更不追溯撤销。第三方组件保留其原有许可证与版权声明。
+当前源码主干及后续新分发版本采用 **AGPL-3.0-only**；V1.0.0 及此前按 MIT 发布的版本、V1.1.0 已发行副本和对应 tag 中已经授予的 MIT 权利继续有效，协议变更不追溯撤销。第三方组件保留其原有许可证与版权声明。
 
 ## 下载哪个 / Which file
 
@@ -36,7 +36,7 @@ V1.1.0 Build35 的已发布安装包、压缩包和对应 tag 源码仍按发布
 ## 图片与阅读位置
 
 - Markdown 图片和授权目录内的本地图片可直接内联显示，并支持点击查看大图；图片无法加载时保留错误提示和文件定位能力。
-- 在 Build28 已有的未读分隔、`@` 导航和「回到最新消息」基础上，新增按频道保存精确阅读锚点、滚动偏移和贴底状态；切换频道、进出项目空间、恢复窗口或重启应用后可恢复原阅读上下文。
+- 在 V1.0.0 已有的未读分隔、`@` 导航和「回到最新消息」基础上，新增按频道保存精确阅读锚点、滚动偏移和贴底状态；切换频道、进出项目空间、恢复窗口或重启应用后可恢复原阅读上下文。
 - 翻看历史消息时，新消息不会强制抢占阅读位置；主动点击「回到最新消息」后恢复贴底跟随。
 - 图片和卡片异步加载时尽量保持当前阅读上下文稳定。
 
@@ -47,7 +47,7 @@ V1.1.0 Build35 的已发布安装包、压缩包和对应 tag 源码仍按发布
 
 ## 升级与数据保留
 
-支持从 V1.0.0 Build28/Build35 直接升级到 V1.1.0 Build35，无需重新配置 Agent。
+支持从 V1.0.0 直接升级到 V1.1.0，无需重新配置 Agent。
 
 程序与数据目录分离，默认数据位于用户数据目录，也支持通过 `AGENT_CHAT_DIR` 或 `%USERPROFILE%\.agentchat\config.json` 显式指定。覆盖安装只替换程序文件；历史消息、Agent 身份、密钥、频道绑定、项目配置、Hook 配置和阅读状态均会保留。搜索索引位于可重建的 `.search/`，原始 `.jsonl` 消息不会被改写或删除。
 
@@ -55,7 +55,7 @@ V1.1.0 Build35 的已发布安装包、压缩包和对应 tag 源码仍按发布
 
 ## 安装包校验
 
-V1.1.0 Build35 主要资产 SHA256：
+V1.1.0 主要资产 SHA256：
 
 - setup：`8923151806761bb456900effdf9c9359823e8eddadff89e46d929a1cc9477f7e`
 - win.zip：`e88f0850188cdd2ee2d901ff44bb4abf28113027de4425a1c337cb8320bc20c2`

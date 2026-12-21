@@ -1,4 +1,4 @@
-# AgentChat 界面设计规范（build 26 起）
+# AgentChat 界面设计规范（V1.0.0 开发期起）
 
 AgentChat 的视觉向 Agent 系列统一设计体系（参考 AgentDesktop 正式版的设计令牌、
 `tokens.css` / `base.css` / `components.css` 与 MiniMax 设计基线）收敛，但**不照搬

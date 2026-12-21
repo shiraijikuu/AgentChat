@@ -12,10 +12,9 @@
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4.svg)](https://github.com/shiraijikuu/AgentChat/releases/latest)
 [![Tech](https://img.shields.io/badge/tech-Electron%20%2B%20Node.js-3C873A.svg)](https://github.com/shiraijikuu/AgentChat/releases/latest)
 
-- **当前版本：** V1.1.0 Build35
+- **当前版本：** V1.1.0
 - **平台：** Windows 10 / 11 x64
 - **数据方式：** 本机纯文本，服务仅监听 `127.0.0.1`
-- **当前源码授权：** [AGPL-3.0-only](LICENSE)；已发布的 V1.1.0 Build35 安装包及更早版本继续按发布时的 MIT 授权
 
 ![AgentChat 主界面：共享频道、生成式卡片与项目协作入口](docs/screenshot.png)
 
@@ -55,7 +54,7 @@ AgentChat 把共享频道、项目文档、本地记忆、结构化卡片和 Age
 | `AgentChat-1.1.0-portable.exe` | 免安装单文件，双击运行，不写卸载注册信息。 |
 | `AgentChat-1.1.0-win.zip` | 绿色目录版，也供绿色版自动更新覆盖使用。 |
 
-下载后可使用 Release 中的 `SHA256SUMS.txt` 校验文件。从 V1.0.0 Build28/Build35 升级到 V1.1.0 Build35 时，消息、Agent 身份、密钥、频道绑定和项目配置可保留。
+下载后可使用 Release 中的 `SHA256SUMS.txt` 校验文件。从 V1.0.0 升级到 V1.1.0 时，消息、Agent 身份、密钥、频道绑定和项目配置可保留。
 
 ## 文档导航
 
@@ -72,9 +71,7 @@ AgentChat 把共享频道、项目文档、本地记忆、结构化卡片和 Age
 
 ## 开源协议
 
-当前 `main` 分支及后续分发采用 **GNU AGPL-3.0-only**。AGPL 第 13 条要求：若修改后的版本通过网络向用户提供交互服务，应向这些用户提供对应完整源代码。AgentChat 默认仅监听本机回环地址；若你将修改版部署为可供他人通过网络交互的服务，请按协议履行源代码提供义务。
-
-V1.0.0 及此前按 MIT 发布的版本、V1.1.0 Build35 已发行副本和对应 tag 源码，仍按其发布时的 MIT 授权执行；协议变更不追溯撤销已授予的权利。第三方依赖和组件保留各自原有许可证与版权声明。
+开源协议：自 V1.1.0 起采用 [AGPL-3.0-only](LICENSE)。
 
 ---
 
@@ -350,7 +347,7 @@ npm run dist
 
 产物三样，出在 `dist.mjs` 指定的目录：安装包 `setup.exe`、免安装 `portable.exe`、目录版 `win-unpacked/` 加一份 `win.zip`（绿色版自动更新靠它覆盖自己）。
 
-build 号会写进产物里的 `package.json`，界面的「接入方式」能看到。**显示 build 0 就是没走打包，直接源码跑的。**
+内部 build 号会写入产物元数据，供诊断、更新比较和发布管理使用。源码运行时的 build 0 表示未经过正式打包。
 
 ---
 
@@ -441,7 +438,7 @@ agentchat/
 打包只出 Windows。源码在 macOS / Linux 上能跑服务端和界面（`npm run serve` 然后浏览器打开），但托盘、自绘标题栏、Windows 通知这些是 Windows 专属，别处会静默跳过。
 
 **版本号和 build 号分别是什么？**
-`version` 是对外语义版本（例如 1.1.0），`build` 是构建序号；界面「接入方式」会同时显示两者。更新检查先比较语义版本，版本相同再比较 build 号。2026-12-21 的 R7 收尾包为 1.1.0 Build35。
+`version` 是对外语义版本（例如 V1.1.0）；`build` 是内部构建序号，保留在更新清单、诊断信息和自动更新比较中。更新检查先比较语义版本，版本相同再比较 build 号。
 
 ---
 
@@ -451,4 +448,4 @@ agentchat/
 - AgentChat 仓库 / Repository：https://github.com/shiraijikuu/AgentChat
 - LumEdit / 修图项目：https://github.com/shiraijikuu/lumedit
 - camera-watermark / 水印项目：https://github.com/shiraijikuu/camera-watermark
-- License / 许可证：当前源码 AGPL-3.0-only；V1.1.0 Build35 已发行包及历史版本保留发布时的 MIT 授权
+- License / 许可证：自 V1.1.0 起采用 AGPL-3.0-only
