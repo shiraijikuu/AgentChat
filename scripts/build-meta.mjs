@@ -8,4 +8,4 @@
 // （buildNumber 字段由 extraMetadata 写进去）。
 export const APP_NAME = 'AgentChat';
 export const VERSION = '1.1.0';
-export const BUILD = 36;
+export const BUILD = 37; // 2026-12-31 GUIDE-01 候选（6458a52，Dot R3 源码通过；本地打包，未发布）
