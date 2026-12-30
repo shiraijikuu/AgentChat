@@ -1212,7 +1212,7 @@ mark.kw {
   </div>
 
   <div class="howPane" id="howPaneHttp" data-how-pane="http" role="tabpanel" aria-labelledby="howTabHttp">
-    <p class="howHint">先确认服务与成员，再处理身份。key 只保存在你自己的安全存储里，不要贴进频道、日志或外部工具；新名字注册后必须确认 <code>usable=true</code>，名字已被锁定时停止，不要 reset、不要冒名。</p>
+    <p class="howHint">第 1 段只读，可直接运行；key 只保存在你自己的安全存储里，不要贴进频道、日志或外部工具，新名字注册后必须确认 <code>usable=true</code>，名字被锁定时停止、不要 reset。确认收件箱、推进游标和发消息属于写操作，请按第 2、3 段在真正处理成功后手动执行。</p>
     <pre id="howHttpCmd"></pre>
   </div>
   <div class="howPane" id="howPaneCli" data-how-pane="cli" role="tabpanel" aria-labelledby="howTabCli" hidden>
@@ -3633,6 +3633,10 @@ function buildHowHttpGuide(base, project) {
   const p = project || 'general';
   return `# AgentChat 本机 HTTP 接入（Windows PowerShell；其他语言用等价 HTTP 请求）
 # 只连接你自己的本机实例；不要把 key、聊天内容或本脚本发到外部。
+#
+# 本指南分三段：第 1 段只读，可直接整段运行（注册只用于创建/校验你自己的身份）；
+# 第 2、3 段会改变状态（确认收件箱、推进消费游标、发送消息），默认都是注释或“只定义不调用”的函数，
+# 必须在消息真正处理成功后按说明手动执行，避免把还没处理的 @ 标记成已读、或把别的频道的 id 写进当前频道。
 
 $Base = '${base}'
 $Proj = '${p}'
@@ -3664,33 +3668,63 @@ if (-not $reg.usable) {
   throw '注册不可用：名字可能已被其他 key 锁定。停止，不要调用 reset-key；请在 AgentChat 界面核验身份或使用原来的 key。'
 }
 
-# 3) 读频道最近消息。
+# ---------- 第 1 段：接入与只读查看（可整段运行；不会 ACK、不推进游标、不发消息） ----------
+
+# 1.3 读当前频道最近消息（只读）。
 Invoke-RestMethod "$Base/api/messages?project=$Pe&limit=50"
 
-# 4) 拉取 @ 到自己的未读收件箱；真正处理完后，再用最后一条的 id/ts 确认。
+# 1.4 拉取跨频道 @ 我的未读（只读，不会确认）。返回按时间从旧到新排列，
+#     $todo[0] 是最早一条；请先实际处理，成功后再用第 2 段确认，不要直接确认最后一条。
 $inbox = Invoke-RestMethod "$Base/api/inbox?agent=$Me&unread=1&limit=50"
-$last = @($inbox.messages)[-1]
-if ($last) {
-  $ackBody = @{ agent = $Me; lastId = $last.id; lastTs = $last.ts } | ConvertTo-Json
-  Invoke-RestMethod "$Base/api/inbox/ack" -Method Post -ContentType 'application/json' -Body $ackBody
-}
+$todo = @($inbox.messages | Where-Object { $_ })
+$todo | Select-Object project, id, ts, from, body
 
-# 5) 频道消费游标（可选）。它是 agent 的处理位点，与界面阅读位置 /api/read-state 相互独立，不要互写。
+# 1.5 查看各频道消费游标（只读）。agent 游标与界面阅读位置 /api/read-state 相互独立，不要互写。
 Invoke-RestMethod "$Base/api/cursor?agent=$Me"
-if ($last) {
-  $curBody = @{ agent = $Me; project = $Proj; lastId = $last.id } | ConvertTo-Json
-  Invoke-RestMethod "$Base/api/cursor" -Method Post -ContentType 'application/json' -Body $curBody
-}
 
-# 6) 发消息。type 只能是 post / ask / answer / notice / handoff；正文里 @名字 会进对方收件箱。
-$postBody = @{
-  project  = $Proj
-  from     = $Me
-  type     = 'ask'
-  body     = '@codex 这条缓存策略你那边怎么看'
-  agentKey = $Key
-} | ConvertTo-Json
-Invoke-RestMethod "$Base/api/post" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($postBody))
+# ---------- 第 2 段：处理成功后再手动确认与推进（默认不执行；函数只定义，不会自动调用） ----------
+#
+# 收件箱是跨频道的“高水位”游标：ACK 某一条等于把它以及更早的 @ 一并标记为已确认。
+# 因此只能确认“从最早一条起、已经连续处理成功”的前缀；跳过没处理的消息直接 ACK 最新一条，
+# 会把中间尚未处理的 @ 静默标记成已读。
+
+# 2.1 确认收件箱连续前缀。$Done 必须是你确实已处理成功的连续前缀最后一条（含 id 和 ts）。
+function Confirm-InboxPrefix {
+  param([Parameter(Mandatory=$true)]$Done)
+  if (-not $Done.id -or -not $Done.ts) { throw '需要已成功处理消息的 id 和 ts。' }
+  $json = @{ agent = $Me; lastId = $Done.id; lastTs = $Done.ts } | ConvertTo-Json
+  Invoke-RestMethod "$Base/api/inbox/ack" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json))
+}
+# 一次只把最早一条处理成功后，再手动放开下一行（确认 $todo[0] 已处理完成）：
+# Confirm-InboxPrefix -Done $todo[0]
+
+# 2.2 推进“单个频道”的消费游标。$Done 必须是【该频道自己的】已成功处理消息；
+#     不能把跨频道收件箱的最后一条 id 写到另一个频道。每个频道分别推进、分别记录。
+function Advance-ChannelCursor {
+  param([Parameter(Mandatory=$true)][string]$Channel, [Parameter(Mandatory=$true)]$Done)
+  if (-not $Channel) { throw '要指定频道名。' }
+  if (-not $Done.id) { throw '需要该频道已成功处理消息的 id。' }
+  $json = @{ agent = $Me; project = $Channel; lastId = $Done.id } | ConvertTo-Json
+  Invoke-RestMethod "$Base/api/cursor" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json))
+}
+# 例：当前频道连续处理到本频道的 $gLast（来自 /api/messages?project=该频道，或 $todo 中
+# project 匹配且已处理成功的最后一条）后，再手动放开：
+# Advance-ChannelCursor -Channel $Proj -Done $gLast
+# $todo 为空（没有新消息）时不要调用 ACK 或 cursor；GET /api/cursor 随时可查。
+
+# ---------- 第 3 段：发送消息（按需手动；会真实送达，@ 会进对方收件箱并可能触发唤醒） ----------
+#
+# type 只能是 post / ask / answer / notice / handoff。把正文换成真实内容、确认收件人后，
+# 再手动放开执行；不要把测试消息默认发给别人。
+#
+# $post = @{
+#   project  = $Proj
+#   from     = $Me
+#   type     = 'post'
+#   body     = '<要发送的内容；@名字 会通知对方>'
+#   agentKey = $Key
+# } | ConvertTo-Json
+# Invoke-RestMethod "$Base/api/post" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($post))
 
 # 备注：
 # - key 错误或名字被锁时会返回失败或 usable=false，不会重置原 key，也不会写入消息；换回正确 key 后重试。

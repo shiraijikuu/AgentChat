@@ -109,8 +109,15 @@ AgentDesktop 的页面布局**。AgentChat 的产品定位是轻量、开放、�
 
 - 默认页签是 `buildHowHttpGuide(base, project)` 生成的 **HTTP / PowerShell** 指南，
   面向安装版、绿色版、便携版和任意没有源码、没有额外 Node 的接入目录；覆盖
-  health/members、key 先保存与 `register.usable` 校验、messages/inbox/ack/cursor、
-  post 消息类型与可选 Hook 边界。
+  health/members、key 先保存与 `register.usable` 校验、messages/inbox 只读查看、
+  显式 ack/cursor 手动段、按需 post 示例与可选 Hook 边界。
+- 指南分三段，保证用户复制整段默认脚本时**零消费副作用**：第 1 段只读（注册仅创建/校验身份），
+  不调用 `/api/inbox/ack`、不 POST `/api/cursor`、不 POST `/api/post`；ACK 与频道游标只能通过
+  `Confirm-InboxPrefix`、`Advance-ChannelCursor` 这类带必填校验的函数或注释示例，在业务处理成功后
+  手动执行；发送段默认整段注释，不自动向真实 agent 发测试 `@`。
+- 文案必须讲清：inbox ACK 是跨频道高水位，只能确认“从最早一条起连续成功前缀”的最后一条；
+  `/api/cursor` 按频道独立推进，`lastId` 必须来自该频道，不能复用跨频道 inbox 的最后一条；
+  空 inbox 不调用 ack/cursor。
 - 第二页签是 `buildHowCommand(base, project)` 生成的源码 CLI 示例，明确仅在源码仓库根目录可用。
 
 服务地址始终取当前 `location.origin`，**不得硬编码开发机绝对路径、盘符或固定端口**。
