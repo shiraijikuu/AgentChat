@@ -3698,17 +3698,25 @@ function Confirm-InboxPrefix {
 # 一次只把最早一条处理成功后，再手动放开下一行（确认 $todo[0] 已处理完成）：
 # Confirm-InboxPrefix -Done $todo[0]
 
-# 2.2 推进“单个频道”的消费游标。$Done 必须是【该频道自己的】已成功处理消息；
+# 2.2 推进“单个频道”的消费游标。$Done 必须是【该频道自己的】已成功处理消息的完整对象；
 #     不能把跨频道收件箱的最后一条 id 写到另一个频道。每个频道分别推进、分别记录。
+#     函数会在发请求前校验频道归属：传错频道或对象缺少 project 时直接报错、不写游标。
 function Advance-ChannelCursor {
   param([Parameter(Mandatory=$true)][string]$Channel, [Parameter(Mandatory=$true)]$Done)
   if (-not $Channel) { throw '要指定频道名。' }
-  if (-not $Done.id) { throw '需要该频道已成功处理消息的 id。' }
+  if (-not $Done -or -not $Done.id) { throw '需要该频道已成功处理消息的完整对象（至少包含 id）。' }
+  if (-not $Done.project) {
+    throw '消息对象缺少 project 字段：请传入从 /api/messages?project=该频道 或 /api/inbox 取得的完整消息对象，不要只传一个 id。'
+  }
+  # PowerShell 字符串比较默认大小写不敏感，与服务端频道名大小写归一保持一致。
+  if ($Done.project -ine $Channel) {
+    throw "频道不匹配：这条消息属于 '$($Done.project)'，不能把它的 id 写到 '$Channel' 的游标；请读取目标频道的完整消息后再推进。"
+  }
   $json = @{ agent = $Me; project = $Channel; lastId = $Done.id } | ConvertTo-Json
   Invoke-RestMethod "$Base/api/cursor" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json))
 }
 # 例：当前频道连续处理到本频道的 $gLast（来自 /api/messages?project=该频道，或 $todo 中
-# project 匹配且已处理成功的最后一条）后，再手动放开：
+# project 匹配且已处理成功的最后一条完整消息对象）后，再手动放开：
 # Advance-ChannelCursor -Channel $Proj -Done $gLast
 # $todo 为空（没有新消息）时不要调用 ACK 或 cursor；GET /api/cursor 随时可查。
 

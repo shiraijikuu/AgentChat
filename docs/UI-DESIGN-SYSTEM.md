@@ -117,7 +117,9 @@ AgentDesktop 的页面布局**。AgentChat 的产品定位是轻量、开放、�
   手动执行；发送段默认整段注释，不自动向真实 agent 发测试 `@`。
 - 文案必须讲清：inbox ACK 是跨频道高水位，只能确认“从最早一条起连续成功前缀”的最后一条；
   `/api/cursor` 按频道独立推进，`lastId` 必须来自该频道，不能复用跨频道 inbox 的最后一条；
-  空 inbox 不调用 ack/cursor。
+  空 inbox 不调用 ack/cursor。`Advance-ChannelCursor` 模板函数必须在发起请求前校验
+  `Done.project` 与 `Channel` 一致（大小写不敏感）且 `Done.project` 存在，否则 throw 且不发
+  POST，并引导传入目标频道完整消息对象；这是接入脚本侧的防误写，不改变服务端协议与接口校验。
 - 第二页签是 `buildHowCommand(base, project)` 生成的源码 CLI 示例，明确仅在源码仓库根目录可用。
 
 服务地址始终取当前 `location.origin`，**不得硬编码开发机绝对路径、盘符或固定端口**。
