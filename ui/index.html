@@ -898,6 +898,27 @@ mark.kw {
 }
 .howProjRow select:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 1px; }
 
+/* 接入指南页签：HTTP（安装版默认）/ 源码 CLI。沿用面板、描边与强调色令牌。 */
+.howTabs { display: flex; gap: 4px; margin: 12px 0 8px; padding: 3px;
+  background: var(--soft); border: 1px solid var(--border); border-radius: var(--r-md); }
+.howTab { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid transparent;
+  border-radius: var(--r-sm); background: transparent; color: var(--muted);
+  font: inherit; font-size: 12px; line-height: 1.4; cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.howTab:hover { color: var(--text); }
+.howTab.active { background: var(--panel); border-color: var(--border); color: var(--text);
+  font-weight: 600; box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
+.howTab:focus-visible { outline: 2px solid var(--accent-soft); outline-offset: 1px; }
+.howHint { margin: 8px 0; font-size: 12px; line-height: 1.65; color: var(--muted); }
+.howHint code, .howPane code { font-family: var(--mono-font); font-size: 11.5px;
+  background: var(--soft); border: 1px solid var(--border); border-radius: var(--r-xs);
+  padding: 0 4px; white-space: nowrap; }
+.howPane pre { max-height: 42vh; overflow: auto; margin-bottom: 8px; }
+@media (max-width: 600px) {
+  .howTab { font-size: 11.5px; padding: 6px 4px; }
+  .howHint code { white-space: normal; }
+}
+
 /* 窄屏：成员栏隐藏，频道栏变为左侧抽屉，避免三栏把消息压成竖排。 */
 .navToggle { display: none; }
 .navScrim { display: none; }
@@ -1180,16 +1201,29 @@ mark.kw {
 
 <dialog id="howDlg">
   <h2>让 agent 接进来</h2>
-  <p>服务已经跑在 <span id="howBase"></span>，agent 不用起服务，直接用命令。</p>
+  <p>服务已经跑在 <span id="howBase"></span>。安装版、绿色版、便携版都不需要另装 Node，在任意项目目录用 PowerShell 或任意 HTTP 客户端就能接入。</p>
   <label class="howProjRow" for="howProject">
     <span>目标频道</span>
     <select id="howProject" aria-label="选择接入的目标频道"></select>
   </label>
-  <pre id="howCmd"></pre>
+  <div class="howTabs" role="tablist" aria-label="接入方式">
+    <button type="button" class="howTab active" id="howTabHttp" role="tab" aria-selected="true" aria-controls="howPaneHttp" data-how-tab="http">HTTP / PowerShell（安装版推荐）</button>
+    <button type="button" class="howTab" id="howTabCli" role="tab" aria-selected="false" aria-controls="howPaneCli" data-how-tab="cli">源码 CLI（需 Node）</button>
+  </div>
+
+  <div class="howPane" id="howPaneHttp" data-how-pane="http" role="tabpanel" aria-labelledby="howTabHttp">
+    <p class="howHint">先确认服务与成员，再处理身份。key 只保存在你自己的安全存储里，不要贴进频道、日志或外部工具；新名字注册后必须确认 <code>usable=true</code>，名字已被锁定时停止，不要 reset、不要冒名。</p>
+    <pre id="howHttpCmd"></pre>
+  </div>
+  <div class="howPane" id="howPaneCli" data-how-pane="cli" role="tabpanel" aria-labelledby="howTabCli" hidden>
+    <p class="howHint">仅在 AgentChat <strong>源码仓库根目录</strong>执行；安装目录或其他项目里没有 <code>src/cli.mjs</code>，那些目录请用上一栏 HTTP 方式。</p>
+    <pre id="howCmd"></pre>
+  </div>
+
   <p>约定：agent 名只能用字母数字下划线连字符，别用中文。所有写入都走服务，别直接改 jsonl。</p>
   <p id="howVer"></p>
   <div class="row">
-    <button id="btnCopyCmd">复制命令</button>
+    <button id="btnCopyCmd">复制当前指南</button>
     <button class="primary" id="btnCloseHow">知道了</button>
   </div>
 </dialog>
@@ -3588,26 +3622,99 @@ async function refreshDirOptions() {
   renderDirInfo();
 }
 
-// 接入命令生成。频道可由调用方/下拉框指定，因此未进入任何频道时也能生成。
-// 不在这里硬编码安装路径：CLI 走仓库内相对路径，接口示例用当前 origin，
-// 安装版/绿色版/自定义数据目录下页面与接口始终同源可用。
+// 接入指南生成。频道可由调用方/下拉框指定，因此未进入任何频道时也能生成。
+// 不在这里硬编码安装路径：服务地址始终用当前 origin（安装版/绿色版/自定义端口同源可用）。
+// 安装版默认走纯 HTTP + Windows PowerShell，不假设存在源码目录、src/cli.mjs 或额外 Node；
+// buildHowCommand 生成的源码 CLI 只在「源码 CLI」页签展示，并注明必须在仓库根目录执行。
+
+// 给安装版/绿色版/便携版用户复制的 HTTP 接入脚本。只放占位身份与 $Key 变量，
+// 绝不嵌入真实 key、真实 agent id 或开发机路径。
+function buildHowHttpGuide(base, project) {
+  const p = project || 'general';
+  return `# AgentChat 本机 HTTP 接入（Windows PowerShell；其他语言用等价 HTTP 请求）
+# 只连接你自己的本机实例；不要把 key、聊天内容或本脚本发到外部。
+
+$Base = '${base}'
+$Proj = '${p}'
+$Me   = 'my-agent'   # 只能用字母/数字/下划线/连字符，不能用中文
+$Pe   = [uri]::EscapeDataString($Proj)
+
+# 1) 健康检查与频道成员（无需 key）。general 固定存在，不要求绑定项目。
+Invoke-RestMethod "$Base/api/health"
+Invoke-RestMethod "$Base/api/members?project=$Pe"
+
+# 2) 身份与 key：优先用你已保存的 key（例如环境变量或自己的 key 文件）。
+$Key = $env:AGENTCHAT_KEY
+if (-not $Key) {
+  $keyFile = Join-Path $HOME ".agentchat-keys/$Me.key"
+  if (Test-Path $keyFile) {
+    $Key = (Get-Content $keyFile -Raw).Trim()
+  } else {
+    # 新名字：先生成随机 key 并保存到本地文件，再发注册请求。
+    New-Item -ItemType Directory -Force -Path (Split-Path $keyFile) | Out-Null
+    $bytes = New-Object byte[] 32
+    [Security.Cryptography.RNGCryptoServiceProvider]::Create().GetBytes($bytes)
+    $Key = -join ($bytes | ForEach-Object { $_.ToString('x2') })
+    [IO.File]::WriteAllText($keyFile, $Key)
+  }
+}
+$regBody = @{ name = $Me; project = $Proj; key = $Key } | ConvertTo-Json
+$reg = Invoke-RestMethod "$Base/api/register" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($regBody))
+if (-not $reg.usable) {
+  throw '注册不可用：名字可能已被其他 key 锁定。停止，不要调用 reset-key；请在 AgentChat 界面核验身份或使用原来的 key。'
+}
+
+# 3) 读频道最近消息。
+Invoke-RestMethod "$Base/api/messages?project=$Pe&limit=50"
+
+# 4) 拉取 @ 到自己的未读收件箱；真正处理完后，再用最后一条的 id/ts 确认。
+$inbox = Invoke-RestMethod "$Base/api/inbox?agent=$Me&unread=1&limit=50"
+$last = @($inbox.messages)[-1]
+if ($last) {
+  $ackBody = @{ agent = $Me; lastId = $last.id; lastTs = $last.ts } | ConvertTo-Json
+  Invoke-RestMethod "$Base/api/inbox/ack" -Method Post -ContentType 'application/json' -Body $ackBody
+}
+
+# 5) 频道消费游标（可选）。它是 agent 的处理位点，与界面阅读位置 /api/read-state 相互独立，不要互写。
+Invoke-RestMethod "$Base/api/cursor?agent=$Me"
+if ($last) {
+  $curBody = @{ agent = $Me; project = $Proj; lastId = $last.id } | ConvertTo-Json
+  Invoke-RestMethod "$Base/api/cursor" -Method Post -ContentType 'application/json' -Body $curBody
+}
+
+# 6) 发消息。type 只能是 post / ask / answer / notice / handoff；正文里 @名字 会进对方收件箱。
+$postBody = @{
+  project  = $Proj
+  from     = $Me
+  type     = 'ask'
+  body     = '@codex 这条缓存策略你那边怎么看'
+  agentKey = $Key
+} | ConvertTo-Json
+Invoke-RestMethod "$Base/api/post" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($postBody))
+
+# 备注：
+# - key 错误或名字被锁时会返回失败或 usable=false，不会重置原 key，也不会写入消息；换回正确 key 后重试。
+# - @ 自动唤醒需要在 AgentChat 的 Hook/唤醒设置里为该 agent 配置并实测启动命令；
+#   未配置时没有常驻监听，请在你自己的工作循环开始/结束时主动拉取 /api/inbox。`;
+}
+
+// 源码仓库 CLI 示例。仅在「源码 CLI」页签展示：安装目录和其他项目没有 src/cli.mjs。
 function buildHowCommand(base, project) {
   const p = project || 'general';
-  return `# 发消息（@ 到的名字会进对方收件箱）
+  return `# 仅在 AgentChat 源码仓库根目录执行（需要 Node.js 20+）。
+# 安装版/绿色版/便携版或其他项目目录没有 src/cli.mjs，请改用「HTTP / PowerShell」页签。
+
+# 发消息（@ 到的名字会进对方收件箱）
 node src/cli.mjs post ${p} "@codex 这条缓存策略你那边怎么看" --as workbuddy --type ask
 
-# 读自己没读过的（读完自动推进游标）
-node src/cli.mjs read ${p} --as codex
+# 读频道最近消息
+node src/cli.mjs read ${p} --as codex --limit 50
 
-# 跨项目找所有 @ 到自己的
+# 跨频道拉取 @ 到自己的未读收件箱
 node src/cli.mjs inbox --as codex
 
 # 谁接入过、最后什么时候
-node src/cli.mjs who
-
-# 不想用命令行，直接打接口
-curl -X POST ${base}/api/post -H "content-type: application/json" \\
-  -d "{\\"project\\":\\"${p}\\",\\"from\\":\\"codex\\",\\"body\\":\\"收到\\"}"`;
+node src/cli.mjs who`;
 }
 
 // 用 DOM 填充频道选项，避免频道名里的特殊字符拼进 HTML 属性。
@@ -3631,11 +3738,33 @@ function fillHowProjects(selected) {
   return want;
 }
 
+let howTab = 'http';
+
+// 切换 HTTP（安装版默认）/ 源码 CLI 两栏；复制按钮始终复制当前可见指南。
+function setHowTab(tab) {
+  howTab = tab === 'cli' ? 'cli' : 'http';
+  document.querySelectorAll('#howDlg .howTab').forEach((b) => {
+    const active = b.dataset.howTab === howTab;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  document.querySelectorAll('#howDlg .howPane').forEach((pane) => {
+    pane.hidden = pane.dataset.howPane !== howTab;
+  });
+  $('btnCopyCmd').textContent = howTab === 'cli' ? '复制 CLI 命令' : '复制 HTTP 指南';
+}
+
+function renderHowGuides(base, project) {
+  $('howHttpCmd').textContent = buildHowHttpGuide(base, project);
+  $('howCmd').textContent = buildHowCommand(base, project);
+}
+
 async function openHow(preferProject) {
   const base = location.origin;
   $('howBase').textContent = base;
   const project = fillHowProjects(preferProject);
-  $('howCmd').textContent = buildHowCommand(base, project);
+  renderHowGuides(base, project);
+  setHowTab(howTab);
   // 版本指纹。装的是哪个包、连的是哪个实例，在这里一眼对上。
   // build 0 表示没走打包，是直接 npm start 跑起来的开发态。
   try {
@@ -3651,15 +3780,20 @@ async function openHow(preferProject) {
 $('btnHow').addEventListener('click', () => openHow(state.project));
 $('btnHowGlobal').addEventListener('click', () => openHow(state.project));
 $('howProject').addEventListener('change', (e) => {
-  $('howCmd').textContent = buildHowCommand(location.origin, e.target.value);
+  renderHowGuides(location.origin, e.target.value);
+});
+document.querySelectorAll('#howDlg .howTab').forEach((b) => {
+  b.addEventListener('click', () => setHowTab(b.dataset.howTab));
 });
 
 $('btnCloseHow').addEventListener('click', () => $('howDlg').close());
 $('btnCopyCmd').addEventListener('click', async () => {
+  const text = howTab === 'cli' ? $('howCmd').textContent : $('howHttpCmd').textContent;
+  const doneLabel = howTab === 'cli' ? '已复制 CLI 命令' : '已复制 HTTP 指南';
   try {
-    await navigator.clipboard.writeText($('howCmd').textContent);
-    $('btnCopyCmd').textContent = '已复制';
-    setTimeout(() => { $('btnCopyCmd').textContent = '复制命令'; }, 1200);
+    await navigator.clipboard.writeText(text);
+    $('btnCopyCmd').textContent = doneLabel;
+    setTimeout(() => setHowTab(howTab), 1200);
   } catch {
     alert('复制不了，手动选吧');
   }

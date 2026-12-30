@@ -95,17 +95,29 @@ AgentDesktop 的页面布局**。AgentChat 的产品定位是轻量、开放、�
 
 ## 5. 「接入 Agent」入口
 
-同一套接入逻辑有三个触发点，禁止复制命令生成代码：
+接入弹窗的触发点与生成逻辑保持单一来源，禁止复制多份命令生成代码：
 
 - 频道内顶栏：`#btnHow`（保留原有入口）。
 - 侧栏常驻：`#btnHowGlobal`（未进入频道也可打开）。
-- 空状态主按钮：`#btnHowWelcome`。
+- 空状态使用线性图标与引导，不放置重复的欢迎页接入按钮（`#btnHowWelcome` 已移除，selfcheck 有对应断言）。
 
-三者都调用 `openHow(preferProject)`；弹窗 `#howDlg` 内用 `#howProject` 下拉选择目标频道，
-切换时由 `buildHowCommand(base, project)` 重新生成命令。频道 `<option>` 用 DOM API
+入口都调用 `openHow(preferProject)`；弹窗 `#howDlg` 内用 `#howProject` 下拉选择目标频道，
+切换时由 `renderHowGuides(base, project)` 同时刷新两份文本。频道 `<option>` 用 DOM API
 （`value`/`textContent`）填充，不拼 HTML 字符串，避免频道名特殊字符破坏属性。
-命令中的服务地址用当前 `location.origin`，CLI 示例用仓库相对路径 `node src/cli.mjs`，
-**不得硬编码开发机绝对路径或盘符**。
+
+弹窗分两个页签（`.howTabs`/`.howPane`，`setHowTab` 切换，复制按钮只复制当前页签）：
+
+- 默认页签是 `buildHowHttpGuide(base, project)` 生成的 **HTTP / PowerShell** 指南，
+  面向安装版、绿色版、便携版和任意没有源码、没有额外 Node 的接入目录；覆盖
+  health/members、key 先保存与 `register.usable` 校验、messages/inbox/ack/cursor、
+  post 消息类型与可选 Hook 边界。
+- 第二页签是 `buildHowCommand(base, project)` 生成的源码 CLI 示例，明确仅在源码仓库根目录可用。
+
+服务地址始终取当前 `location.origin`，**不得硬编码开发机绝对路径、盘符或固定端口**。
+示例只能出现占位身份与 `$Key`/环境变量，禁止写入真实密钥、真实 agent id 或本机用户路径；
+必须提示名字被锁时停止而非自动 reset，并区分 agent 收件箱/消费游标（`/api/inbox`、
+`/api/cursor`）与界面阅读位点（`/api/read-state`）。页签与代码区沿用 `--panel`、`--soft`、
+`--border`、`--muted`、`--accent-soft` 等令牌，代码块限高局部滚动，窄屏下页签字号与间距收敛。
 
 ## 6. 非目标与边界
 
