@@ -14,6 +14,8 @@ V1.1.0 最初发布的 Build35 安装包、压缩包和对应 tag 源码按发�
 
 ### 资产更新记录
 
+- 2027-01-01（内部 Build37）：接入指南默认提供安装版 HTTP / PowerShell 流程；默认示例不 ACK、不推进游标、不发消息，手动推进校验消息频道归属。Build37 资产与源码使用 AGPL-3.0-only，独立 tag `V1.1.0-build37` 指向 `9e96fdb`，保留原 Build36 资产及 `V1.1.0` tag 对应的历史记录。
+
 - 2026-12-21（内部 Build36）：修复弹窗内自定义下拉菜单被判定为外部点击、无法滚动或选择的问题；统一频道名大小写解析，兼容 `LifeLink` 与 `lifelink` 的加入、查询、消息、成员、游标和阅读状态迁移。
 - 最初 Build35 资产已由 Build36 同名资产替换；历史 SHA256 保留在本页校验记录和项目验收归档中。
 
@@ -60,7 +62,14 @@ V1.1.0 最初发布的 Build35 安装包、压缩包和对应 tag 源码按发�
 
 ## 安装包校验
 
-当前 V1.1.0 资产为内部 Build36，SHA256：
+当前 V1.1.0 内部 Build37（独立 tag `V1.1.0-build37`），SHA256：
+
+- setup：`75ee2497ba5a1e62088748f9b60f0f61389c48612386d2669b88f0d1b4d265f3`
+- win.zip：`ff8b1627ac9380590df784dfd49c4706099eeb1c8b901d30a77aae889aaed96f`
+- portable：`bb19d5e488cb90ae421774fa7a173d3890e566a9b586188463baac4621685b61`
+- blockmap：`c34005d4affbcc06b3bd5d13d2a9e80afa1553979e621fcb54fa51174b83d2c9`
+
+旧 V1.1.0 Release 内部 Build36 历史 SHA256：
 
 - setup：`4adda94e87d6b864c5f7c6d84974bb23597699d0b53cef677a6f099613deedef`
 - win.zip：`bd49d87b6f4a1a9f66f142dad5dba3f30aea5f6b49c3af11429368e3865a07d2`

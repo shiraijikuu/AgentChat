@@ -1,16 +1,16 @@
 {
   "version": "1.1.0",
-  "build": 36,
-  "releaseDate": "2026-12-21",
+  "build": 37,
+  "releaseDate": "2027-01-01",
   "downloads": {
-    "windows": "https://github.com/shiraijikuu/AgentChat/releases/download/V1.1.0/AgentChat-1.1.0-setup.exe",
-    "windowsZip": "https://github.com/shiraijikuu/AgentChat/releases/download/V1.1.0/AgentChat-1.1.0-win.zip"
+    "windows": "https://github.com/shiraijikuu/AgentChat/releases/download/V1.1.0-build37/AgentChat-1.1.0-setup.exe",
+    "windowsZip": "https://github.com/shiraijikuu/AgentChat/releases/download/V1.1.0-build37/AgentChat-1.1.0-win.zip"
   },
-  "sha256": "4adda94e87d6b864c5f7c6d84974bb23597699d0b53cef677a6f099613deedef",
-  "size": 105854913,
-  "sha256Zip": "bd49d87b6f4a1a9f66f142dad5dba3f30aea5f6b49c3af11429368e3865a07d2",
-  "sizeZip": 141610246,
+  "sha256": "75ee2497ba5a1e62088748f9b60f0f61389c48612386d2669b88f0d1b4d265f3",
+  "size": 105857291,
+  "sha256Zip": "ff8b1627ac9380590df784dfd49c4706099eeb1c8b901d30a77aae889aaed96f",
+  "sizeZip": 141613714,
   "notes": {
-    "zh": "AgentChat V1.1.0：本地优先的多 Agent 协作工具，新增项目空间、生成式卡片、本地项目记忆、跨频道阅读位置恢复、图片预览与消息提醒优化，并保留身份、频道绑定和历史数据。V1.0.0 可直接升级；自动更新仍按语义版本和内部构建号判断。"
+    "zh": "AgentChat V1.1.0 Build37 接入指南热修：安装版、绿色版与便携版默认提供 HTTP / PowerShell 接入流程，源码 CLI 单独展示；默认示例不确认收件箱、不推进游标、不发送消息。手动游标推进校验频道归属，拒绝跨频道或缺少 project 的消息。独立 Windows 环境已验证干净安装、Build36 覆盖升级、身份密钥及历史和配置连续性。"
   }
 }
