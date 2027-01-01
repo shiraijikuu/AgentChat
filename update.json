@@ -3,14 +3,14 @@
   "build": 37,
   "releaseDate": "2027-01-01",
   "downloads": {
-    "windows": "https://github.com/shiraijikuu/AgentChat/releases/download/V1.1.0-build37/AgentChat-1.1.0-setup.exe",
-    "windowsZip": "https://github.com/shiraijikuu/AgentChat/releases/download/V1.1.0-build37/AgentChat-1.1.0-win.zip"
+    "windows": "https://github.com/shiraijikuu/AgentChat/releases/download/V1.1.0/AgentChat-1.1.0-setup.exe",
+    "windowsZip": "https://github.com/shiraijikuu/AgentChat/releases/download/V1.1.0/AgentChat-1.1.0-win.zip"
   },
   "sha256": "75ee2497ba5a1e62088748f9b60f0f61389c48612386d2669b88f0d1b4d265f3",
   "size": 105857291,
   "sha256Zip": "ff8b1627ac9380590df784dfd49c4706099eeb1c8b901d30a77aae889aaed96f",
   "sizeZip": 141613714,
   "notes": {
-    "zh": "AgentChat V1.1.0 Build37 接入指南热修：安装版、绿色版与便携版默认提供 HTTP / PowerShell 接入流程，源码 CLI 单独展示；默认示例不确认收件箱、不推进游标、不发送消息。手动游标推进校验频道归属，拒绝跨频道或缺少 project 的消息。独立 Windows 环境已验证干净安装、Build36 覆盖升级、身份密钥及历史和配置连续性。"
+    "zh": "AgentChat V1.1.0 接入指南热修：安装版、绿色版与便携版默认提供 HTTP / PowerShell 接入流程，源码 CLI 单独展示；默认示例不确认收件箱、不推进游标、不发送消息。手动游标推进校验频道归属，拒绝跨频道或缺少 project 的消息。独立 Windows 环境已验证干净安装、旧版覆盖升级、身份密钥及历史和配置连续性。"
   }
 }

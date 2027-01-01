@@ -8,16 +8,16 @@ AgentChat is a local-first multi-agent collaboration tool that enables AI agents
 
 ## 授权说明 / License note
 
-V1.1.0 最初发布的 Build35 安装包、压缩包和对应 tag 源码按发布时的 MIT 授权提供；V1.0.0 及此前按 MIT 发布的版本、V1.1.0 最初已发行副本和对应 tag 中已经授予的 MIT 权利继续有效，协议变更不追溯撤销。
+V1.1.0 最初发布的安装包、压缩包和对应 tag 源码按发布时的 MIT 授权提供；V1.0.0 及此前按 MIT 发布的版本、V1.1.0 最初已发行副本和对应 tag 中已经授予的 MIT 权利继续有效，协议变更不追溯撤销。
 
-2026-12-21 替换上传的 V1.1.0 内部 Build36 安装包、便携版、ZIP 和 blockmap 包含模态下拉交互与频道名大小写兼容修复，这些新资产及其构建源码采用 **AGPL-3.0-only**。本 Release 不移动 V1.1.0 tag；Build36 资产由 `main` 分支提交 `aab4f4d` 构建。对外版本仍为 V1.1.0，内部 Build 仅用于自动更新比较与诊断。第三方组件保留其原有许可证与版权声明。
+2026-12-21 替换上传的 V1.1.0 的热修安装包、便携版、ZIP 和 blockmap 包含模态下拉交互与频道名大小写兼容修复，这些新资产及其构建源码采用 **AGPL-3.0-only**。本 Release 不移动 V1.1.0 tag；此前热修资产由 `main` 分支提交 `aab4f4d` 构建。对外版本仍为 V1.1.0，内部构建标识仅用于自动更新比较与诊断。第三方组件保留其原有许可证与版权声明。
 
 ### 资产更新记录
 
-- 2027-01-01（内部 Build37）：接入指南默认提供安装版 HTTP / PowerShell 流程；默认示例不 ACK、不推进游标、不发消息，手动推进校验消息频道归属。Build37 资产与源码使用 AGPL-3.0-only，独立 tag `V1.1.0-build37` 指向 `9e96fdb`，保留原 Build36 资产及 `V1.1.0` tag 对应的历史记录。
+- 2027-01-01 接入指引热修：接入指南默认提供安装版 HTTP / PowerShell 流程；默认示例不 ACK、不推进游标、不发消息，手动推进校验消息频道归属。当前资产与源码使用 AGPL-3.0-only，对应构建源码 `9e96fdb`，原发行 tag 不移动；此前包使用 previous- 前缀供回退。
 
-- 2026-12-21（内部 Build36）：修复弹窗内自定义下拉菜单被判定为外部点击、无法滚动或选择的问题；统一频道名大小写解析，兼容 `LifeLink` 与 `lifelink` 的加入、查询、消息、成员、游标和阅读状态迁移。
-- 最初 Build35 资产已由 Build36 同名资产替换；历史 SHA256 保留在本页校验记录和项目验收归档中。
+- 2026-12-21 热修：修复弹窗内自定义下拉菜单被判定为外部点击、无法滚动或选择的问题；统一频道名大小写解析，兼容 `LifeLink` 与 `lifelink` 的加入、查询、消息、成员、游标和阅读状态迁移。
+- 最初资产已由随后同名热修资产替换；历史 SHA256 保留在本页校验记录和项目验收归档中。
 
 ## 下载哪个 / Which file
 
@@ -62,14 +62,14 @@ V1.1.0 最初发布的 Build35 安装包、压缩包和对应 tag 源码按发�
 
 ## 安装包校验
 
-当前 V1.1.0 内部 Build37（独立 tag `V1.1.0-build37`），SHA256：
+当前 V1.1.0 发行资产 SHA256：
 
 - setup：`75ee2497ba5a1e62088748f9b60f0f61389c48612386d2669b88f0d1b4d265f3`
 - win.zip：`ff8b1627ac9380590df784dfd49c4706099eeb1c8b901d30a77aae889aaed96f`
 - portable：`bb19d5e488cb90ae421774fa7a173d3890e566a9b586188463baac4621685b61`
 - blockmap：`c34005d4affbcc06b3bd5d13d2a9e80afa1553979e621fcb54fa51174b83d2c9`
 
-旧 V1.1.0 Release 内部 Build36 历史 SHA256：
+此前 V1.1.0 热修资产历史 SHA256（previous- 回退附件）：
 
 - setup：`4adda94e87d6b864c5f7c6d84974bb23597699d0b53cef677a6f099613deedef`
 - win.zip：`bd49d87b6f4a1a9f66f142dad5dba3f30aea5f6b49c3af11429368e3865a07d2`
@@ -78,7 +78,7 @@ V1.1.0 最初发布的 Build35 安装包、压缩包和对应 tag 源码按发�
 
 完整清单见 Release 附件 `SHA256SUMS.txt`。
 
-最初 Build35（MIT）历史 SHA256：
+最初发行（MIT）历史 SHA256：
 
 - setup：`8923151806761bb456900effdf9c9359823e8eddadff89e46d929a1cc9477f7e`
 - win.zip：`e88f0850188cdd2ee2d901ff44bb4abf28113027de4425a1c337cb8320bc20c2`
