@@ -11,6 +11,7 @@ import { Store, nowIso, MAIN_PROJECT, isValidName, localDateOf, parseMentions } 
 import { Hooks } from './hooks.mjs';
 import { listAgentProjects, agentsRoot } from './agentsDirs.mjs';
 import { ProjectWorkspace } from './project-workspace.mjs';
+import { WorkStatusList } from './work-status-list.mjs';
 import {
   inspectMemoryRoot,
   initializeMemoryRoot,
@@ -22,12 +23,16 @@ import {
   unbindGuideFile,
   GLOBAL_PROMPT_FILE,
 } from './memory-bootstrap.mjs';
-import { readKey, saveKey } from './keys.mjs';
+import { createIdentityAuthority, managementRequired } from './identity-authority.mjs';
 import { tryAcquireLock, writeRuntime, clearRuntime, releaseLock, discover } from './lock.mjs';
 import { DEFAULT_APP_SETTINGS } from '../electron/app-settings.mjs';
 import { resolveDefaultName, readLocalConfig, updateUserConfig } from './paths.mjs';
 import { SearchIndex, dayStartMs, nextDayStartMs } from './search-index.mjs';
 import { ReadStateStore } from './read-state.mjs';
+import { apiBoundary } from './http-boundary.mjs';
+import { exportChannelMarkdown } from './channel-export.mjs';
+import { agentCard } from './agent-card.mjs';
+import { readInstalledMaintenanceCapability } from '../electron/maintenance-args.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const UI_DIR = path.join(HERE, '..', 'ui');
@@ -78,9 +83,12 @@ function readBody(req, limit = 65536) {
       chunks.push(c);
     });
     req.on('end', () => {
-      const raw = Buffer.concat(chunks).toString('utf8');
-      if (!raw) return resolve({});
-      try { resolve(JSON.parse(raw)); } catch { reject(new Error('JSON 解析失败')); }
+      try {
+        const raw = new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks));
+        const body = JSON.parse(raw);
+        if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Error('object required');
+        resolve(body);
+      } catch { reject(new Error('JSON 解析失败')); }
     });
     req.on('error', reject);
   });
@@ -121,6 +129,10 @@ function serveStatic(res, urlPath) {
   res.writeHead(200, {
     'content-type': MIME[path.extname(full)] || 'application/octet-stream',
     'cache-control': 'no-store',
+    ...(path.extname(full).toLowerCase()==='.html'?{
+      'x-frame-options':'DENY',
+      'content-security-policy':"frame-ancestors 'none'; frame-src 'none'; object-src 'none'",
+    }:{}),
   });
   fs.createReadStream(full).pipe(res);
 }
@@ -134,6 +146,21 @@ function listenOnce(port, host) {
       resolve(server);
     });
   });
+}
+
+// Track only observable roster changes, not activity, credentials or read state.
+function rosterSnapshot(store, registry) {
+  const rows = new Map();
+  for (const name of Object.keys(registry).sort()) {
+    const member = registry[name];
+    const projects = new Set([MAIN_PROJECT, ...member.projects.map((p) => store.resolveProjectName(p))]);
+    for (const project of projects) {
+      const items = rows.get(project) || [];
+      items.push([name, member.id, !!member.keyHash]);
+      rows.set(project, items);
+    }
+  }
+  return new Map([...rows].map(([project, members]) => [project, JSON.stringify(members)]));
 }
 
 export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSpan = 12, onLog = () => {}, reuse = true, updater = null, appSettings = null, onAppSettings = null } = {}) {
@@ -187,6 +214,19 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
     ],
   });
 
+  // ProjectQuickPanel is an optional local companion, not a bundled dependency.
+  function quickPanelExecutable() {
+    return process.env.PROJECT_QUICK_PANEL_EXE || localConfig.quickPanelExe
+      || (workspace.quickPanelDir ? path.join(workspace.quickPanelDir,'ProjectQuickPanel.exe') : null);
+  }
+  function quickPanelAvailable() {
+    if (!workspace.quickPanelDir) return false;
+    const exe = quickPanelExecutable();
+    if (!exe) return false;
+    try { return fs.statSync(workspace.quickPanelDir).isDirectory() && fs.statSync(exe).isFile(); }
+    catch { return false; }
+  }
+
   // 老数据没把发言记进成员表，启动时补一次，补完写标记，以后不再扫
   try {
     const bf = store.backfillMembership();
@@ -202,6 +242,12 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
     throw new Error('另一个实例正在启动，稍后再试');
   }
 
+  const workStatusList = new WorkStatusList(store, workspace);
+  const identityAdmin = createIdentityAuthority({ dir, store });
+  const sendIdentity = (res, result) => {
+    const { status, ...body } = result;
+    return sendJson(res, status || 200, body);
+  };
   const clients = new Set();
   const broadcast = (payload) => {
     const data = `data: ${JSON.stringify(payload)}\n\n`;
@@ -210,17 +256,39 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
     }
   };
 
-  const handler = async (req, res) => {
-    const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
-    const p = url.pathname;
+  let roster = rosterSnapshot(store, store.registry());
+  store.onRegistrySaved = (registry) => {
+    const next = rosterSnapshot(store, registry);
+    const projects = [...new Set([...roster.keys(), ...next.keys()])]
+      .filter((project) => roster.get(project) !== next.get(project));
+    roster = next;
+    if (projects.length) broadcast({ kind: 'members', projects });
+  };
 
+  const handler = async (req, res) => {
     try {
+      // Never let an untrusted Host or absolute request-target choose the URL base.
+      if (!req.url?.startsWith('/') || req.url.startsWith('//') || /[\\#]/.test(req.url))
+        return sendJson(res, 400, { error: 'Invalid request target', code: 'TARGET_INVALID' });
+      const url = new URL(req.url, 'http://localhost');
+      const p = url.pathname;
+      if (p === '/api' || p.startsWith('/api/')) {
+        const blocked = apiBoundary(req, host, actualPort);
+        if (blocked) return sendJson(res, blocked.status, { error: 'Local API request rejected', code: blocked.code });
+      }
+      if (p === '/api/agent-card') {
+        if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { error: 'Read-only capability card', code: 'METHOD_FORBIDDEN' }, { allow: 'GET, HEAD' });
+        return sendJson(res, 200, agentCard(APP_VERSION));
+      }
+
       if (p === '/api/health') {
         return sendJson(res, 200, {
           ok: true,
           app: APP,
           version: APP_VERSION,
           build: APP_BUILD,
+          // Strict createOnly/identityId/existingOnly onboarding contract (Phase B).
+          capabilities: { strictOnboarding: 1, taskStatus: 1, ...(readInstalledMaintenanceCapability()?{installedWakeMaintenance: 1}:{}) },
           instanceId: store.instanceId,
           pid: process.pid,
           port: actualPort,
@@ -281,7 +349,7 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
         const id = url.searchParams.get('id') || '';
         const detail = workspace.describeProject(id, store.listProjects());
         if (!detail) return sendJson(res, 404, { error: '项目不存在或尚未发现', code: 'PROJECT_MISSING' });
-        return sendJson(res, 200, { project: detail });
+        return sendJson(res, 200, { project: detail, quickPanelAvailable: quickPanelAvailable() });
       }
 
       if (p === '/api/project-space/file' && req.method === 'GET') {
@@ -419,14 +487,14 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
       if (p === '/api/project-space/open-quick-panel' && req.method === 'POST') {
         const b = await readBody(req);
         try {
+          if (b.launch !== false && !quickPanelAvailable()) {
+            return sendJson(res, 404, { error: '项目面板不可用', code: 'QP_UNAVAILABLE' });
+          }
           const queued = workspace.queueQuickPanelOpen(b.projectId, {
             docPath: b.docPath,
             offset: b.offset,
           });
-          const cfg = readLocalConfig();
-          const executable = process.env.PROJECT_QUICK_PANEL_EXE
-            || cfg.quickPanelExe
-            || queued.executable;
+          const executable = quickPanelExecutable() || queued.executable;
           if (b.launch !== false) {
             if (!fs.existsSync(executable)) {
               return sendJson(res, 404, {
@@ -496,6 +564,7 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
           || (typeof cfg.codeRoot === 'string' ? cfg.codeRoot : '');
         const identity = url.searchParams.get('identity') || '';
         const regenerate = url.searchParams.get('regenerate') === '1';
+        const locale = url.searchParams.get('locale') ?? undefined;
         if (!regenerate) try {
           const saved = readGuideFile(memoryDir, GLOBAL_PROMPT_FILE);
           return sendJson(res, 200, { prompt: saved.content, source: 'file', path: saved.path });
@@ -506,7 +575,7 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
         }
         const baseUrl = `http://${req.headers.host || `${host}:${actualPort}`}`;
         return sendJson(res, 200, {
-          prompt: buildGlobalPrompt({ memoryRoot: memoryDir, workspaceRoot: codeRoot, baseUrl, identity }),
+          prompt: buildGlobalPrompt({ memoryRoot: memoryDir, workspaceRoot: codeRoot, baseUrl, identity, locale }),
           source: 'generated',
         });
       }
@@ -539,6 +608,7 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
       }
 
       if (p === '/api/memory-bootstrap/pick-markdown' && req.method === 'POST') {
+        await readBody(req);
         if (process.platform !== 'win32') {
           return sendJson(res, 501, { error: '当前平台暂不支持系统文件选择器，请手动填写绝对路径。', code: 'PICKER_UNSUPPORTED' });
         }
@@ -637,7 +707,7 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
           workspace.setMemoryRoot(patch.agentsDir);
           try {
             const codeRoot = patch.codeRoot ?? (typeof saved.config.codeRoot === 'string' ? saved.config.codeRoot : '');
-            initialization = initializeMemoryRoot(patch.agentsDir, { workspaceRoot: codeRoot });
+            initialization = initializeMemoryRoot(patch.agentsDir, { workspaceRoot: codeRoot, locale: b.locale });
             const promptPath = path.join(patch.agentsDir, '_agentchat', GLOBAL_PROMPT_FILE);
             if (!fs.existsSync(promptPath)) {
               const baseUrl = `http://${req.headers.host || `${host}:${actualPort}`}`;
@@ -646,6 +716,7 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
                 workspaceRoot: codeRoot,
                 baseUrl,
                 identity: saved.config.defaultName || '',
+                locale: b.locale,
               });
               fs.writeFileSync(promptPath, promptText, 'utf8');
               initialization.created.push(promptPath);
@@ -675,6 +746,7 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
         const rootResult = initializeMemoryRoot(memoryDir, {
           workspaceRoot: codeRoot,
           mergeRootEntry: b.mergeRootEntry === true,
+          locale: b.locale,
         });
 
         // 全局提示词同样是明文文件：首次初始化时落盘，之后以用户编辑过的文件为准，
@@ -688,6 +760,7 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
             workspaceRoot: codeRoot,
             baseUrl,
             identity: initConfig.defaultName || '',
+            locale: b.locale,
           });
           fs.writeFileSync(promptPath, promptText, 'utf8');
           rootResult.created.push(promptPath);
@@ -709,7 +782,7 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
 
         for (const name of projectNames) {
           try {
-            projects.push(initializeProjectMemory(memoryDir, name, { workspaceRoot: codeRoot }));
+            projects.push(initializeProjectMemory(memoryDir, name, { workspaceRoot: codeRoot, locale: b.locale }));
           } catch (e) {
             projects.push({ ok: false, projectName: name, error: e.message });
           }
@@ -762,50 +835,40 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
         return sendJson(res, 200, { ok: true, ...r });
       }
 
-      // 界面的身份 key 存在数据目录里，不放 localStorage。
-      //
-      // localStorage 绑 origin，界面跑在 http://127.0.0.1:端口 上，端口一变就是另一份存储，
-      // 换安装目录 userData 变了也一样。表现就是每次重进都要重新接管名字。
-      // 数据目录固定，key 放这儿就不受端口和安装位置影响，CLI 和界面也共用同一把。
-      //
-      // 明文返回。能访问 127.0.0.1 的人本来就能读这个文件，加密只是骗自己。
+      // Never export an existing plaintext identity key via arbitrary HTTP.
+      // Desktop restoration uses the trusted main-process identity bridge.
       if (p === '/api/key' && req.method === 'GET') {
         const name = url.searchParams.get('name');
         if (!isValidName(name)) return sendJson(res, 400, { error: '名字只能用字母、数字、下划线、连字符' });
-        return sendJson(res, 200, { name, key: readKey(dir, name) });
+        return sendJson(res, 200, identityAdmin.keyInfo(name));
       }
-
       if (p === '/api/key' && req.method === 'POST') {
         const b = await readBody(req);
-        if (!isValidName(b.name)) return sendJson(res, 400, { error: '名字只能用字母、数字、下划线、连字符' });
-        if (!b.key) return sendJson(res, 400, { error: '要传 key' });
-        const saved = saveKey(dir, b.name, b.key);
-        return sendJson(res, 200, { ok: true, name: b.name, saved });
+        return sendIdentity(res, identityAdmin.save(b.name,b.key));
       }
-
-      // 界面最后一次成功绑定的身份名。只存名字，不存 key；key 仍由 .agents 管理。
-      // 用来解决 Electron userData/localStorage 丢失、换端口或复制数据目录后左下角回退默认名。
       if (p === '/api/ui-identity' && req.method === 'GET') {
-        let name = null;
-        try {
-          const raw = JSON.parse(fs.readFileSync(path.join(dir, 'ui-state.json'), 'utf8'));
-          if (isValidName(raw?.name) && store.registry()[raw.name] && readKey(dir, raw.name)) {
-            name = raw.name;
-          }
-        } catch {}
-        return sendJson(res, 200, { name });
+        return sendJson(res, 200, identityAdmin.metadata());
+      }
+      if (p === '/api/ui-identity' && req.method === 'POST') {
+        if (!identityAdmin.owner(req)) return sendIdentity(res, managementRequired());
+        const b = await readBody(req);
+        return sendIdentity(res, identityAdmin.bind(b.name,b.key));
       }
 
-      if (p === '/api/ui-identity' && req.method === 'POST') {
-        const b = await readBody(req);
-        if (!isValidName(b.name)) return sendJson(res, 400, { error: '名字只能用字母、数字、下划线、连字符' });
-        if (!store.registry()[b.name]) return sendJson(res, 404, { error: '身份不存在，不能写入界面绑定' });
-        if (!readKey(dir, b.name)) return sendJson(res, 409, { error: '身份密钥不存在，不能标记为当前界面身份' });
-        const file = path.join(dir, 'ui-state.json');
-        const tmp = `${file}.tmp-${process.pid}`;
-        fs.writeFileSync(tmp, JSON.stringify({ name: b.name, updatedAt: nowIso() }, null, 2), 'utf8');
-        fs.renameSync(tmp, file);
-        return sendJson(res, 200, { ok: true, name: b.name });
+      // Only explicit local owner/native launch can create an ephemeral
+      // browser grant. Exchange is once, same running service and bound ID.
+      if (p === '/api/ui-recovery-grant' && req.method === 'POST') {
+        if (!identityAdmin.owner(req)) return sendIdentity(res,managementRequired());
+        const b=await readBody(req);
+        if (Object.hasOwn(b,'name')) {
+          const bound=identityAdmin.bind(b.name,b.key);
+          if (!bound.ok) return sendIdentity(res,bound);
+        }
+        return sendIdentity(res,identityAdmin.grantBrowser());
+      }
+      if (p === '/api/ui-recovery' && req.method === 'POST') {
+        const b=await readBody(req);
+        return sendIdentity(res,identityAdmin.exchangeBrowser(req,b.grant));
       }
 
       if (p === '/api/who') {
@@ -826,6 +889,25 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
         return sendJson(res, 200, { agents });
       }
 
+      if (p === '/api/channel/export') {
+        if (req.method !== 'POST') return sendJson(res, 405, { error: '请通过频道导出按钮请求' });
+        const b = await readBody(req);
+        let archive;
+        try { archive = exportChannelMarkdown(dir, b.project, b.includeAudit === true ? hooks.audit : null); }
+        catch (e) {
+          if (e.channelExportStatus) return sendJson(res, e.channelExportStatus, { error: e.message, code: e.code });
+          // Do not disclose local filesystem paths on an export error.
+          return sendJson(res, 500, { error: '无法读取频道记录，请稍后重试', code: 'EXPORT_READ_FAILED' });
+        }
+        res.writeHead(200, {
+          'content-type': 'text/markdown; charset=utf-8',
+          'content-disposition': 'attachment; filename="' + archive.name + (b.includeAudit === true ? '-audit.md"' : '-timeline.md"'),
+          'content-length': archive.bytes.length,
+          'cache-control': 'no-store',
+          'x-content-type-options': 'nosniff',
+        });
+        return res.end(archive.bytes);
+      }
       if (p === '/api/messages') {
         const project = store.resolveProjectName(url.searchParams.get('project') || MAIN_PROJECT);
         const messages = store.readMessages(project, {
@@ -1007,6 +1089,21 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
         return sendJson(res, 200, { ok: true, state: cur });
       }
 
+      if (p === '/api/task-status/list') {
+        if (req.method !== 'GET') return sendJson(res,405,{error:'Read-only work list',code:'METHOD_FORBIDDEN'},{allow:'GET'});
+        return sendJson(res,200,workStatusList.read(req,url.searchParams));
+      }
+
+      if (p === '/api/task-status' && req.method === 'GET') {
+        return sendJson(res, 200, {ok:true,...store.taskStatus({project:url.searchParams.get('project'), taskId:url.searchParams.get('taskId'), work:url.searchParams.get('work')})});
+      }
+      if (p === '/api/task-status' && req.method === 'POST') {
+        const b=await readBody(req), id=identityOf(req,b);
+        const result=store.reportTaskStatus({project:b.project,from:id.name,agentKey:id.key,identityId:b.identityId,taskId:b.taskId,work:b.work,state:b.state,revision:b.revision,opId:b.opId,note:b.note,handoffId:b.handoffId});
+        if(!result.deduped){broadcast({kind:'message',project:result.msg.project,msg:result.msg});try{search.upsertMessage(result.msg)}catch{}}
+        return sendJson(res,200,{ok:true,...result});
+      }
+
       if (p === '/api/post' && req.method === 'POST') {
         const b = await readBody(req);
         const id = identityOf(req, b);
@@ -1023,14 +1120,23 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
         // 新消息即时进搜索索引（幂等；失败只影响搜索，不影响发送）。
         if (!deduped) { try { search.upsertMessage(msg); } catch {} }
         // @ 到配了启动命令的人，就把他的会话拉起来。重复提交不重复拉。
+        let wake = null;
         if (!deduped) {
-          try { hooks.fire(msg, store.channelOf(msg.project)); } catch (e) { /* 触发失败不能影响发消息 */ }
+          // Only the server's just-written message and current registry can bind
+          // a whitelisted, unexpired wake capability. Never trust body source.
+          const registry = store.registry();
+          const context = hooks.classifyWake(msg, req.headers['x-agentchat-wake-token'], registry);
+          try { hooks.audit.source(msg,context); } catch {} // Evidence failure never changes post or wake.
+          wake = { source: context.kind, reason: context.reason || null, wakeId: context.wakeId || null, chainId: context.chainId || null, dispatchMeaning: 'spawn-attempt-accepted', started: [], blocked: [] };
+          try { wake.started = hooks.fire(msg, store.channelOf(msg.project), context, registry, wake); }
+          catch { wake.error = 'wake-failed'; /* persisted message stays successful */ }
         }
         // agent 里带 keyHash，不外发。agentKey 只在服务端签发的那一次出现，明文。
         return sendJson(res, 200, {
           ok: true,
           deduped,
           msg,
+          wake,
           agent: agent ? {
             id: agent.id,
             createdAt: agent.createdAt,
@@ -1045,7 +1151,9 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
       if (p === '/api/register' && req.method === 'POST') {
         const b = await readBody(req);
         const id = identityOf(req, b);
-        const r = store.registerAgent(id.name, { project: b.project, key: id.key });
+        if (Object.hasOwn(b, 'createOnly') && typeof b.createOnly !== 'boolean')
+          return sendJson(res, 400, { error: 'createOnly must be boolean' });
+        const r = store.registerAgent(id.name, { project: b.project, key: id.key, createOnly: b.createOnly, identityId: b.identityId });
         return sendJson(res, 200, {
           ok: true,
           created: r.created,
@@ -1065,7 +1173,10 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
       if (p === '/api/reset-key' && req.method === 'POST') {
         const b = await readBody(req);
         const id = identityOf(req, b);
-        const r = store.resetAgentKey(id.name, { by: b.by || 'api' });
+        const owner = identityAdmin.owner(req);
+        if (!owner && !identityAdmin.owns(id.name,id.key)) return sendIdentity(res,managementRequired());
+        if (owner && identityAdmin.localCacheConflict(id.name)) return sendJson(res,409,{error:'存在大小写同名的历史身份，不能安全维护共享缓存。',code:'IDENTITY_CACHE_AMBIGUOUS'});
+        const r = store.resetAgentKey(id.name, { by: owner ? 'local-owner' : 'verified-identity' });
         return sendJson(res, 200, {
           ok: true,
           key: r.key,
@@ -1080,7 +1191,10 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
 
       if (p === '/api/seal' && req.method === 'POST') {
         const b = await readBody(req);
-        const sealed = store.sealUnlockedAgents({ by: b.by || 'api', keys: b.keys || {} });
+        if (!identityAdmin.owner(req)) return sendIdentity(res,managementRequired());
+        if (Object.entries(store.registry()).some(([n,a])=>!a.keyHash&&identityAdmin.localCacheConflict(n)))
+          return sendJson(res,409,{error:'存在大小写同名的未锁历史身份，不能安全批量封存。',code:'IDENTITY_CACHE_AMBIGUOUS'});
+        const sealed = store.sealUnlockedAgents({ by: 'local-owner', keys: b.keys || {} });
         return sendJson(res, 200, {
           ok: true,
           count: sealed.length,
@@ -1091,7 +1205,9 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
       if (p === '/api/forget' && req.method === 'POST') {
         const b = await readBody(req);
         const id = identityOf(req, b);
-        const r = store.forgetAgent(id.name, { by: b.by || 'api' });
+        if (!identityAdmin.owner(req)) return sendIdentity(res,managementRequired());
+        if (identityAdmin.localCacheConflict(id.name)) return sendJson(res,409,{error:'存在大小写同名的历史身份，不能安全移除共享缓存。',code:'IDENTITY_CACHE_AMBIGUOUS'});
+        const r = store.forgetAgent(id.name, { by: 'local-owner' });
         return sendJson(res, 200, { ok: true, ...r });
       }
 
@@ -1106,9 +1222,26 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
         });
       }
 
+      if (p === '/api/invite-candidates' && req.method === 'GET') {
+        const requested = url.searchParams.get('project');
+        if (!isValidName(requested)) return sendJson(res, 400, { code: 'PROJECT_INVALID' });
+        const project = store.resolveProjectName(requested);
+        if (project === MAIN_PROJECT) return sendJson(res, 200, { project, candidates: [] });
+        if (!fs.statSync(store.projectPath(project), { throwIfNoEntry: false })?.isFile())
+          return sendJson(res, 404, { code: 'PROJECT_MISSING' });
+        const joined = new Set(store.membersOf(project).map((member) => member.name));
+        const candidates = Object.entries(store.registry())
+          .filter(([name, agent]) => !!agent.keyHash && !joined.has(name))
+          .map(([name, agent]) => ({ name, id: agent.id }))
+          .sort((a, b) => a.name.localeCompare(b.name));
+        return sendJson(res, 200, { project, candidates });
+      }
+
       if (p === '/api/invite' && req.method === 'POST') {
         const b = await readBody(req);
-        const r = store.inviteToProject(b.project, b.name);
+        if (Object.hasOwn(b, 'existingOnly') && typeof b.existingOnly !== 'boolean')
+          return sendJson(res, 400, { error: 'existingOnly must be boolean' });
+        const r = store.inviteToProject(b.project, b.name, { existingOnly: b.existingOnly, identityId: b.identityId });
         return sendJson(res, 200, { ok: true, ...r });
       }
 
@@ -1132,7 +1265,24 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
           settings: hooks.wakeSettings(),
           channels: store.listProjects().map((c) => ({ name: c.name, note: c.note || '' })),
           agents: hooks.list().map((h) => h.name),
+          runtime: hooks.wakeStatuses(),
+          storage: hooks.wakeStorage(),
         });
+      }
+
+      if (p === '/api/wake-status' && req.method === 'GET') {
+        const project = url.searchParams.get('project');
+        if (!isValidName(project)) return sendJson(res, 400, { error: 'Invalid channel' });
+        return sendJson(res, 200, { ok: true, state: hooks.wakeStatus(store.resolveProjectName(project)) });
+      }
+      if (p === '/api/wake-resume' && req.method === 'POST') {
+        const b = await readBody(req);
+        if (!isValidName(b.project)) return sendJson(res, 400, { error: 'Invalid channel' });
+        const project = store.resolveProjectName(b.project);
+        if (!fs.existsSync(store.projectPath(project))) return sendJson(res, 404, { error: 'Channel missing' });
+        const state=hooks.resumeWake(project);
+        if(state.paused)return sendJson(res,409,{ok:false,error:state.storage.recovery||'Automatic wake remains paused',state});
+        return sendJson(res, 200, { ok: true, state });
       }
 
       if (p === '/api/wake-settings' && req.method === 'POST') {
@@ -1177,6 +1327,7 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
       }
 
       if (p === '/api/update/download' && req.method === 'POST') {
+        await readBody(req);
         if (!updater) return sendJson(res, 400, { error: '这个模式下没有更新能力' });
         try {
           return sendJson(res, 200, await updater.download());
@@ -1186,12 +1337,31 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
       }
 
       if (p === '/api/update/install' && req.method === 'POST') {
+        await readBody(req);
         if (!updater) return sendJson(res, 400, { error: '这个模式下没有更新能力' });
         try {
           return sendJson(res, 200, updater.install());
         } catch (e) {
           return sendJson(res, 400, { error: e.message });
         }
+      }
+
+      if (p === '/api/update/backups' && req.method === 'GET') {
+        if (!updater?.backupList) return sendJson(res,200,{available:false});
+        try { return sendJson(res,200,{available:true,...updater.backupList()}); }
+        catch { return sendJson(res,400,{error:'Backup unavailable'}); }
+      }
+      if (p.startsWith('/api/update/backups/') && req.method === 'POST') {
+        const body=await readBody(req);
+        if (!updater?.backupList) return sendJson(res,400,{error:'Backup unavailable'});
+        try {
+          if(p==='/api/update/backups/create') return sendJson(res,200,updater.backupCreate());
+          if(p==='/api/update/backups/open' && (body.id===undefined || typeof body.id==='string'))
+            return sendJson(res,200,await updater.backupOpen(body.id));
+          if(p==='/api/update/backups/delete' && typeof body.id==='string')
+            return sendJson(res,200,await updater.backupDelete(body.id));
+        } catch { return sendJson(res,400,{error:'Backup action failed'}); }
+        return sendJson(res,400,{error:'Backup action not recognized'});
       }
 
       if (p === '/api/app-settings' && req.method === 'GET') {
@@ -1218,6 +1388,9 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
       return serveStatic(res, p);
     } catch (e) {
       const code = e.code === 'RATE_LIMIT' ? 429
+        : e.code === 'TASK_IDENTITY_REQUIRED' ? 403
+        : e.code === 'TASK_MISSING' ? 404
+        : ['TASK_CONFLICT','TASK_HISTORY_UNAVAILABLE'].includes(e.code) ? 409
         : e.code === 'NAME_TAKEN' ? 409
         : e.code === 'NAME_RESERVED' ? 400
         : e.code === 'PROJECT_EXISTS' ? 409
@@ -1258,13 +1431,23 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
     throw new Error(`端口 ${port} 到 ${port + portSpan - 1} 全被占，起不来`);
   }
 
+  identityAdmin.setBrowserOrigin('http://127.0.0.1:'+actualPort);
+
   // 目录变动兜底：外部工具直接改文件时也能推给前端
   let watchTimer = null;
   let watcher = null;
+  let hasOtherWrite = false;
   try {
-    watcher = fs.watch(dir, () => {
+    watcher = fs.watch(dir, (_event, filename) => {
+      const registryWrite = typeof filename === 'string'
+        && (/^agents\.json(?:\.\d+\.\d+\.tmp)?$/i.test(filename) || filename === '_identity.log');
+      hasOtherWrite ||= !registryWrite;
       clearTimeout(watchTimer);
       watchTimer = setTimeout(() => {
+        const rosterOnly = !hasOtherWrite;
+        hasOtherWrite = false;
+        // Older UIs still see a refresh; newer UIs already have the targeted event.
+        if (rosterOnly) { broadcast({ kind: 'refresh', rosterOnly: true }); return; }
         try { broadcast({ kind: 'refresh', projects: store.listProjects() }); } catch {}
         // 外部工具直接改 JSONL / 导入历史 / 备份恢复：文件监听兜底同步索引。
         try { search.scheduleSync(400); } catch {}
@@ -1288,6 +1471,7 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
   writeRuntime(dir, info);
 
   const close = async () => {
+    identityAdmin.close();
     try { if (watcher) watcher.close(); } catch {}
     clearTimeout(watchTimer);
     try { search.close(); } catch {}
@@ -1300,5 +1484,5 @@ export async function startServer({ dir, port = 7788, host = '127.0.0.1', portSp
 
   onLog(`agent-chat 已启动 http://${host}:${actualPort}`);
   onLog(`数据目录 ${dir}`);
-  return { port: actualPort, host, instanceId: store.instanceId, reused: false, close, store, info };
+  return { port: actualPort, host, instanceId: store.instanceId, reused: false, close, store, info, identityAdmin };
 }

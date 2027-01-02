@@ -15,16 +15,47 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
+import net from 'node:net';
+import { getMessages } from '../ui/i18n.mjs';
 import { fileURLToPath } from 'node:url';
 import { startServer } from '../src/server.mjs';
+import { readManagementKey, OWNER_HEADER } from '../src/identity-authority.mjs';
 import { Store } from '../src/store.mjs';
 import { discover, readRuntime } from '../src/lock.mjs';
 import { takeOverFromSourceServer } from '../electron/takeover.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DIR = path.join(HERE, '.testdata');
-const PORT = 7799;
+const explicitPort = process.env.AGENT_CHAT_SELFCHECK_PORT;
+if(explicitPort !== undefined && (!/^[0-9]{5}$/.test(explicitPort) || Number(explicitPort)<49152 || Number(explicitPort)>65500))
+  throw new Error('AGENT_CHAT_SELFCHECK_PORT must be an isolated high port (49152..65500)');
+const PORT = explicitPort === undefined ? 7799 : Number(explicitPort);
+const explicitPortOptions = explicitPort === undefined ? {} : {portSpan:1};
 const HOST = '127.0.0.1';
+
+// Verify the stable controls/actions and their actual localized labels.
+const localeKeys={"channel.editTitle":["\u9891\u9053\u8bbe\u7f6e","Channel settings","\u30c1\u30e3\u30f3\u30cd\u30eb\u8a2d\u5b9a","\ucc44\ub110 \uc124\uc815"],"channel.deleteMenu":["\u5220\u9664\u9891\u9053","Delete channel","\u30c1\u30e3\u30f3\u30cd\u30eb\u3092\u524a\u9664","\ucc44\ub110 \uc0ad\uc81c"],"image.missingReveal":["\u56fe\u7247\u52a0\u8f7d\u5931\u8d25\uff0c\u70b9\u51fb\u5b9a\u4f4d\u6587\u4ef6","Could not load image; locate file","\u753b\u50cf\u3092\u8aad\u307f\u8fbc\u3081\u307e\u305b\u3093\u3002\u30d5\u30a1\u30a4\u30eb\u3092\u8868\u793a","\uc774\ubbf8\uc9c0\ub97c \ubd88\ub7ec\uc624\uc9c0 \ubabb\ud568, \ud30c\uc77c \ucc3e\uae30"],"image.unavailable":["\u56fe\u7247\u6682\u4e0d\u53ef\u7528","Image unavailable","\u753b\u50cf\u3092\u5229\u7528\u3067\u304d\u307e\u305b\u3093","\uc774\ubbf8\uc9c0 \uc0ac\uc6a9 \ubd88\uac00"],"image.savedOriginal":["\u4fdd\u5b58\u539f\u56fe","Save original image","\u5143\u753b\u50cf\u3092\u4fdd\u5b58","\uc6d0\ubcf8 \uc774\ubbf8\uc9c0 \uc800\uc7a5"],"image.loadFailed":["\u56fe\u7247\u65e0\u6cd5\u52a0\u8f7d\uff0c\u6587\u4ef6\u53ef\u80fd\u5df2\u79fb\u52a8\u3001\u5220\u9664\u6216\u4e0d\u5728\u6388\u6743\u76ee\u5f55\u3002","Could not load the image. The file may have moved, been deleted or be outside the permitted folder.","\u753b\u50cf\u3092\u8aad\u307f\u8fbc\u3081\u307e\u305b\u3093\u3002\u30d5\u30a1\u30a4\u30eb\u304c\u79fb\u52d5\u30fb\u524a\u9664\u3055\u308c\u305f\u304b\u3001\u8a31\u53ef\u30d5\u30a9\u30eb\u30c0\u30fc\u5916\u306b\u3042\u308b\u53ef\u80fd\u6027\u304c\u3042\u308a\u307e\u3059\u3002","\uc774\ubbf8\uc9c0\ub97c \ubd88\ub7ec\uc624\uc9c0 \ubabb\ud588\uc2b5\ub2c8\ub2e4. \ud30c\uc77c\uc774 \uc774\ub3d9, \uc0ad\uc81c\ub418\uc5c8\uac70\ub098 \ud5c8\uc6a9\ub41c \ud3f4\ub354 \ubc16\uc5d0 \uc788\uc744 \uc218 \uc788\uc2b5\ub2c8\ub2e4."],"wake.default":["\u8ddf\u968f\u5168\u5c40","Follow global","\u5168\u4f53\u8a2d\u5b9a\u306b\u5f93\u3046","\uc804\uc5ed \uc124\uc815 \ub530\ub974\uae30"],"wake.off":["\u59cb\u7ec8\u5173\u95ed","Always off","\u5e38\u306b\u30aa\u30d5","\ud56d\uc0c1 \ub044\uae30"],"wake.on":["\u5141\u8bb8\u5524\u9192","Allow wake-up","\u8d77\u52d5\u3092\u8a31\u53ef","\ud638\ucd9c \ud5c8\uc6a9"],"memory.bindingMissing":["\u7ed1\u5b9a\u6587\u4ef6\u7f3a\u5931","Linked file missing","\u95a2\u9023\u30d5\u30a1\u30a4\u30eb\u304c\u898b\u3064\u304b\u308a\u307e\u305b\u3093","\uc5f0\uacb0\ub41c \ud30c\uc77c \uc5c6\uc74c"],"memory.browse":["\u6d4f\u89c8\u2026","Browse\u2026","\u53c2\u7167\u2026","\ucc3e\uc544\ubcf4\uae30\u2026"],"memory.bindFile":["\u7ed1\u5b9a\u5df2\u6709\u6587\u4ef6","Link an existing file","\u65e2\u5b58\u30d5\u30a1\u30a4\u30eb\u3092\u95a2\u9023\u4ed8\u3051","\uae30\uc874 \ud30c\uc77c \uc5f0\uacb0"],"memory.restoreFile":["\u6062\u590d\u4f7f\u7528\u9ed8\u8ba4\u6587\u4ef6","Use default file again","\u65e2\u5b9a\u30d5\u30a1\u30a4\u30eb\u306b\u623b\u3059","\uae30\ubcf8 \ud30c\uc77c\ub85c \ubcf5\uc6d0"]};
+const localeOrder=['zh-Hans','en','ja','ko'];
+function localized(...keys) {
+  return keys.every(key => localeOrder.every((locale,i) => getMessages(locale)[key]===localeKeys[key]?.[i]));
+}
+async function checkExplicitPortRange() {
+  if(explicitPort===undefined)return;
+  const servers=[];
+  try {
+    for(const offset of [0,1,7,20,21]) {
+      const port=PORT+offset,server=net.createServer();
+      await new Promise((resolve,reject)=>{
+        server.once('error',reject);server.listen({port,host:HOST,exclusive:true},resolve);
+      });
+      servers.push(server);
+    }
+  } finally {
+    await Promise.all(servers.map(server=>new Promise(resolve=>server.close(resolve))));
+  }
+  console.log('Isolated selfcheck ports verified vacant: '+[0,1,7,20,21].map(offset=>PORT+offset).join(', '));
+}
+
 
 let pass = 0;
 let fail = 0;
@@ -74,10 +105,11 @@ async function post(body) {
 }
 
 async function main() {
+  await checkExplicitPortRange();
   rmrf(DIR);
   fs.mkdirSync(DIR, { recursive: true });
 
-  const s1 = await startServer({ dir: DIR, port: PORT, host: HOST, onLog: () => {} });
+  const s1 = await startServer({ dir: DIR, port: PORT, host: HOST, onLog: () => {}, ...explicitPortOptions });
   ok('服务起得来', !!s1.port, `port=${s1.port}`);
 
   // ---- 1 并发写 ----
@@ -161,7 +193,7 @@ async function main() {
   const rt = readRuntime(DIR);
   const live = await discover(DIR, HOST);
   ok('能发现活着的实例', !!live && live.instanceId === rt.instanceId);
-  const s2 = await startServer({ dir: DIR, port: PORT + 1, host: HOST, onLog: () => {} });
+  const s2 = await startServer({ dir: DIR, port: PORT + 1, host: HOST, onLog: () => {}, ...explicitPortOptions });
   ok('第二实例直接复用，不新起', s2.reused === true && s2.instanceId === s1.instanceId);
   await s2.close();
   ok('复用实例的 close 不会杀掉真服务', !!(await discover(DIR, HOST)));
@@ -317,7 +349,7 @@ async function main() {
   const reset = await fetch(api('/api/reset-key'), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name: 'locked_agent', by: 'selfcheck' }),
+    body: JSON.stringify({ name: 'locked_agent', key:reg.key, by: 'selfcheck' }),
   }).then((r) => r.json());
   ok('reset 签发新 key', typeof reset.key === 'string' && reset.key !== reg.key);
   const dead = await post({ project: 'ident', from: 'locked_agent', body: '旧 key', agentKey: reg.key });
@@ -332,7 +364,7 @@ async function main() {
   await post({ project: 'ident', from: 'tempname', body: '先建一个', agentKey: crypto.randomBytes(24).toString('hex') });
   const fg = await fetch(api('/api/forget'), {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', [OWNER_HEADER]:readManagementKey(DIR) },
     body: JSON.stringify({ name: 'tempname', by: 'selfcheck' }),
   }).then((r) => r.json());
   ok('forget 删掉条目并回报原 id', fg.ok === true && /^ag_[0-9a-f]{8}$/.test(String(fg.id)));
@@ -918,7 +950,7 @@ async function main() {
   ok('能写进数据目录', putKey.saved === true, JSON.stringify(putKey));
 
   const gotKey = await fetch(api('/api/key?name=uikeyuser')).then((r) => r.json());
-  ok('能原样读回来', gotKey.key === uiKey, JSON.stringify(gotKey));
+  ok('HTTP不导出明文但确认已保存', gotKey.key === null && gotKey.hasKey === true, JSON.stringify(gotKey));
   ok('落的是 .agents 下的文件',
     fs.existsSync(path.join(DIR, '.agents', 'uikeyuser.key')));
 
@@ -930,15 +962,15 @@ async function main() {
 
   const uiUnknown = await fetch(api('/api/ui-identity'), {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', [OWNER_HEADER]:readManagementKey(DIR) },
     body: JSON.stringify({ name: 'no_such_ui_user' }),
   }).then((r) => r.status);
   ok('不能给不存在的身份写界面绑定', uiUnknown === 404, `status=${uiUnknown}`);
 
   const uiSave = await fetch(api('/api/ui-identity'), {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name: 'uikeyuser' }),
+    headers: { 'content-type': 'application/json', [OWNER_HEADER]:readManagementKey(DIR) },
+    body: JSON.stringify({ name: 'uikeyuser', key:uiKey }),
   }).then((r) => r.json());
   ok('能记录当前界面身份名', uiSave.ok === true && uiSave.name === 'uikeyuser', JSON.stringify(uiSave));
 
@@ -946,7 +978,7 @@ async function main() {
   ok('重启后能读回界面身份名', uiAfter.name === 'uikeyuser', JSON.stringify(uiAfter));
 
   // 读回来的 key 拿去发言，应该通
-  const useKey = await post({ project: 'general', from: 'uikeyuser', body: '用数据目录里那把 key', agentKey: gotKey.key });
+  const useKey = await post({ project: 'general', from: 'uikeyuser', body: '用数据目录里那把 key', agentKey: s1.identityAdmin.restore('uikeyuser')?.key });
   ok('读回来的 key 真能用', useKey.status === 200, `status=${useKey.status}`);
 
   // ---- 17 项目清单里的总结份数 ----
@@ -1056,7 +1088,7 @@ async function main() {
     const settingsApiDir = path.join(DIR, 'settings-api-data');
     const settingsApiCtl = settingsMod.createAppSettings({ dir: path.join(DIR, 'settings-api-user') });
     const settingsServer = await startServer({
-      dir: settingsApiDir, port: PORT + 20, host: HOST, reuse: false, onLog: () => {}, appSettings: settingsApiCtl,
+      dir: settingsApiDir, port: PORT + 20, host: HOST, reuse: false, onLog: () => {}, appSettings: settingsApiCtl, ...explicitPortOptions,
     });
     const settingsBase = `http://${HOST}:${settingsServer.port}`;
     const getSettings = await fetch(settingsBase + '/api/app-settings');
@@ -1094,7 +1126,7 @@ async function main() {
     await settingsServer.close();
 
     const bareDir = path.join(DIR, 'bare-settings-api');
-    const bareServer = await startServer({ dir: bareDir, port: PORT + 21, host: HOST, reuse: false, onLog: () => {} });
+    const bareServer = await startServer({ dir: bareDir, port: PORT + 21, host: HOST, reuse: false, onLog: () => {}, ...explicitPortOptions });
     const bareBase = `http://${HOST}:${bareServer.port}`;
     const bareGet = await fetch(bareBase + '/api/app-settings');
     const bareGetJson = await bareGet.json();
@@ -1162,7 +1194,13 @@ async function main() {
   {
     const { checkForUpdate, candidateUrls } = await import('../src/update.mjs');
     const src = { url: 'https://example.invalid/update.json' };
-    const okRes = { ok: true, status: 200, json: async () => ({ version: '1.0.0', build: 99 }) };
+    // 更新完整性为必要条件；仍用同一合成清单与相同网络重试断言。
+    const oldAsset = 'https://github.com/shiraijikuu/AgentChat/releases/download/V1.0.0/';
+    const okRes = { ok: true, status: 200, json: async () => ({
+      version: '1.0.0', build: 99,
+      downloads: { windows: oldAsset + 'AgentChat-1.0.0-setup.exe', windowsZip: oldAsset + 'AgentChat-1.0.0-win.zip' },
+      sha256: 'a'.repeat(64), size: 42, sha256Zip: 'b'.repeat(64), sizeZip: 43,
+    }) };
     const netErr = () => { const e = new Error('fetch failed'); e.cause = { code: 'ECONNRESET' }; return e; };
 
     // 前两次网络错误，第三次成功
@@ -1234,6 +1272,15 @@ async function main() {
     const upDeadline = Date.now() + 15000;
     let up = false;
     while (Date.now() < upDeadline) {
+      if(explicitPort!==undefined){
+        let ownRuntime=null;
+        try{ownRuntime=JSON.parse(fs.readFileSync(path.join(tkDir,'_runtime.json'),'utf8'));}catch{}
+        if(ownRuntime && (ownRuntime.pid!==child.pid || ownRuntime.port!==tkPort)){
+          try{child.kill();}catch{}
+          throw new Error('Isolated takeover fixture did not bind the exact requested port');
+        }
+        if(!ownRuntime){await new Promise(r=>setTimeout(r,100));continue;}
+      }
       try {
         const r = await fetch(`http://${HOST}:${tkPort}/api/health`, { signal: AbortSignal.timeout(300) });
         if (r.ok) { up = true; break; }
@@ -1245,6 +1292,10 @@ async function main() {
     const rt = (() => { try { return JSON.parse(fs.readFileSync(path.join(tkDir, '_runtime.json'), 'utf8')); } catch { return null; } })();
     ok('运行时记录写着 electron: false', rt && rt.electron === false, JSON.stringify(rt && { electron: rt.electron, pid: rt.pid }));
 
+    if(explicitPort!==undefined && (!up || !rt || rt.pid!==child.pid || rt.port!==tkPort)){
+      try{child.kill();}catch{}
+      throw new Error('Refuse takeover of a process other than the isolated child');
+    }
     const aliveBefore = (() => { try { process.kill(rt.pid, 0); return true; } catch { return false; } })();
     const verdict = await takeOverFromSourceServer({ dir: tkDir, port: tkPort });
     const aliveAfter = (() => { try { process.kill(rt.pid, 0); return true; } catch { return false; } })();
@@ -1346,7 +1397,7 @@ async function main() {
     const serverSrc = fs.readFileSync(new URL('../src/server.mjs', import.meta.url), 'utf8');
     const has = (s) => html.includes(s);
 
-    ok('右键菜单提供频道设置并保留删除', has("ctxItem('频道设置'") && has("ctxItem('删除频道'"));
+    ok('右键菜单提供频道设置并保留删除', has("ctxItem('channel.editTitle', '', openChannelSettings)") && has("ctxItem('channel.deleteMenu', 'danger', openDelete)") && has("if (p.name !== 'general')") && has('bindText(b,text)') && has('closeCtx(); fn(t);') && localized('channel.editTitle','channel.deleteMenu'));
     ok('旧改名弹窗与菜单项已移除', !has('id="renDlg"') && !has("ctxItem('改频道名'"));
     ok('设置复用新建频道弹窗并动态标题', has('id="newDlg"') && has('id="projDlgTitle"') && has('openChannelSettings'));
     ok('设置回填名称/关联项目/说明', has('sel.value = bound') && has("$('newNote').value = p.note") && has("$('newName').value = p.name"));
@@ -1368,14 +1419,14 @@ async function main() {
 
     ok('本地图片统一走授权只读接口', serverSrc.includes('/api/local-image') && imageJs.includes('/api/local-image?path='));
     ok('频道、Markdown 与卡片复用图片组件', workbenchJs.includes("from './image-viewer.js'") && workbenchJs.includes('mountMarkdownImages') && cardJs.includes('createImage'));
-    ok('图片支持懒加载、错误占位和原图保存', imageJs.includes('IntersectionObserver') && imageJs.includes('图片暂不可用') && imageJs.includes('保存原图'));
+    ok('图片支持懒加载、错误占位和原图保存', imageJs.includes('IntersectionObserver') && imageJs.includes("img.loading = 'lazy'") && imageJs.includes("img.addEventListener('error'") && imageJs.includes('placeholder.hidden = false') && imageJs.includes("bindText(placeholder,ref.path?'image.missingReveal':'image.unavailable')") && imageJs.includes("viewerImg.addEventListener('error'") && imageJs.includes('data-ui-text="image.loadFailed"') && imageJs.includes('data-ui-text="image.savedOriginal"') && imageJs.includes('save.href = src;') && imageJs.includes("save.setAttribute('download', name)") && localized('image.missingReveal','image.unavailable','image.loadFailed','image.savedOriginal'));
     ok('远离视口后释放解码并保留比例占位', imageJs.includes('RELEASE_DELAY_MS') && imageJs.includes("removeAttribute('src')") && css.includes('--image-ratio'));
     ok('动态可见性 Gate 同时判断页面可见与窗口焦点', imageJs.includes('document.visibilityState') && imageJs.includes('document.hasFocus()') && imageJs.includes("addEventListener('blur'"));
     ok('图片查看器关闭时按捕获节点移除遮罩并释放指针', imageJs.includes('const el = viewerEl') && imageJs.includes('el.remove()') && imageJs.includes('releasePointerCapture') && css.includes('pointer-events:none'));
     ok('桌面图片工具栏避开原生窗口控制区', css.includes('body.desktop .ac-iv-bar'));
     ok('项目概览不再渲染重复 KV 路径列表', workbenchJs.includes('wb-context') && !workbenchJs.includes("class: 'wb-kv'"));
     ok('阅读器、分段 Tab、图片画廊和灯箱样式存在', css.includes('.wb-reader') && css.includes('.wb-tabs') && css.includes('.ac-image-gallery') && css.includes('.ac-image-viewer'));
-    ok('Markdown 图片属性进行引号转义', workbenchJs.includes('const attr = (value)') && workbenchJs.includes('&quot;'));
+    ok('Markdown 图片属性进行引号转义', workbenchJs.includes('function escapeMdAttr(s)') && workbenchJs.includes('&quot;') && workbenchJs.includes('escapeMdAttr(x[2])') && workbenchJs.includes('escapeMdAttr(x[1])'));
   }
 
   // ---- R6：两轮真实体验反馈的回归契约 ----
@@ -1397,7 +1448,7 @@ async function main() {
     ok('项目列表优先展示频道说明而非重复总结文件名', workbenchJs.includes('projectListSubtitle') && workbenchJs.includes('p.note'));
     ok('全局提示词可编辑且初始化落盘、读取优先明文文件', !html.includes('id="memPrompt" class="memPrompt" readonly') && serverSrc.includes('GLOBAL_PROMPT_FILE') && serverSrc.includes("source: 'file'"));
     ok('提示词重新生成不覆盖已保存文件', serverSrc.includes("regenerate") && html.includes('regenerate: true'));
-    ok('唤醒频道具备跟随全局/关闭/允许三态', html.includes("['default', '跟随全局']") && html.includes("['off', '始终关闭']") && html.includes("['on', '允许唤醒']"));
+    ok('唤醒频道具备跟随全局/关闭/允许三态', html.includes("[['default','wake.default'],['off','wake.off'],['on','wake.on']]") && html.includes('opt.value = value;') && html.includes('bindText(opt,label)') && html.includes('wakeChannelValue(enabledMap[ch.name]) === value') && html.includes("if (value === 'on' || value === 'off') channels[select.dataset.channel] = value") && html.includes("fetch('/api/wake-settings', {") && localized('wake.default','wake.off','wake.on'));
     ok('打开目录使用 Electron 原生 shell 并回传真实结果', electronSrc.includes('showItemInFolder') && serverSrc.includes('__AGENTCHAT_NATIVE_SHELL__') && workbenchJs.includes('r.message'));
     ok('QP 外观使用轻量文本契约和文件事件同步',
       serverSrc.includes('/api/project-space/qp-appearance')
@@ -1469,7 +1520,7 @@ async function main() {
     ok('卡片指南提供可复制的旧提示词更新片段', cardGuide.includes('已有全局提示词的更新片段') && cardGuide.includes('不得虚构数据'));
     ok('准则绑定只保存外部引用并支持解绑不删文件', memorySrc.includes('GUIDE_BINDINGS_FILE') && memorySrc.includes('export function bindGuideFile') && memorySrc.includes('deletedFile: false') && memorySrc.includes('绝不删除'));
     ok('准则绑定提供绑定、解绑、系统选择器和配置后自动补缺接口', serverSrc.includes('/api/memory-bootstrap/guide-bind') && serverSrc.includes('/api/memory-bootstrap/guide-unbind') && serverSrc.includes('/api/memory-bootstrap/pick-markdown') && serverSrc.includes('initializeMemoryRoot(patch.agentsDir'));
-    ok('准则设置 UI 展示实际路径、状态、浏览、绑定、解绑和缺失编辑禁用', html.includes('id="memBindingBox"') && html.includes('id="btnPickGuide"') && html.includes('id="btnBindGuide"') && html.includes('id="btnUnbindGuide"') && html.includes('updateGuideSaveState') && html.includes('绑定文件缺失') && html.includes('useBindingKey') && html.includes('Promise.all([loadMemoryGuide(), generateMemoryPrompt()])'));
+    ok('准则设置 UI 展示实际路径、状态、浏览、绑定、解绑和缺失编辑禁用', html.includes('id="memBindingBox"') && html.includes('id="btnPickGuide" data-ui-text="memory.browse"') && html.includes('id="btnBindGuide" data-ui-text="memory.bindFile"') && html.includes('id="btnUnbindGuide" data-ui-text="memory.restoreFile"') && html.includes("$('memBindingPath').value = path;") && html.includes("$('btnRevealGuide').disabled = !exists;") && html.includes("$('btnUnbindGuide').disabled = !bound;") && html.includes("if (bound && !exists)") && html.includes("bindText(state,'memory.bindingMissing')") && html.includes("state.classList.add('bad')") && html.includes('function updateGuideSaveState()') && html.includes('saveBtn.disabled = !hasText && !exists') && html.includes('useBindingKey') && html.includes("fetch('/api/memory-bootstrap/pick-markdown'") && html.includes("postGuideAction('/api/memory-bootstrap/guide-bind'") && html.includes("postGuideAction('/api/memory-bootstrap/guide-unbind'") && html.includes("action: 'reveal'") && html.includes('Promise.all([loadMemoryGuide(), generateMemoryPrompt()])') && localized('memory.bindingMissing','memory.browse','memory.bindFile','memory.restoreFile'));
     ok('全局提示词生成结果包含实际绑定准则路径托管块', memorySrc.includes('实际准则文件路径') && memorySrc.includes('AGENTCHAT-GUIDE-BINDINGS:START') && memorySrc.includes('syncPromptBindingSection'));
     ok('空频道使用线性图标且移除重复的欢迎页接入按钮', html.includes('<svg viewBox="0 0 24 24" fill="none"') && !html.includes('id="btnHowWelcome"') && html.includes('id="btnHowGlobal"'));
     ok('频道次要文字和唤醒频道列表降低视觉重量', html.includes('.proj .n {') && html.includes('opacity: .86') && html.includes('.wakeChannelList {') && html.includes('border-top:') && !html.includes('border: 1px solid var(--border); border-radius: 10px; background: color-mix(in srgb,var(--bg) 72%'));

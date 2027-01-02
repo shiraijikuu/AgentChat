@@ -33,6 +33,26 @@ files:
 # hooks.mjs 里把路径里的 app.asar 换成 app.asar.unpacked，两边要对得上。
 asarUnpack:
   - src/notify-desktop.ps1
+  - src/hook-profile.mjs
+  - src/hook-profile-installed.mjs
+  - src/hook-profile-installed.ps1
+
+# Agent reads the installed guide/template directly without a source checkout.
+extraResources:
+  - from: docs/generative-cards.md
+    to: docs/generative-cards.md
+  - from: docs/agent-wake-profile.md
+    to: wake-profile/agent-wake-profile.md
+  - from: docs/wake-profile.example.json
+    to: wake-profile/wake-profile.example.json
+  - from: docs/TASK-STATUS.md
+    to: docs/TASK-STATUS.md
+  - from: docs/TASK-STATUS.en.md
+    to: docs/TASK-STATUS.en.md
+  - from: docs/TASK-STATUS.ja.md
+    to: docs/TASK-STATUS.ja.md
+  - from: docs/TASK-STATUS.ko.md
+    to: docs/TASK-STATUS.ko.md
 
 win:
   icon: build/icon.ico
@@ -44,9 +64,6 @@ win:
   # 自签证书别用，SmartScreen 照样拦，而且签名那栏会显示成不受信任的名字。
   # 详见 README 的「发布」一节。
   target:
-    - target: nsis
-      arch:
-        - x64
     - target: portable
       arch:
         - x64

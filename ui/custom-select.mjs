@@ -2,6 +2,7 @@
 // 原生 <select> 继续作为值、表单、change 事件和禁用状态的唯一来源；
 // 自定义层只负责显示与键鼠交互，因此既有业务监听器不需要重写。
 import { nextOptionIndex, findTypeAheadIndex } from './custom-select-core.mjs';
+import {t} from './i18n.mjs';
 
 const ENHANCED = 'acSelectEnhanced';
 let openController = null;
@@ -113,7 +114,7 @@ function enhanceSelect(select) {
       const text = clone.textContent.trim();
       if (text) return text;
     }
-    return select.title || '下拉选择';
+    return select.title || t('select.label');
   }
 
   function selectedOption() {

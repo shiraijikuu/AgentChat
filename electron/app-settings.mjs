@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { LOCALE_PREFERENCES, normalizeLocalePreference } from '../ui/i18n.mjs';
 
 const CLOSE_ACTIONS = new Set(['ask', 'tray', 'quit']);
 const MODES = new Set(['system', 'light', 'dark', 'custom']);
@@ -8,6 +9,7 @@ const HEX = /^#[0-9A-F]{6}$/;
 
 export const DEFAULT_APP_SETTINGS = Object.freeze({
   closeAction: 'ask',
+  locale: 'system',
   appearance: Object.freeze({
     mode: 'system',
     accent: '#2563EB',
@@ -42,6 +44,7 @@ export function normalizeAppSettings(raw) {
   const appearance = source.appearance && typeof source.appearance === 'object' ? source.appearance : {};
   const out = {
     closeAction: CLOSE_ACTIONS.has(source.closeAction) ? source.closeAction : DEFAULT_APP_SETTINGS.closeAction,
+    locale: normalizeLocalePreference(source.locale),
     appearance: {
       mode: MODES.has(appearance.mode) ? appearance.mode : DEFAULT_APP_SETTINGS.appearance.mode,
       accent: color(appearance.accent) || DEFAULT_APP_SETTINGS.appearance.accent,
@@ -90,6 +93,10 @@ export function createAppSettings({ dir, onLog = () => {} }) {
       next.closeAction = patch.closeAction;
     }
     if (Object.hasOwn(patch, 'appearance')) next.appearance = validateAppearance(patch.appearance);
+    if (Object.hasOwn(patch, 'locale')) {
+      if (!LOCALE_PREFERENCES.includes(patch.locale)) throw new Error('Invalid UI locale');
+      next.locale = patch.locale;
+    }
 
     fs.mkdirSync(dir, { recursive: true });
     const temp = `${file}.tmp`;

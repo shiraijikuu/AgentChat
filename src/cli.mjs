@@ -16,6 +16,8 @@ import { resolveDataDir, defaultChatDir } from './paths.mjs';
 import { MAIN_PROJECT } from './store.mjs';
 import { readKey as readKeyFrom, saveKey as saveKeyTo, removeKey as removeKeyFrom, keyFile as keyFileOf } from './keys.mjs';
 import { readRuntime, clearRuntime, clearLock } from './lock.mjs';
+import { readManagementKey } from './identity-authority.mjs';
+import { runHookProfileCli } from './hook-profile.mjs';
 
 const argv = process.argv.slice(2);
 const cmd = argv[0] || 'help';
@@ -47,7 +49,7 @@ function positional() {
 
 const json = !!flag('json', false);
 const me = String(flag('as', process.env.AGENT_CHAT_ME || 'cli'));
-const dir = resolveDataDir(defaultChatDir());
+const dir = cmd === 'hook-profile' ? null : resolveDataDir(defaultChatDir());
 
 // 身份 key 存在数据目录下的 .agents/ 里，按名字一个文件。
 // 第一次接入时服务端会返回明文 key，这里存下来，以后每次请求自动带上。
@@ -103,8 +105,10 @@ const HELP = `用法：
   cli.mjs projects
   cli.mjs who
   cli.mjs url
+  cli.mjs ui-link [名字]                        本机一次性恢复浏览器身份（60秒）
   cli.mjs stop                                  停掉后台服务
   cli.mjs hooks                                 看 @ 触发配置
+  cli.mjs hook-profile plan|apply --data-dir <目录> --profile <JSON文件> [--approve <摘要>]
 公共参数：--json 输出原始 JSON
 
 第一次发消息就自动注册并锁定：服务端分配固定 id、签发 key，key 存到
@@ -153,6 +157,7 @@ function printMsg(m, showProject) {  const head = showProject ? `[${m.project}] 
 }
 
 async function main() {
+  if (cmd === 'hook-profile') { process.exitCode = runHookProfileCli(argv.slice(1)); return; }
   if (cmd === 'help' || cmd === '--help' || cmd === '-h') return console.log(HELP);
 
   // stop 必须在起服务之前处理。ensureServer 探测不到服务会顺手拉一个，
@@ -242,7 +247,7 @@ async function main() {
       console.log('');
       console.log('例子：@ 到 dsh 就跑 codex 把它拉起来');
       console.log('  {');
-      console.log('    "dsh": { "run": "codex resume --last", "cwd": "D:/work", "cooldownSec": 60 }');
+      console.log('    "dsh": { "command": "D:/tools/cli.exe", "args": ["resume", "EXACT-SESSION-ID"], "cwd": "D:/work", "cooldownSec": 60 }');
       console.log('  }');
       console.log('');
       console.log('run 走 shell，command + args 不走 shell。能用后者就用后者。');
@@ -376,6 +381,21 @@ async function main() {
     return;
   }
 
+  const localManagement = () => {
+    const k=readManagementKey(dir);
+    if (!k) throw new Error('本机身份维护入口未就绪，请启动支持身份维护的新版本；普通Agent接入不需要此权限。');
+    return k;
+  };
+
+  if (cmd === 'ui-link') {
+    const name=positional()[0];
+    const k=name?readKey(name):null;
+    if(name&&!k)throw new Error('没有保存这位身份的原密钥，请先核验本机身份。');
+    const d=await api.uiRecoveryGrant(localManagement(),name?{name,key:k}:{});
+    console.log(base+'/#identity-restore='+d.grant);
+    return;
+  }
+
   if (cmd === 'seal') {
     // 本地已经存着 key 的名字，把 key 一起报上去，服务端沿用不覆盖。
     // 否则收尾会把正在正常发言的 agent 锁在外面。
@@ -385,7 +405,7 @@ async function main() {
       const k = readKey(name);
       if (k) keys[name] = k;
     }
-    const d = await api.seal(me, keys);
+    const d = await api.seal(me, keys, localManagement());
     if (json) return console.log(JSON.stringify(d, null, 2));
     if (!d.count) return console.log('没有未锁的条目，不用处理');
     console.log(`锁上 ${d.count} 个：`);
@@ -415,7 +435,7 @@ async function main() {
       console.log(`确认就加 --force：node src/cli.mjs forget ${name} --force`);
       return;
     }
-    const d = await api.forget(name, me);
+    const d = await api.forget(name, me, localManagement());
     if (json) return console.log(JSON.stringify(d, null, 2));
     console.log(`${name}（${d.id}）已从注册表删掉，这个名字现在谁都能用。`);
     removeKey(name);
@@ -430,7 +450,7 @@ async function main() {
       console.log(`确认要换就加 --force：node src/cli.mjs reset ${name} --force`);
       return;
     }
-    const d = await api.resetKey(name, me);
+    const d = await api.resetKey(name, me, {managementKey:localManagement()});
     const saved = saveKey(name, d.key);
     if (json) return console.log(JSON.stringify(d, null, 2));
     console.log(`${name} 的 key 已重新签发，id 还是 ${d.agent.id}，第 ${d.agent.resetCount} 次。`);
@@ -592,6 +612,8 @@ async function main() {
 
     if (json) return console.log(JSON.stringify(r, null, 2));
     console.log(`${r.deduped ? '重复提交，已忽略' : '已发'}  ${r.msg.id}`);
+    if (r.wake?.blocked?.some(x => ['chain-limit','channel-paused','capacity','invalid-context'].includes(x.reason)))
+      console.error('消息已保存；本次自动唤醒未执行，查看频道唤醒状态或人工恢复。');
     return;
   }
 

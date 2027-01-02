@@ -59,10 +59,17 @@ function accentExtras(accent, dark) {
   };
 }
 
-export function appearanceToCss(appearance = {}, { systemDark = false } = {}) {
+export function appearanceToCss(appearance = {}, { systemDark = false, locale = 'zh-Hans' } = {}) {
   const mode = ['system', 'light', 'dark', 'custom'].includes(appearance.mode) ? appearance.mode : 'system';
   const accent = hex(appearance.accent, '#2563EB');
-  const fontFamily = FONTS[appearance.font] || FONTS.system;
+  let fontFamily = FONTS[appearance.font] || FONTS.system;
+  const local = locale === 'ja' ? '"Yu Gothic UI", "Yu Gothic", "Meiryo UI", "Meiryo"' : locale === 'ko' ? '"Malgun Gothic"' : '';
+  if (local) {
+    // System follows language-specific glyph forms; explicit font stays first.
+    fontFamily = appearance.font === 'system' || !FONTS[appearance.font]
+      ? `${local}, -apple-system, "Segoe UI", system-ui, sans-serif`
+      : fontFamily.replace(/, sans-serif$/, `, ${local}, sans-serif`);
+  }
 
   if (mode !== 'custom') {
     const theme = mode === 'system' ? (systemDark ? 'dark' : 'light') : mode;

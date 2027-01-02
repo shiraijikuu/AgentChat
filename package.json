@@ -1,6 +1,6 @@
 {
   "name": "agentchat",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "AgentChat is a local-first multi-agent collaboration tool with shared channels, project spaces, generative cards and local project memory.",
   "license": "AGPL-3.0-only",
   "author": "shiraijikuu",
@@ -24,7 +24,7 @@
     "codex",
     "claude-code"
   ],
-  "main": "electron/main.mjs",
+  "main": "electron/bootstrap.mjs",
   "engines": {
     "node": ">=20"
   },
@@ -32,12 +32,17 @@
     "start": "electron .",
     "serve": "node src/standalone.mjs",
     "cli": "node src/cli.mjs",
-    "test": "node test/selfcheck.mjs && node --test test/project-workspace.test.mjs test/wake-policy.test.mjs test/card-protocol.test.mjs test/project-open-http.test.mjs test/memory-bootstrap.test.mjs test/memory-bootstrap-http.test.mjs test/migration.test.mjs test/read-state.test.mjs test/reading-api.test.mjs test/project-name-case.test.mjs test/custom-select-core.test.mjs test/scroll-memory-core.test.mjs",
+    "test": "node test/selfcheck.mjs && node --test test/project-workspace.test.mjs test/wake-policy.test.mjs test/card-protocol.test.mjs test/project-open-http.test.mjs test/memory-bootstrap.test.mjs test/memory-bootstrap-http.test.mjs test/migration.test.mjs test/read-state.test.mjs test/reading-api.test.mjs test/project-name-case.test.mjs test/custom-select-core.test.mjs test/scroll-memory-core.test.mjs test/browser-boundary.test.mjs test/channel-export.test.mjs test/update-chain.test.mjs test/update-backup.test.mjs test/wake-context.test.mjs test/wake-context-http.test.mjs test/wake-state.test.mjs test/wake-persistence-http.test.mjs test/integration-export-wake.test.mjs test/audit-http.test.mjs test/audit.test.mjs test/audit-pause-http.test.mjs test/mcp-r2a1.test.mjs test/mcp-r2a2.test.mjs test/identity-authority.test.mjs test/identity-ui.test.mjs test/integration-mcp-audit-identity.test.mjs test/task-status.test.mjs test/mcp-memory-r6a.test.mjs test/membership-http.test.mjs test/passive-read.test.mjs test/wake-profile.test.mjs test/installed-wake-profile.test.mjs test/default-wake-bootstrap.test.mjs test/work-status-list.test.mjs test/channel-dir-cold.test.mjs test/i18n-stage1.test.mjs test/i18n-stage2.test.mjs test/i18n-stage3.test.mjs test/connect-guide-localization.test.mjs test/memory-localized-ui.test.mjs test/rich-markdown-reader.test.mjs",
     "icon": "powershell -ExecutionPolicy Bypass -File build/make-icon.ps1",
-    "dist": "node scripts/dist.mjs"
+    "dist": "node scripts/dist.mjs",
+    "mcp": "node src/mcp-server.mjs"
   },
   "devDependencies": {
     "electron": "44.4.3",
     "electron-builder": "^25.1.8"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
+    "zod": "4.6.7"
   }
 }

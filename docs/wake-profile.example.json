@@ -1,0 +1,21 @@
+{
+  "schema": "agentchat-wake-profile/1",
+  "name": "your-existing-agent-name",
+  "identityId": "ag_00000000",
+  "command": "C:/PATH/TO/OFFICIAL-CLI.exe",
+  "args": ["resume", "--session=EXACT-TESTED-ID"],
+  "cwd": "D:/PATH/TO/REAL-WORKDIR",
+  "cooldownSec": 60,
+  "session": {
+    "mode": "resume-exact",
+    "id": "EXACT-TESTED-ID",
+    "argumentIndex": 1,
+    "prefix": "--session="
+  },
+  "verification": {
+    "source": "agent-reported",
+    "help": "Replace with the relevant confirmed official help evidence",
+    "version": "Replace with observed installed CLI version",
+    "result": "help-only"
+  }
+}

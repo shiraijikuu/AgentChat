@@ -6,19 +6,26 @@
 // 第二个实例被系统拦掉之后，会把第一个窗口拉到前面再自己退出。
 // 这就是「同一台机器上不会有两个群聊在写同一份数据」的第一道闸。
 
-import { app, BrowserWindow, Menu, Tray, shell, dialog, clipboard, nativeTheme } from 'electron';
+import { app, BrowserWindow, Menu, Tray, shell, dialog, clipboard, nativeTheme, ipcMain } from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
-import { spawn } from 'node:child_process';
+import os from 'node:os';
+import { verifyOwnedInstallation, installOwnershipGuard } from './update-install-safety.mjs';
+import { createUpdateBackups } from './update-backup.mjs';
+import { agentsRoot } from '../src/agentsDirs.mjs';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import { startServer } from '../src/server.mjs';
 import { resolveDataDirEx, isWritableDir, looksLikeChatDir, rememberDataDir } from '../src/paths.mjs';
 import { reconcileChatDirs, shouldReconcile, listLegacyBackups } from '../src/data-migration.mjs';
-import { checkForUpdate, downloadUpdate, readUpdateSource } from '../src/update.mjs';
+import { checkForUpdate, downloadUpdate, readUpdateSource, verifyUpdateFile } from '../src/update.mjs';
 import { createAppSettings } from './app-settings.mjs';
 import { resolveCloseAction } from './window-lifecycle.mjs';
 import { takeOverFromSourceServer } from './takeover.mjs';
+import { installIdentityIpc } from './identity-ipc.mjs';
+import { nativeUi } from './native-ui.mjs';
+import { resolveLocale, translate } from '../ui/i18n.mjs';
 
 // 从终端或更新器接管的管道启动时，父进程可能先关闭输出读端，
 // 此时写日志会收到 EPIPE。只对“管道已关闭”这一外部情况静默降级，
@@ -164,7 +171,7 @@ if (process.env.AGENT_CHAT_SOFTWARE_GL !== '0') {
 //   AGENT_CHAT_UPDATE_URL      覆盖清单地址（本地测试就指这里）
 //   AGENT_CHAT_UPDATE_PREFIX   限制下载域名，不设就只认 github.com
 //   AGENT_CHAT_NO_UPDATE=1     彻底关掉，自检和截图时用
-function createUpdater({ quit = () => app.quit() } = {}) {
+function createUpdater({ quit = () => app.quit(), backups, confirmBackupDelete, openBackupFolder, ownershipCheck } = {}) {
   const sourceFile = path.join(app.getPath('userData'), 'update-source.json');
   // 便携版是自解压的单文件，运行在临时目录里，没法原地替换
   const isPortable = Boolean(process.env.PORTABLE_EXECUTABLE_DIR);
@@ -175,7 +182,7 @@ function createUpdater({ quit = () => app.quit() } = {}) {
   const isGreen = !isPortable && !fs.existsSync(path.join(exeDir, 'Uninstall AgentChat.exe'));
 
   const state = {
-    phase: 'idle', // idle | checking | downloading | ready | error | disabled
+    phase: 'idle', // idle | checking | downloading | ready | installing | error | disabled
     localVersion: app.getVersion(),
     localBuild: buildNumber,
     remote: null,
@@ -190,10 +197,46 @@ function createUpdater({ quit = () => app.quit() } = {}) {
     portable: isPortable,
     green: isGreen,
     packaged: app.isPackaged,
-    canInstall: app.isPackaged && !isPortable,
+    canInstall: app.isPackaged && !isPortable && !isGreen,
   });
 
+  // readiness 是一次成功下载的私有凭证，不来自文件是否存在。任何新的检查或下载都会失效旧凭证，
+  // 旧物理缓存保留，避免误删用户文件；实际安装只能绑定当前清单和本轮校验通过的指定附件。
+  let ready = null;
+  const invalidateReady = () => {
+    ready = null;
+    state.file = '';
+    state.percent = 0;
+  };
+  const busy = () => ['checking', 'downloading', 'installing'].includes(state.phase);
+  const failed = (e) => {
+    invalidateReady();
+    state.phase = 'error';
+    state.message = e.message || String(e);
+  };
+  function currentAsset() {
+    const r = state.remote;
+    const url = isGreen ? r?.zipUrl : r?.downloadUrl;
+    const sha256 = isGreen ? r?.sha256Zip : r?.sha256;
+    const size = isGreen ? r?.sizeZip : r?.size;
+    const ext = isGreen ? 'zip' : 'exe';
+    if (!url || !r || !/^\d+\.\d+\.\d+$/.test(r.version) || !Number.isSafeInteger(r.build) || r.build < 0 ||
+        typeof sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(sha256) ||
+        !Number.isSafeInteger(size) || size < 1) {
+      throw new Error(isGreen ? '没有可校验的绿色版目录包' : '没有可校验的安装包');
+    }
+    return Object.freeze({
+      version: r.version, build: r.build, ext, url, sha256, size, expectMagic: isGreen ? 'PK' : 'MZ',
+      file: path.resolve(updateCacheDir, `AgentChat-${r.version}-build${r.build}-${sha256}.${ext}`),
+    });
+  }
+  const sameAsset = (a, b) => Boolean(a && b && JSON.stringify(a) === JSON.stringify(b));
+
   async function check() {
+    // 一个事务独占更新状态。并行检查不能替换正在下载的清单，重复调用直接读当前状态。
+    if (busy()) return snapshot();
+    invalidateReady();
+    state.remote = null;
     if (process.env.AGENT_CHAT_NO_UPDATE === '1') {
       state.phase = 'disabled';
       state.message = '更新已关闭（AGENT_CHAT_NO_UPDATE=1）';
@@ -204,140 +247,140 @@ function createUpdater({ quit = () => app.quit() } = {}) {
       state.message = '开发态没有更新能力，要测请用打包版';
       return snapshot();
     }
-    const source = readUpdateSource(sourceFile);
-    if (!source) {
-      state.phase = 'disabled';
-      // 正常不会走到这里：readUpdateSource 有内置兜底，永远返回一个地址。
-      // 留着是防以后有人把兜底去掉，那时这里要能说清楚原因。
-      state.message = '更新源读不出来，内置地址也没生效';
-      return snapshot();
-    }
-
     state.phase = 'checking';
     state.message = '';
-    const r = await checkForUpdate({
-      localVersion: state.localVersion,
-      localBuild: state.localBuild,
-      source,
-    });
-    state.checkedAt = new Date().toISOString();
+    try {
+      const source = readUpdateSource(sourceFile);
+      if (!source) {
+        state.phase = 'disabled';
+        state.message = '更新源读不出来，内置地址也没生效';
+        return snapshot();
+      }
+      const r = await checkForUpdate({
+        localVersion: state.localVersion, localBuild: state.localBuild, source,
+      });
+      state.checkedAt = new Date().toISOString();
 
-    if (r.kind === 'newer' || r.kind === 'rebuilt') {
-      state.phase = 'idle';
-      state.remote = r;
-      state.message = r.kind === 'rebuilt'
-        ? `同版本修复包 build ${r.build}`
-        : `新版本 ${r.version} build ${r.build}`;
-    } else if (r.kind === 'latest') {
-      state.phase = 'idle';
-      state.remote = null;
-      state.file = '';
-      state.percent = 0;
-      state.message = '已经是最新';
-    } else if (r.kind === 'disabled') {
-      state.phase = 'disabled';
-      state.message = '更新源不可用';
-    } else {
-      state.phase = 'error';
-      state.message = r.message || '检查失败';
-    }
+      if (r.kind === 'newer' || r.kind === 'rebuilt') {
+        state.phase = 'idle';
+        state.remote = r;
+        state.message = r.kind === 'rebuilt'
+          ? `同版本修复包 build ${r.build}` : `新版本 ${r.version} build ${r.build}`;
+      } else if (r.kind === 'latest') {
+        state.phase = 'idle';
+        state.message = '已经是最新';
+      } else if (r.kind === 'disabled') {
+        state.phase = 'disabled';
+        state.message = '更新源不可用';
+      } else {
+        failed(new Error(r.message || '检查失败'));
+      }
+    } catch (e) { failed(e); }
     return snapshot();
   }
 
   async function download() {
-    if (isPortable) throw new Error('便携版不能自动替换，请下载新包手动换掉');
-    if (state.phase === 'downloading') throw new Error('已经在下载了');
-
-    // 绿色版要整个目录包，安装版要安装程序
-    const url = isGreen ? state.remote?.zipUrl : state.remote?.downloadUrl;
-    if (!url) {
-      throw new Error(isGreen ? '清单里没有绿色版目录包（downloads.windowsZip）' : '清单里没有可信的下载地址');
-    }
-
-    state.phase = 'downloading';
-    state.percent = 0;
-    state.message = '';
-    const ext = isGreen ? 'zip' : 'exe';
-    // 放程序目录下的 cache/updates，不放系统临时目录
-    const dest = path.join(
-      updateCacheDir,
-      `AgentChat-${state.remote.version}-build${state.remote.build}.${ext}`,
-    );
+    if (busy()) throw new Error('已有更新事务正在进行');
+    invalidateReady();
     try {
+      if (process.env.AGENT_CHAT_NO_UPDATE === '1' || !app.isPackaged) throw new Error('更新已关闭或不可用');
+      if (isPortable) throw new Error('便携版不能自动替换，请下载新包手动换掉');
+      const asset = currentAsset();
+      state.phase = 'downloading';
+      state.message = '';
       const r = await downloadUpdate({
-        url,
-        dest,
-        // 绿色版下的是目录包，哈希跟安装包不是同一个，要分开取
-        expectedSha256: isGreen ? state.remote.sha256Zip : state.remote.sha256,
-        expectMagic: isGreen ? 'PK' : 'MZ',
+        url: asset.url, dest: asset.file, expectedSha256: asset.sha256,
+        expectedSize: asset.size, expectMagic: asset.expectMagic,
         onProgress: (p) => { state.percent = p; },
       });
-      state.file = r.file;
+      if (!sameAsset(asset, currentAsset()) || state.phase !== 'downloading' ||
+          path.resolve(r.file) !== asset.file || r.sha256 !== asset.sha256 || r.bytes !== asset.size) {
+        throw new Error('下载结果已不对应当前更新附件');
+      }
+      ready = asset;
+      state.file = asset.file;
       state.percent = 100;
       state.phase = 'ready';
       state.message = '下载完成，可以安装了';
     } catch (e) {
-      state.phase = 'error';
-      state.message = e.message;
+      failed(e);
       throw e;
     }
     return snapshot();
   }
 
   function install() {
-    if (!state.file || !fs.existsSync(state.file)) throw new Error('安装包不在，先下载');
-
-    // 先落一个标记，确认这一步真的执行到了。之前排查过「点了没反应」，
-    // 没有这个文件就说明根本没走到这里。
+    if (busy()) throw new Error('已有更新事务正在进行');
+    let asset, ownership;
     try {
-      fs.mkdirSync(updateCacheDir, { recursive: true });
-      fs.writeFileSync(
-        path.join(updateCacheDir, 'install-called.txt'),
-        `${new Date().toISOString()} file=${state.file} green=${isGreen} dest=${exeDir}\n`,
-        'utf8',
-      );
-    } catch (e) {
-      throw new Error(`写标记失败，缓存目录可能不可写：${e.message}`);
-    }
+      if (process.env.AGENT_CHAT_NO_UPDATE === '1' || !app.isPackaged || isPortable ||
+          state.phase !== 'ready' || !ready || state.file !== ready.file) {
+        throw new Error('没有本轮已校验的安装附件，请重新检查和下载');
+      }
+      asset = currentAsset();
+      if (!sameAsset(ready, asset) || path.dirname(asset.file) !== path.resolve(updateCacheDir) ||
+          fs.realpathSync(path.dirname(asset.file)) !== fs.realpathSync(updateCacheDir)) {
+        throw new Error('安装附件不对应当前更新');
+      }
+      // 调用安装前复验实际缓存文件，不信任下载后保留的状态。
+      verifyUpdateFile({ file: asset.file, expectedSha256: asset.sha256,
+        expectedSize: asset.size, expectMagic: asset.expectMagic });
+      if (isGreen) throw new Error('Green update must use a separate fresh folder');
+      if (!ownershipCheck) throw new Error('Unsafe installation layout; automatic update blocked');
+      ownership = ownershipCheck(asset);
+      if (!backups) throw new Error('Update backup unavailable');
+      backups.create();
+    } catch (e) { failed(e); throw e; }
 
-    // 不能直接动手：自己还占着安装目录里的文件。所以起一个独立进程，
-    // 先睡两秒等我们退干净，再干活，干完把新版拉起来。
-    //
-    // 用 cmd 的 start 而不是 detached + unref：后者起的进程会跟着本进程一起被收走
-    // （实测父进程 exit 后子进程直接没了）。start 起的是独立控制台，活得住。
+    // 锁住一次安装；同一操作不能重复触发下载、检查或安装。
+    invalidateReady();
+    state.remote = null;
+    state.phase = 'installing';
+    state.message = '正在启动安装';
     const exePath = app.getPath('exe');
-    const file = state.file;
+    const file = asset.file;
     const q = (s) => s.replace(/'/g, "''");
     const logFile = path.join(updateCacheDir, 'install.log');
+    try {
+      fs.mkdirSync(updateCacheDir, { recursive: true });
+      fs.writeFileSync(path.join(updateCacheDir, 'install-called.txt'),
+        `${new Date().toISOString()} file=${file} green=${isGreen} dest=${exeDir}\n`, 'utf8');
 
-    const work = isGreen
-      // 绿色版：解压覆盖当前目录，不碰注册表也不装到别处
-      ? `Expand-Archive -LiteralPath '${q(file)}' -DestinationPath '${q(exeDir)}' -Force; Start-Process -FilePath '${q(exePath)}'`
-      // 安装版：静默装，装完再拉起来
-      : `Start-Process -FilePath '${q(file)}' -ArgumentList '/S' -Wait; Start-Process -FilePath '${q(exePath)}'`;
-
-    // 整个过程写一份日志到缓存目录，出问题能查，不静默失败
-    const ps = [
-      `$ErrorActionPreference='Stop'`,
-      `'start ' + (Get-Date -Format o) | Out-File -FilePath '${q(logFile)}' -Encoding utf8`,
-      'Start-Sleep -Seconds 2',
-      `try { ${work}; 'ok' | Out-File -FilePath '${q(logFile)}' -Encoding utf8 -Append }` +
-        ` catch { ('fail: ' + $_.Exception.Message) | Out-File -FilePath '${q(logFile)}' -Encoding utf8 -Append }`,
-    ].join('; ');
-
-    spawn(
-      'cmd.exe',
-      ['/c', 'start', '', 'powershell', '-NoProfile', '-NonInteractive', '-Command', ps],
-      { detached: true, stdio: 'ignore', windowsHide: true },
-    ).unref();
-
-    // 走正常退出流程，让 before-quit 里的 server.close 把锁和运行时文件清掉。
-    // 等三秒再退：短了这次 HTTP 响应发不出去，界面那边会显示成失败，实际却已经在装了。
-    setTimeout(() => quit(), 3000);
+      // 独立子进程仍走原有 NSIS/绿色包路线。等父进程退出后，动手之前再次核验缓存，
+      // 不中途执行有误的文件，也不把 NSIS 非零退出当成安装成功。
+      const guard = [
+        `$f = Get-Item -LiteralPath '${q(file)}' -ErrorAction Stop`,
+        `if ($f.PSIsContainer -or ($f.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $f.Length -ne ${asset.size}) { throw 'update file size or type changed' }`,
+        // 标准.NET在Windows PowerShell的模块路径变化时仍可用；长度、magic与SHA取同一个文件流。
+        `$stream = [IO.File]::Open('${q(file)}',[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::Read); $algo = [Security.Cryptography.SHA256]::Create(); try { if ($stream.Length -ne ${asset.size}) { throw 'update file size changed' }; $magic = [string][char]($stream.ReadByte()) + [string][char]($stream.ReadByte()); if ($magic -cne '${asset.expectMagic}') { throw 'update file type changed' }; $stream.Position = 0; $h = [BitConverter]::ToString($algo.ComputeHash($stream)).Replace('-',''); if ($h -ne '${asset.sha256}') { throw 'update SHA256 changed' } } finally { $algo.Dispose(); $stream.Dispose() }`,
+        ownership.workerGuard,
+      ].join('; ');
+      const work = `$installer = Start-Process -FilePath '${q(file)}' -ArgumentList '/S' -Wait -PassThru; if ($installer.ExitCode -ne 0) { throw ('installer exit ' + $installer.ExitCode) }; Start-Process -FilePath '${q(exePath)}'`;
+      const ps = [
+        `$ErrorActionPreference='Stop'`,
+        `'start ' + (Get-Date -Format o) | Out-File -FilePath '${q(logFile)}' -Encoding utf8`,
+        'Start-Sleep -Seconds 2',
+        `try { if (Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue) { Wait-Process -Id ${process.pid} -Timeout 20 -ErrorAction Stop }; ${guard}; ${work}; 'ok' | Out-File -FilePath '${q(logFile)}' -Encoding utf8 -Append }` +
+          ` catch { ('fail: ' + $_.Exception.Message) | Out-File -FilePath '${q(logFile)}' -Encoding utf8 -Append }`,
+      ].join('; ');
+      // 直接调用 PowerShell；UTF-16LE EncodedCommand 避免路径或脚本文本再经过 cmd 的元字符解释。
+      const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand',
+        Buffer.from(ps, 'utf16le').toString('base64')],
+        { detached: true, stdio: 'ignore', windowsHide: true });
+      child.once?.('error', (e) => { failed(e); });
+      child.unref();
+    } catch (e) { failed(e); throw e; }
+    // 仍让HTTP回应先送达，再走正常退出；spawn失败时不退出。
+    setTimeout(() => { if (state.phase === 'installing') quit(); }, 3000);
     return { ok: true };
   }
 
-  return { snapshot, check, download, install };
+  return { snapshot, check, download, install,
+    backupList: () => ({ location: backups.location(), items: backups.list() }),
+    backupCreate: () => { if(busy()) throw new Error('Update in progress'); return backups.create(); },
+    backupOpen: async (id) => { await openBackupFolder(backups.location(id,true)); return {ok:true}; },
+    backupDelete: async (id) => { if(busy()) throw new Error('Update in progress'); const item=backups.list().find(x=>x.id===id); if(!item) throw new Error('Backup not recognized'); if(!await confirmBackupDelete(item)) return {ok:false,cancelled:true}; if(busy()) throw new Error('Update in progress'); backups.remove(id); return {ok:true}; }
+  };
 }
 
 const gotLock = app.requestSingleInstanceLock();
@@ -351,8 +394,37 @@ if (!gotLock) {
   let updater = null;
   let appSettings = null;
   let tray = null;
+  let menuLocale = null;
+  function nativeSystemLocale() {
+    let languages=[];
+    try { languages=app.getPreferredSystemLanguages(); } catch { /* native API may not be ready */ }
+    if(!languages.length){try{languages=[app.getLocale()];}catch{}}
+    return resolveLocale('system',languages);
+  }
+  function nativeLocale() {
+    return resolveLocale(appSettings?.snapshot().locale || 'system',[nativeSystemLocale()]);
+  }
+  function currentNativeUi() {
+    return nativeUi(nativeLocale(),{openBrowser:()=>{
+      const grant=server?.identityAdmin?.grantBrowser();
+      return shell.openExternal(grant?.ok ? url+'#identity-restore='+grant.grant : url);
+    },copyAddress:()=>clipboard.writeText(url),requestQuit,showWindow});
+  }
+  function refreshLocalizedMenus(force=false) {
+    const locale=nativeLocale();if(!force&&locale===menuLocale)return;
+    const ui=currentNativeUi();Menu.setApplicationMenu(Menu.buildFromTemplate(ui.menu));
+    if(tray)tray.setContextMenu(Menu.buildFromTemplate(ui.tray));
+    menuLocale=locale;
+  }
   let quitRequested = false;
   let closePromptOpen = false;
+  let identityNavigationEpoch = 0;
+  installIdentityIpc({ipcMain, getWindow:()=>win, getUrl:()=>url,
+    getAuthority:()=>server?.identityAdmin, getEpoch:()=>identityNavigationEpoch,
+    confirmRecovery:async (owner,identity)=>{
+      const r=await dialog.showMessageBox(owner,currentNativeUi().recover(identity));
+      return r.response===1;
+    }});
 
   // Windows 任务栏靠这个把窗口和 exe 认成同一个程序，否则图标会变成默认的
   app.setAppUserModelId('cn.codex.agentchat');
@@ -422,7 +494,37 @@ if (!gotLock) {
     // 更新器交给服务，界面上点「更新」走的是 HTTP 接口，跟其它能力一个路子，
     // 不用为了这一个功能加 preload 和 IPC 通道。
     appSettings = createAppSettings({ dir: userDataDir, onLog: log });
-    updater = createUpdater({ quit: requestQuit });
+    const backupHome=process.env.AGENT_CHAT_HOME || os.homedir();
+    const backups=createUpdateBackups({root:path.join(backupHome,'.agentchat-backups'),dataDir:dir,
+      memoryRoot:agentsRoot(dir),version:app.getVersion(),protectedDirs:[exeDir,userDataDir,updateCacheDir],
+      configs:[
+        {label:'user',file:path.join(backupHome,'.agentchat','config.json')},
+        {label:'installation',file:path.join(exeDir,'agentchat.local.json')},
+        {label:'desktop',file:path.join(userDataDir,'app-settings.json')},
+        {label:'update',file:path.join(userDataDir,'update-source.json')}
+      ]});
+    updater = createUpdater({ quit: requestQuit, backups,
+      ownershipCheck: (asset)=>{
+        const underTarget=p=>{const rel=path.relative(exeDir,path.resolve(p));return !rel||(!path.isAbsolute(rel)&&rel!=='..'&&!rel.startsWith('..'+path.sep));};
+        if([dir,userDataDir,agentsRoot(dir)].some(underTarget))throw new Error('Unsafe installation layout; automatic update blocked');
+        const inventory=verifyOwnedInstallation(exeDir);
+        const workerGuard=installOwnershipGuard(exeDir,inventory,asset.expectMagic==='PK'?asset.file:null);
+        if(asset.expectMagic==='PK'){
+          const probe=spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from("$ErrorActionPreference='Stop';"+workerGuard,'utf16le').toString('base64')],{windowsHide:true,stdio:'ignore'});
+          if(probe.status!==0)throw new Error('Unsafe installation layout; automatic update blocked');
+        }
+        return {workerGuard};
+      },
+      openBackupFolder: async (folder)=>{const err=await shell.openPath(folder);if(err)throw new Error('Backup folder could not be opened');},
+      confirmBackupDelete: async (item)=>{
+        const locale=nativeLocale(), tr=(key)=>translate(locale,key);
+        const result=await dialog.showMessageBox({
+          type:'warning',title:tr('backup.delete'),message:tr('backup.confirmDelete'),
+          detail:item.date+' | '+item.version,buttons:[tr('common.cancel'),tr('backup.delete')],
+          defaultId:0,cancelId:0,noLink:true
+        });return result.response===1;
+      }
+    });
 
     server = await startServer({
       dir,
@@ -433,9 +535,10 @@ if (!gotLock) {
       updater,
       appSettings,
       // 设置一改就把新的外观推给标题栏，不用重启窗口
-      onAppSettings: (next) => applyTitleBarTheme(next?.appearance),
+      onAppSettings: (next) => { applyTitleBarTheme(next?.appearance); if(app.isReady())refreshLocalizedMenus(); },
     });
     url = `http://127.0.0.1:${server.port}/`;
+    if(server.reused&&!server.identityAdmin)log('当前复用另一运行实例；本进程不具备新版本桌面身份恢复权限。请在原运行实例完成维护或重启到当前版本。');
     log(`界面地址 ${url}`);
     return url;
   }
@@ -485,9 +588,20 @@ if (!gotLock) {
         nodeIntegration: false,
         sandbox: true,
         spellcheck: false,
+        preload: path.join(HERE,'identity-preload.cjs'),
+        additionalArguments: ['--agentchat-system-locale='+nativeSystemLocale()],
       },
     });
 
+    win.webContents.on('did-start-navigation', () => {
+      // Any document navigation invalidates a pending native confirmation.
+      identityNavigationEpoch++;
+    });
+    win.webContents.on('will-navigate',(e,target)=>{
+      if(target===url)return;
+      e.preventDefault();
+      if(/^https?:\/\//i.test(target))shell.openExternal(target).catch(()=>{});
+    });
     win.loadURL(url);
     applyTitleBarTheme(appSettings?.snapshot().appearance);
 
@@ -515,17 +629,7 @@ if (!gotLock) {
       closePromptOpen = true;
       try {
         const canHide = !!tray;
-        const buttons = canHide ? ['最小化到托盘', '退出应用', '取消'] : ['退出应用', '取消'];
-        const result = await dialog.showMessageBox(win, {
-          type: 'question',
-          title: '关闭 AgentChat',
-          message: '关闭窗口时要怎么做？',
-          detail: canHide ? '最小化到托盘后，本地服务和 agent 通知会继续运行。' : '托盘当前不可用，只能退出或取消。',
-          buttons,
-          defaultId: 0,
-          cancelId: buttons.length - 1,
-          noLink: true,
-        });
+        const result = await dialog.showMessageBox(win,currentNativeUi().close(canHide));
         if (canHide && result.response === 0) win?.hide();
         else if ((canHide && result.response === 1) || (!canHide && result.response === 0)) requestQuit();
       } finally {
@@ -548,7 +652,8 @@ if (!gotLock) {
     ]);
 
     win.webContents.setWindowOpenHandler(({ url: target }) => {
-      if (target.startsWith('http://127.0.0.1')) return { action: 'allow' };
+      // Do not create an Electron child with an opener into the privileged
+      // desktop renderer. Local web links still open in the system browser.
 
       if (target.startsWith('file:')) {
         try {
@@ -591,40 +696,14 @@ if (!gotLock) {
       });
     }
 
-    const menu = Menu.buildFromTemplate([
-      {
-        label: '文件',
-        submenu: [
-          { label: '在浏览器打开', click: () => shell.openExternal(url) },
-          { label: '复制接口地址', click: () => clipboard.writeText(url) },
-          { type: 'separator' },
-          { label: '退出', click: requestQuit },
-        ],
-      },
-      {
-        label: '查看',
-        submenu: [
-          { role: 'reload', label: '重新载入' },
-          { role: 'toggleDevTools', label: '开发者工具' },
-          { type: 'separator' },
-          { role: 'resetZoom', label: '实际大小' },
-          { role: 'zoomIn', label: '放大' },
-          { role: 'zoomOut', label: '缩小' },
-        ],
-      },
-    ]);
-    Menu.setApplicationMenu(menu);
+    refreshLocalizedMenus(true);
   }
 
   function createTray() {
     try {
       tray = new Tray(path.join(HERE, 'icon.ico'));
       tray.setToolTip('AgentChat');
-      tray.setContextMenu(Menu.buildFromTemplate([
-        { label: '打开 AgentChat', click: showWindow },
-        { type: 'separator' },
-        { label: '退出应用', click: requestQuit },
-      ]));
+      tray.setContextMenu(Menu.buildFromTemplate(currentNativeUi().tray));
       tray.on('double-click', showWindow);
     } catch (e) {
       tray = null;
@@ -640,11 +719,12 @@ if (!gotLock) {
     } catch (e) {
       let dir = chatFallback;
       try { dir = resolveDataDirEx(chatFallback).dir; } catch { /* 显式目录不可创建时保留兜底路径用于提示 */ }
-      dialog.showErrorBox('群聊服务起不来', `${e.message}\n\n数据目录：${dir}\n\n常见原因：7788 到 7799 都被别的程序占了，或者数据目录没有写权限。`);
+      const error=currentNativeUi().startup(e.message,dir);dialog.showErrorBox(error.title,error.detail);
       requestQuit();
     }
 
     app.on('activate', () => {
+      refreshLocalizedMenus();
       showWindow();
     });
 

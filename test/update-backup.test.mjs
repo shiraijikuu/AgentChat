@@ -1,0 +1,144 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+test('backup API takes independent verified snapshot and requires recognized ID for deletion', async()=>{
+ const mod=await import('../electron/update-backup.mjs').catch(()=>({}));
+ assert.equal(typeof mod.createUpdateBackups,'function');
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'ac-backup-fixture-'));
+ const data=path.join(base,'data'), root=path.join(base,'safe'), memory=path.join(base,'AGENTS'), conf=path.join(base,'config.json');
+ for(const dir of [data,memory,path.join(memory,'project')])fs.mkdirSync(dir,{recursive:true});
+ fs.writeFileSync(path.join(data,'channels.json'),JSON.stringify({test:{dir:'project'}}));
+ fs.writeFileSync(path.join(data,'test.jsonl'),'history');
+ fs.writeFileSync(path.join(data,'agents.json'),'private-key-test');
+ fs.writeFileSync(path.join(memory,'project','notes.md'),'original memory');
+ fs.writeFileSync(conf,'configuration');
+ const b=mod.createUpdateBackups({root,dataDir:data,memoryRoot:memory,configs:[{label:'home',file:conf}],version:'1.1.0'});
+ const result=b.create();
+ assert.equal(result.version,'1.1.0');
+ assert.equal(b.list().length,1);
+ assert.equal(fs.readFileSync(path.join(root,result.id,'data','test.jsonl'),'utf8'),'history');
+ assert.equal(fs.readFileSync(path.join(root,result.id,'memory','project','notes.md'),'utf8'),'original memory');
+ assert.throws(()=>b.remove('../data'));
+ assert.ok(fs.existsSync(data));
+ assert.equal(b.remove(result.id),true);
+ assert.equal(b.list().length,0);
+});
+test('tampered backup, unknown folder and unrelated content cannot be deleted',async()=>{
+ const {createUpdateBackups}=await import('../electron/update-backup.mjs');
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'ac-backup-tamper-'));const dataDir=path.join(base,'data'),root=path.join(base,'backups');
+ fs.mkdirSync(dataDir);fs.writeFileSync(path.join(dataDir,'records.jsonl'),'real');
+ const b=createUpdateBackups({root,dataDir,version:'1.1.0'});
+ const first=b.create(),folder=b.location(first.id);
+ fs.writeFileSync(path.join(folder,'data','records.jsonl'),'tampered');
+ assert.throws(()=>b.remove(first.id));assert.ok(fs.existsSync(folder));
+ const second=b.create(),dir=b.location(second.id);fs.mkdirSync(path.join(dir,'data','cache'));
+ fs.writeFileSync(path.join(dir,'data','cache','user.txt'),'unrelated');
+ assert.throws(()=>b.remove(second.id));assert.ok(fs.existsSync(path.join(dir,'data','cache','user.txt')));
+ fs.mkdirSync(path.join(root,'unowned'));assert.throws(()=>b.remove('unowned'));
+ assert.equal(fs.readFileSync(path.join(dataDir,'records.jsonl'),'utf8'),'real');
+});
+test('safe root cannot overlap installation or data; linked memory supports Unicode project name',async()=>{
+ const {createUpdateBackups}=await import('../electron/update-backup.mjs');
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'ac-backup-scope-')),dataDir=path.join(base,'data'),root=path.join(base,'safe'),memoryRoot=path.join(base,'memory'),name='项目甲';
+ fs.mkdirSync(dataDir);fs.mkdirSync(path.join(memoryRoot,name),{recursive:true});fs.mkdirSync(path.join(memoryRoot,'other'));
+ fs.writeFileSync(path.join(dataDir,'channels.json'),JSON.stringify({one:{dir:name}}));
+ fs.writeFileSync(path.join(memoryRoot,name,'notes.md'),'linked');
+ fs.writeFileSync(path.join(memoryRoot,'other','secret.md'),'unlinked');
+ const b=createUpdateBackups({root,dataDir,memoryRoot,version:'1.1.0'});
+ const result=b.create();
+ assert.equal(fs.readFileSync(path.join(root,result.id,'memory',name,'notes.md'),'utf8'),'linked');
+ assert.ok(!fs.existsSync(path.join(root,result.id,'memory','other')));
+ assert.throws(()=>createUpdateBackups({root:path.join(dataDir,'backups'),dataDir,version:'1'}).create());
+ assert.ok(!fs.existsSync(path.join(dataDir,'backups')));
+});
+test('reparse-point source causes failure without creating recognized backup',async()=>{
+ const {createUpdateBackups}=await import('../electron/update-backup.mjs');
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'ac-backup-link-')),dataDir=path.join(base,'data'),root=path.join(base,'safe'),other=path.join(base,'outside');
+ fs.mkdirSync(dataDir);fs.mkdirSync(other);fs.writeFileSync(path.join(other,'keep'),'outside');
+ fs.symlinkSync(other,path.join(dataDir,'linked'),process.platform==='win32'?'junction':'dir');
+ const b=createUpdateBackups({root,dataDir,version:'1'});
+ assert.throws(()=>b.create());assert.equal(b.list().length,0);assert.equal(fs.readFileSync(path.join(other,'keep'),'utf8'),'outside');
+});
+test('install ownership preflight refuses missing manifest, modified owned file and unknown additions',async()=>{
+ const mod=await import('../electron/update-install-safety.mjs').catch(()=>({}));
+ assert.equal(typeof mod.verifyOwnedInstallation,'function');
+ const crypto=await import('node:crypto');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'ac-owned-'));
+ const file=path.join(root,'AgentChat.exe'), marker=path.join(root,'.agentchat-owned.json');
+ fs.writeFileSync(file,'original');
+ assert.throws(()=>mod.verifyOwnedInstallation(root));
+ fs.writeFileSync(marker,JSON.stringify({format:1,files:[{path:'AgentChat.exe',sha256:crypto.createHash('sha256').update('original').digest('hex')}]}));
+ assert.equal(mod.verifyOwnedInstallation(root).files.length,1);
+ fs.writeFileSync(path.join(root,'unrelated.txt'),'keep');
+ assert.throws(()=>mod.verifyOwnedInstallation(root));
+ fs.unlinkSync(path.join(root,'unrelated.txt'));fs.writeFileSync(file,'changed');
+ assert.throws(()=>mod.verifyOwnedInstallation(root));
+ assert.equal(fs.readFileSync(file,'utf8'),'changed');
+});
+test('actual Windows worker guard detects modification after preflight',async t=>{
+ if(process.platform!=='win32')return t.skip('Windows guard');
+ const {verifyOwnedInstallation,installOwnershipGuard}=await import('../electron/update-install-safety.mjs');
+ const {spawnSync}=await import('node:child_process'),{createHash}=await import('node:crypto');
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),"ac-real-worker O'Brien-"));
+ fs.mkdirSync(path.join(root,'resources'));
+ fs.writeFileSync(path.join(root,'resources','app.asar'),'owned');
+ fs.writeFileSync(path.join(root,'.agentchat-owned.json'),JSON.stringify({format:1,files:[{path:'resources/app.asar',sha256:createHash('sha256').update('owned').digest('hex')}]}));
+ const guard=installOwnershipGuard(root,verifyOwnedInstallation(root));
+ const run=()=>spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from("$ErrorActionPreference='Stop';"+guard,'utf16le').toString('base64')],{windowsHide:true,encoding:'utf8'});
+ const ok=run();assert.equal(ok.status,0,ok.stderr);
+ fs.writeFileSync(path.join(root,'resources','app.asar'),'user modification');
+ const blocked=run();assert.notEqual(blocked.status,0);
+ assert.equal(fs.readFileSync(path.join(root,'resources','app.asar'),'utf8'),'user modification');
+});
+test('actual ZIP worker refuses escaping or user data entries, accepts safe synthetic package',async t=>{
+ if(process.platform!=='win32')return t.skip('Windows guard');
+ const {verifyOwnedInstallation,installOwnershipGuard}=await import('../electron/update-install-safety.mjs');
+ const {spawnSync}=await import('node:child_process'),{createHash}=await import('node:crypto');
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'ac-zip-owned-')),root=path.join(base,'app');
+ fs.mkdirSync(root);fs.writeFileSync(path.join(root,'AgentChat.exe'),'owned');
+ fs.writeFileSync(path.join(root,'.agentchat-owned.json'),JSON.stringify({format:1,files:[{path:'AgentChat.exe',sha256:createHash('sha256').update('owned').digest('hex')}]}));
+ const run=script=>spawnSync('powershell.exe',['-NoProfile','-NonInteractive','-EncodedCommand',Buffer.from("$ErrorActionPreference='Stop';"+script,'utf16le').toString('base64')],{windowsHide:true,encoding:'utf8'});
+ const q=s=>s.replaceAll("'","''");
+ for(const [i,entry] of ['AgentChat.exe','../escape.txt','data/chat.jsonl'].entries()){
+  const zip=path.join(base,i+'.zip');
+  const made=run("Add-Type -AssemblyName System.IO.Compression;Add-Type -AssemblyName System.IO.Compression.FileSystem;$z=[IO.Compression.ZipFile]::Open('"+q(zip)+"',[IO.Compression.ZipArchiveMode]::Create);try{$m=$z.CreateEntry('.agentchat-owned.json');$w=New-Object IO.StreamWriter($m.Open());$w.Write((Get-Content -LiteralPath '"+q(path.join(root,".agentchat-owned.json"))+"' -Raw -Encoding UTF8));$w.Dispose();$e=$z.CreateEntry('"+entry+"');$w=New-Object IO.StreamWriter($e.Open());$w.Write('owned');$w.Dispose()}finally{$z.Dispose()}");
+  assert.equal(made.status,0,made.stderr);
+  const checked=run(installOwnershipGuard(root,verifyOwnedInstallation(root),zip));
+  if(i===0)assert.equal(checked.status,0,checked.stderr);else assert.notEqual(checked.status,0);
+ }
+ assert.ok(!fs.existsSync(path.join(base,'escape.txt')));
+});
+test('recognized project memory skips synthetic and unrelated folders with explicit exclusion receipt',async()=>{
+ const {createUpdateBackups}=await import('../electron/update-backup.mjs');
+ const {GUIDE_BINDINGS_FILE}=await import('../src/memory-bootstrap.mjs');
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'ac-memory-scope-')),dataDir=path.join(base,'chat'),memoryRoot=path.join(base,'AGENTS'),root=path.join(base,'backup');
+ const project=path.join(memoryRoot,'project'),good=path.join(project,'日记'),synthetic=path.join(project,'交接','synthetic'),other=path.join(project,'artwork'),guides=path.join(memoryRoot,'_agentchat');
+ for(const dir of [dataDir,good,path.dirname(synthetic),other,guides])fs.mkdirSync(dir,{recursive:true});
+ const external=path.join(base,'selected.md');fs.writeFileSync(external,'explicit guide');
+ fs.writeFileSync(path.join(guides,GUIDE_BINDINGS_FILE),JSON.stringify({version:1,bindings:{summaryGuide:{path:external}}}));
+ fs.writeFileSync(path.join(good,'entry.md'),'memory');fs.writeFileSync(path.join(other,'irrelevant.md'),'not project memory');
+ fs.symlinkSync(other,synthetic,process.platform==='win32'?'junction':'dir');
+ const b=createUpdateBackups({root,dataDir,memoryRoot,version:'1.1.0'}),r=b.create(),folder=b.location(r.id);
+ assert.equal(fs.readFileSync(path.join(folder,'memory','project','日记','entry.md'),'utf8'),'memory');
+ assert.equal(fs.readFileSync(path.join(folder,'memory','_linked-guides','summaryGuide','selected.md'),'utf8'),'explicit guide');
+ assert.ok(!fs.existsSync(path.join(folder,'memory','project','artwork')));
+ assert.ok(!fs.existsSync(path.join(folder,'memory','project','交接','synthetic')));
+ const manifest=JSON.parse(fs.readFileSync(path.join(folder,'manifest.json'),'utf8'));
+ assert.ok(manifest.exclusions.includes('memory/project/artwork'));assert.ok(manifest.exclusions.includes('memory/project/交接/synthetic'));
+ assert.throws(()=>createUpdateBackups({root:path.join(memoryRoot,'backup'),dataDir,memoryRoot,version:'1'}).create());
+});
+test('hardlinks and Windows reserved manifest segments never permit deletion',async()=>{
+ const {createUpdateBackups}=await import('../electron/update-backup.mjs');
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'ac-link-reserved-')),dataDir=path.join(base,'data'),root=path.join(base,'backup');fs.mkdirSync(dataDir);
+ const original=path.join(dataDir,'ok.jsonl');fs.writeFileSync(original,'one');
+ const b=createUpdateBackups({root,dataDir,version:'1'});
+ const h=path.join(base,'linked');fs.linkSync(original,h);assert.throws(()=>b.create());fs.unlinkSync(h);
+ for(const segment of ['CON','NUL.md','file.','file ','COM1.txt','LPT².txt','x:y']){
+  const r=b.create(),folder=b.location(r.id),mp=path.join(folder,'manifest.json'),m=JSON.parse(fs.readFileSync(mp,'utf8'));
+  m.files[0].rel='data/'+segment;fs.writeFileSync(mp,JSON.stringify(m));assert.throws(()=>b.remove(r.id));assert.ok(fs.existsSync(folder));
+ }
+ const r=b.create(),folder=b.location(r.id),backupFile=path.join(folder,'data','ok.jsonl');fs.linkSync(backupFile,h);
+ assert.throws(()=>b.remove(r.id));assert.equal(fs.readFileSync(h,'utf8'),'one');assert.equal(fs.readFileSync(original,'utf8'),'one');
+});

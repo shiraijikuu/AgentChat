@@ -107,25 +107,13 @@ AgentDesktop 的页面布局**。AgentChat 的产品定位是轻量、开放、�
 
 弹窗分两个页签（`.howTabs`/`.howPane`，`setHowTab` 切换，复制按钮只复制当前页签）：
 
-- 默认页签是 `buildHowHttpGuide(base, project)` 生成的 **HTTP / PowerShell** 指南，
-  面向安装版、绿色版、便携版和任意没有源码、没有额外 Node 的接入目录；覆盖
-  health/members、key 先保存与 `register.usable` 校验、messages/inbox 只读查看、
-  显式 ack/cursor 手动段、按需 post 示例与可选 Hook 边界。
-- 指南分三段，保证用户复制整段默认脚本时**零消费副作用**：第 1 段只读（注册仅创建/校验身份），
-  不调用 `/api/inbox/ack`、不 POST `/api/cursor`、不 POST `/api/post`；ACK 与频道游标只能通过
-  `Confirm-InboxPrefix`、`Advance-ChannelCursor` 这类带必填校验的函数或注释示例，在业务处理成功后
-  手动执行；发送段默认整段注释，不自动向真实 agent 发测试 `@`。
-- 文案必须讲清：inbox ACK 是跨频道高水位，只能确认“从最早一条起连续成功前缀”的最后一条；
-  `/api/cursor` 按频道独立推进，`lastId` 必须来自该频道，不能复用跨频道 inbox 的最后一条；
-  空 inbox 不调用 ack/cursor。`Advance-ChannelCursor` 模板函数必须在发起请求前校验
-  `Done.project` 与 `Channel` 一致（大小写不敏感）且 `Done.project` 存在，否则 throw 且不发
-  POST，并引导传入目标频道完整消息对象；这是接入脚本侧的防误写，不改变服务端协议与接口校验。
-- 第二页签是 `buildHowCommand(base, project)` 生成的源码 CLI 示例，明确仅在源码仓库根目录可用。
+- 默认页签 `buildHowHttpGuide(base, project)` 面向安装版、绿色版、便携版及其他工程；不依赖源码或额外 Node。两个页签共享 `buildGuidePreflight`：先用实际 origin 检查 health/port/instanceId、projects、who、members，发现结果只展示必要字段。
+- 用户确认已存在的 Agent 名、原 ID、实例 ID 后，重新验证精确频道和成员身份才阅读。发现段不注册、不生成/覆盖 key、不发消息、不 ACK、不推进游标。仅名称/ID 核对不是 key 所有权证明；已有身份丢钥时停止。
+- 继续保留手动 `Confirm-InboxPrefix` 与 `Advance-ChannelCursor`，只定义不调用，实际操作前重新核对目标实例与身份；ACK 只对最早连续已完成前缀，不传播未处理状态，游标只接受当前频道的完整已处理消息，缺项目/错频道不发请求。发送示例注释，需真实需求和原钥，默认无测试 @。
+- 第二页签仅源码根目录，明确 Node.js 20+、现有数据目录与运行实例；read 使用 `--all`，inbox 使用 `--nomark`。CLI 无服务可能自动拉起，不能接受则走 HTTP。
+- 当前已发布入口仅 HTTP / CLI；不把普通应用 EXE 宣称 stdio MCP，也不展示未验证打包客户端的候选入口。
 
-服务地址始终取当前 `location.origin`，**不得硬编码开发机绝对路径、盘符或固定端口**。
-示例只能出现占位身份与 `$Key`/环境变量，禁止写入真实密钥、真实 agent id 或本机用户路径；
-必须提示名字被锁时停止而非自动 reset，并区分 agent 收件箱/消费游标（`/api/inbox`、
-`/api/cursor`）与界面阅读位点（`/api/read-state`）。页签与代码区沿用 `--panel`、`--soft`、
+服务地址取当前 `location.origin`，不得硬编码开发机路径或固定端口；指南只连接本机环回、拒绝重定向。公开版本与实例 ID 供核对，不展示内部构件编号。示例只使用变量与占位身份，禁止嵌入真实 key、真实 ID 或用户路径。区分 Agent 收件箱/消费游标与界面阅读位点。页签与代码区沿用 `--panel`、`--soft`、
 `--border`、`--muted`、`--accent-soft` 等令牌，代码块限高局部滚动，窄屏下页签字号与间距收敛。
 
 ## 6. 非目标与边界

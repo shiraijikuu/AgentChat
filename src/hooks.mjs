@@ -13,7 +13,7 @@
 // 配置长这样：
 // {
 //   "desktopNotify": ["doubao", "qoder", "workbuddy", "dsh"],
-//   "dsh":   { "run": "codex resume --last", "cwd": "D:/work", "cooldownSec": 60 },
+//   "dsh":   { "command": "D:/tools/cli.exe", "args": ["resume","EXACT-SESSION-ID"], "cwd": "D:/work", "cooldownSec": 60 },
 //   "doubao": { "command": "node", "args": ["D:/tools/wake.mjs"], "cooldownSec": 120 }
 // }
 //
@@ -28,6 +28,9 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { nowIso } from './store.mjs';
+import { WakeContext } from './wake-context.mjs';
+import { WakeAudit } from './wake-audit.mjs';
+import { managedWakeIssue } from './hook-profile.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // 打包之后这里是 app.asar 里面的虚拟路径，PowerShell 读不到，所以要指向解包出去的那份。
@@ -118,6 +121,8 @@ export class Hooks {
     // 频道 -> 最近一分钟内由系统补 @ / 自动回复触发的唤醒时间。
     // 只限制自动消息，用户显式 @ 与既有单 Agent 冷却/运行锁不受此预算影响。
     this.autoWakeEvents = new Map();
+    this.audit = new WakeAudit(dir);
+    this.wakeContext = new WakeContext({file:path.join(dir,'wake-state.json')});
     // 名字 -> { child, at }。冷却只能防连发，防不了「这一轮跑得比冷却久」。
     // 两个进程同时读同一个 inbox 会重复回复，比不回复更糟，所以拉起前先看这个。
     this.running = new Map();
@@ -179,8 +184,9 @@ export class Hooks {
   _isRunning(name) {
     const live = this.running.get(name);
     if (!live) return false;
-    if (live.child.exitCode !== null) return false;
-    return Date.now() - live.at < STALE_RUN_MS;
+    if (live.child.exitCode !== null || (live.child.signalCode != null)) return false;
+    // An observed live managed CLI can run longer than the legacy stale-record allowance.
+    return live.profile === true || Date.now() - live.at < STALE_RUN_MS;
   }
 
   list() {
@@ -227,7 +233,7 @@ export class Hooks {
     return raw.wake;
   }
 
-  _autoBudgetAllows(msg, channel, wake) {
+  _autoBudgetAllows(msg, channel, wake, charge = false) {
     const guard = wake.loopGuard;
     if (!guard || guard.enabled === false) return true;
     const key = String(channel?.name || msg?.project || '_');
@@ -239,7 +245,7 @@ export class Hooks {
       this._log(`${key} 自动唤醒超过每分钟 ${guard.maxPerMinute} 次，跳过 ${msg.id}`);
       return false;
     }
-    recent.push(now);
+    if (charge) recent.push(now);
     this.autoWakeEvents.set(key, recent);
     return true;
   }
@@ -297,58 +303,88 @@ export class Hooks {
    * channel 是这条消息所在频道的元数据（绑了哪个项目、说明）。被拉起的会话
    * 光看正文不知道 qqbot 是干什么的，所以一起塞进载荷里。
    */
-  fire(msg, channel = null) {
+  classifyWake(msg, token, registry) { return this.wakeContext.classify(msg, token, registry); }
+  wakeStatus(project) { return this.wakeContext.status(project); }
+  wakeStatuses() { return this.wakeContext.statuses(); }
+  wakeStorage() { return this.wakeContext.storage(); }
+  resumeWake(project) {
+    const state = this.wakeContext.resume(project);
+    this._log(`R9 resume ${project} result=${state.paused?'blocked':'available'} storage=${state.storage.state} (local operator action; no replay)`);
+    return state;
+  }
+
+  fire(msg, channel = null, context = { kind: 'unknown' }, registry = {}, receipt = null) {
     const mentions = Array.isArray(msg.mentions) ? msg.mentions : [];
-    if (!mentions.length) return [];
+    const started = [];
+    const skip = (name, reason) => { if (receipt) receipt.blocked.push({ name, reason }); };
+    if (context.kind === 'invalid-context') {
+      if (mentions.length) this._log(`R9 invalid context ${msg.id}; ${context.reason || 'unknown-token'}; no wake`);
+      for (const name of mentions) skip(name, 'invalid-context');
+      return started;
+    }
+    if (!mentions.length) return started;
     const cfg = this.config();
-    if (!autoAllWakeEnabled(msg, channel, cfg)) return [];
+    if (!autoAllWakeEnabled(msg, channel, cfg)) return started;
     const notify = this._notifyList(cfg);
     const wake = normalizeWakeSettings(cfg.wake);
-    const automatic = msg.autoAll === true || msg.autoReply === true;
-    let autoBudgetChecked = false;
-    const started = [];
+    const verified = context.kind === 'verified-wake';
+    const legacyAuto = !verified && (msg.autoAll === true || msg.autoReply === true);
+    const automatic = verified || legacyAuto;
+    let rootChain = null;
+
     for (const name of mentions) {
       if (name === msg.from) continue;
-
       const h = cfg[name];
+      if (h && typeof h==='object' && Object.hasOwn(h,'wakeProfile') && h.enabled!==false) {
+        const issue=managedWakeIssue(h,Object.hasOwn(registry,name)?registry[name]:null);
+        if(issue){skip(name,issue);this._log('Managed wake '+issue+' '+name);continue;}
+      }
       const willNotify = notify === 'all' || (Array.isArray(notify) && notify.includes(name));
       const willSpawn = h && typeof h === 'object' && !Array.isArray(h) && h.enabled !== false
         && (h.run || h.command);
       if (!willNotify && !willSpawn) continue;
-
-      // 自动补 @ / 自动回复可能在多个 Agent 间形成回环。按频道做每分钟预算；
-      // 放在第一个有通知或启动动作的目标前，避免空 mention 累计事件。
-      if (automatic && !autoBudgetChecked) {
-        autoBudgetChecked = true;
-        if (!this._autoBudgetAllows(msg, channel, wake)) return started;
-      }
-
-      // 通知和拉起是两条独立的线：能拉起来的（dsh）也会弹一条，让人知道发生了什么；
-      // 只想要拉起不要通知，就把这个名字从 desktopNotify 里去掉。
-      if (willNotify) this._notify(name, msg, channel);
-      if (!willSpawn) continue;
-
-      const cooldown = this._cooldownOf(h) * 1000;
-      const prev = this.last.get(name) || 0;
-      if (Date.now() - prev < cooldown) {
-        this._log(`${name} 冷却中，跳过 ${msg.id}`);
+      if (automatic && this.wakeContext.status(msg.project).paused) { skip(name,this.wakeContext.fault?'state-unavailable':'channel-paused'); continue; }
+      // Notifications are not process dispatches and never issue a capability.
+      if (willNotify && !automatic) this._notify(name,msg,channel);
+      if (!willSpawn) {
+        if(willNotify && automatic) this._notify(name,msg,channel);
         continue;
       }
-      // 上一轮还没跑完就不拉。这时候不动 last，等它真结束了下一轮照常触发。
-      if (this._isRunning(name)) {
-        this._log(`${name} 上一轮还没结束，跳过 ${msg.id}`);
-        continue;
-      }
+      const cooldown = this._cooldownOf(h)*1000, prev = this.last.get(name)||0;
+      if (Date.now()-prev < cooldown) { this._log(`${name} 冷却中，跳过 ${msg.id}`); skip(name,'cooldown'); continue; }
+      if (this._isRunning(name)) { this._log(`${name} 上一轮还没结束，跳过 ${msg.id}`); skip(name,'running'); continue; }
+
+      const decision = this.wakeContext.check(msg,name,context,automatic);
+      if (!decision.allowed) { skip(name,decision.reason); this._log(`R9 ${decision.reason} ${msg.project} ${msg.id} -> ${name}`); continue; }
+      if (legacyAuto && !this._autoBudgetAllows(msg,channel,wake)) { skip(name,'legacy-frequency'); continue; }
+      // A root message starts one chain shared by all actually eligible targets.
+      const agent = Object.hasOwn(registry,name) ? registry[name] : null;
+      if (!verified && agent?.keyHash && !rootChain) rootChain = this.wakeContext.newRoot(msg.project);
+      let cap = this.wakeContext.mint(msg,name,agent,verified ? context.chainId : rootChain);
+      if (verified && agent?.keyHash && !cap) { skip(name,this.wakeContext.fault?'state-unavailable':'capacity'); continue; }
+      const reservation=this.wakeContext.reserve(decision.seenKey,context,automatic);
+      if(!reservation.allowed){this.wakeContext.revoke(cap);this._log(`R9 automatic dispatch blocked: state unavailable ${msg.project} ${msg.id}`);skip(name,'state-unavailable');continue}
+      if(reservation.storageFault){this.wakeContext.revoke(cap);cap=null}
+      if (willNotify && automatic) this._notify(name,msg,channel);
       this.last.set(name, Date.now());
-      if (this._spawn(name, h, msg, channel)) started.push(name);
+      let ok=false;
+      try { ok=this._spawn(name,h,msg,channel,cap,agent); }
+      finally { if(!ok){this.wakeContext.revoke(cap);this.wakeContext.rollback(context,reservation)} }
+      if (ok) {
+        if (legacyAuto) this._autoBudgetAllows(msg,channel,wake,true);
+        started.push(name);
+        this._log(`R9 dispatch ${msg.project} ${msg.id} -> ${name} source=${context.kind} wake_id=${cap?.wakeId || '-'} chain_id=${cap?.chainId || '-'}`);
+      } else skip(name,'spawn-failed');
     }
     return started;
   }
 
-  _spawn(name, hook, msg, channel = null) {
+  _spawn(name, hook, msg, channel = null, cap = null, agent = null) {
     const payload = {
       name,
       msgId: msg.id,
+      wakeId: cap?.wakeId || null,
+      chainId: cap?.chainId || null,
       project: msg.project,
       // 这个频道绑了什么项目、在做什么。没有就是 null。
       channel: channel || null,
@@ -397,6 +433,14 @@ export class Hooks {
       AGENT_CHAT_FILES_UNVERIFIED: (!Array.isArray(msg.files) || cands.length) ? '1' : '',
       AGENT_CHAT_MENTION_ALL: msg.mentionsAll ? '1' : '',
     };
+    delete env.AGENT_CHAT_WAKE_TOKEN;
+    delete env.AGENT_CHAT_WAKE_ID;
+    delete env.AGENT_CHAT_CHAIN_ID;
+    if (cap) {
+      env.AGENT_CHAT_WAKE_TOKEN = cap.token;
+      env.AGENT_CHAT_WAKE_ID = cap.wakeId;
+      env.AGENT_CHAT_CHAIN_ID = cap.chainId;
+    }
     // filesMeta.source 是 null 说明版本不认识，files 也一定是 null（成对不变量）。
     if (filesMeta && filesMeta.source === null) {
       env.AGENT_CHAT_FILES_UNVERIFIED = '1';
@@ -422,6 +466,8 @@ export class Hooks {
     }
 
     let child;
+    let audit=()=>{};
+    try{audit=this.audit.begin(msg,name,agent,cap)}catch{}
     try {
       if (hook.command) {
         const args = Array.isArray(hook.args) ? hook.args.map(String) : [];
@@ -432,6 +478,7 @@ export class Hooks {
       }
     } catch (e) {
       this._log(`${name} 启动失败：${e.message}`);
+      audit('spawn-error');
       if (outFd !== null) { try { fs.closeSync(outFd); } catch {} }
       return false;
     }
@@ -440,19 +487,26 @@ export class Hooks {
       const cur = this.running.get(name);
       if (cur && cur.child === child) this.running.delete(name);
     };
+    audit('accepted');
+    child.on('spawn',()=>audit('spawn-observed'));
     child.on('error', (e) => {
+      audit('spawn-error');
       this._log(`${name} 启动失败：${e.message}`);
+      this.wakeContext.revoke(cap);
+      if(cap)this._log(`R9 wake_id=${cap.wakeId} revoked=spawn-error`);
       clearRunning();
     });
     // 子进程结束把文件关掉。detached 之后不一定还收得到事件，关不掉也没关系，
     // 进程退出时操作系统会收。
-    child.on('close', (code) => {
+    child.on('close', (code,signal) => {
+      audit('close-observed',code,signal);
       if (outFd !== null) { try { fs.closeSync(outFd); } catch {} }
       if (code !== 0) this._log(`${name} 退出码 ${code}，输出在 _hook-out/${msg.id}-${name}.log`);
+      if(cap)this._log(`R9 wake_id=${cap.wakeId} child-close (not task completion; bounded lease)`);
       clearRunning();
     });
     child.unref();
-    this.running.set(name, { child, at: Date.now() });
+    this.running.set(name, { child, at: Date.now(), ...(Object.hasOwn(hook,'wakeProfile')?{profile:true}:{}) });
     this._log(`${name} 已拉起（${msg.id} @ ${msg.project}，来自 ${msg.from}）`);
     return true;
   }

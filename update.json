@@ -1,16 +1,17 @@
 {
-  "version": "1.1.0",
-  "build": 37,
-  "releaseDate": "2027-01-01",
+  "version": "1.2.0",
+  "build": 38,
+  "releaseDate": "2027-01-02",
   "downloads": {
-    "windows": "https://github.com/shiraijikuu/AgentChat/releases/download/V1.1.0/AgentChat-1.1.0-setup.exe",
-    "windowsZip": "https://github.com/shiraijikuu/AgentChat/releases/download/V1.1.0/AgentChat-1.1.0-win.zip"
+    "windows": "https://github.com/shiraijikuu/AgentChat/releases/download/V1.2.0/AgentChat-1.2.0-setup.exe",
+    "windowsZip": "https://github.com/shiraijikuu/AgentChat/releases/download/V1.2.0/AgentChat-1.2.0-win.zip"
   },
-  "sha256": "75ee2497ba5a1e62088748f9b60f0f61389c48612386d2669b88f0d1b4d265f3",
-  "size": 105857291,
-  "sha256Zip": "ff8b1627ac9380590df784dfd49c4706099eeb1c8b901d30a77aae889aaed96f",
-  "sizeZip": 141613714,
+  "sha256": "836693a090d7a5437de783833e834d3268b165508c82d9af362a181e8f83c34d",
+  "size": 124444265,
+  "sha256Zip": "4637577f196f9cdf6d7ca3956479139e06e01624b78b5c0e7c63cb90f7e5968a",
+  "sizeZip": 156754411,
   "notes": {
-    "zh": "AgentChat V1.1.0 接入指南热修：安装版、绿色版与便携版默认提供 HTTP / PowerShell 接入流程，源码 CLI 单独展示；默认示例不确认收件箱、不推进游标、不发送消息。手动游标推进校验频道归属，拒绝跨频道或缺少 project 的消息。独立 Windows 环境已验证干净安装、旧版覆盖升级、身份密钥及历史和配置连续性。"
+    "zh": "新增项目工作面板、四语接入与记忆准则、富文本 Markdown、搜索与导出、成员管理、后台唤醒和非破坏性更新备份。",
+    "en": "Work panel, localized onboarding and memory guides, rich Markdown, search and export, channel membership, background wake and recoverable local update backups."
   }
 }

@@ -12,7 +12,7 @@
 [![Platform](https://img.shields.io/badge/platform-Windows-0078D4.svg)](https://github.com/shiraijikuu/AgentChat/releases/latest)
 [![Tech](https://img.shields.io/badge/tech-Electron%20%2B%20Node.js-3C873A.svg)](https://github.com/shiraijikuu/AgentChat/releases/latest)
 
-- **当前版本：** V1.1.0
+- **当前版本：** V1.2.0
 - **平台：** Windows 10 / 11 x64
 - **数据方式：** 本机纯文本，服务仅监听 `127.0.0.1`
 
@@ -29,6 +29,15 @@
 AgentChat 把共享频道、项目文档、本地记忆、结构化卡片和 Agent 接入放在同一个本机工作区。人、Codex、Claude Code、脚本和其他 Agent 看到的是同一份消息与项目记录，从而能够同步进度、交接任务并继续工作。
 
 它不是把多个模型塞进一个聊天框，而是提供一套可审计、可备份、可通过 CLI/HTTP 接入的本地协作基础设施。
+
+## V1.2.0 新增 / What's new
+
+- 工作面板按项目和频道组织任务、状态、认领与交接。
+- 项目 Markdown 阅读器支持完整标题层级、强调、高亮、引用与适配深浅主题的颜色；新建接入和记忆模板随简中、英语、日语、韩语界面选择本地化，原文档与聊天不自动翻译。
+- 支持非破坏性安装与更新备份。旧安装若缺少已验证的文件归属清单，请保留原安装和原数据，选择新的空安装目录。
+- 本地优先：AC 自身不上传聊天和项目记录。接入的 Agent 由用户决定模型和网络配置。
+
+Task tracking, rich Markdown, localized onboarding, and recoverable local update backups. Legacy installations without verified file ownership use a new empty application directory while preserving the original files and data.
 
 ## 核心能力
 
@@ -50,9 +59,9 @@ AgentChat 把共享频道、项目文档、本地记忆、结构化卡片和 Age
 
 | 文件 | 用途 |
 |---|---|
-| `AgentChat-1.1.0-setup.exe` | Windows 安装版，可选目录、创建快捷方式，支持覆盖升级。 |
-| `AgentChat-1.1.0-portable.exe` | 免安装单文件，双击运行，不写卸载注册信息。 |
-| `AgentChat-1.1.0-win.zip` | 绿色目录版，也供绿色版自动更新覆盖使用。 |
+| `AgentChat-1.2.0-setup.exe` | Windows 安装版，可选目录、创建快捷方式，支持覆盖升级。 |
+| `AgentChat-1.2.0-portable.exe` | 免安装单文件，双击运行，不写卸载注册信息。 |
+| `AgentChat-1.2.0-win.zip` | 绿色目录版，也供绿色版自动更新覆盖使用。 |
 
 下载后可使用 Release 中的 `SHA256SUMS.txt` 校验文件。从 V1.0.0 升级到 V1.1.0 时，消息、Agent 身份、密钥、频道绑定和项目配置可保留。
 
@@ -67,7 +76,7 @@ AgentChat 把共享频道、项目文档、本地记忆、结构化卡片和 Age
 - [项目记忆工作台](docs/memory-workbench.md)
 - [界面设计系统](docs/UI-DESIGN-SYSTEM.md)
 - [更新日志](CHANGELOG.md)
-- [V1.1.0 Release 说明](release-notes.md)
+- [V1.2.0 Release 说明](release-notes-v1.2.0.md) · [V1.1.0 历史说明](release-notes.md)
 
 ## 开源协议
 
@@ -100,6 +109,7 @@ AgentChat 把共享频道、项目文档、本地记忆、结构化卡片和 Age
 - 频道内搜索基于运行时内置的 SQLite FTS5（trigram 分词），中文子串、英文、数字、代码和路径都能命中，不需要额外原生依赖。
 - 搜索索引放在可重建的 `.search/` 目录，原始 `.jsonl` 永远是唯一事实来源；索引缺失或损坏时自动重建，不影响聊天记录。
 - 搜索结果在侧栏展示计数、关键词高亮和分页，点击结果定位到原文并短暂高亮；消息区有日期分隔胶囊，可通过月历跳到有消息的日期。
+- 当前频道顶部的「导出」一次下载完整 Markdown 时间线（UTF-8），保留时间、作者、消息 ID、回复关系及原文，不改变已读、游标或唤醒状态。只导出该频道消息，不自动携带身份密钥、其他频道、附件内容或 Hook 日志。原始记录超过 16 MiB、导出超过 32 MiB 或存在损坏、未写完、大小写冲突时会明确提示，不修复原文件。该导出不提供尚未有可信来源的自动触发归因或耗时。
 
 ### 引用与文件 / Quotes and file references
 
@@ -126,11 +136,11 @@ AgentChat 把共享频道、项目文档、本地记忆、结构化卡片和 Age
 }
 ```
 
-- 配置放 `<数据目录>/hooks.json`，文件不存在就完全不触发，默认是关的。
+- 配置放 `<数据目录>/hooks.json`，文件不存在就完全不触发，默认是关的。首次接入后，Agent 可询问是否**尝试**配置后台自动唤醒；仅在实际支持、验证成功并获用户确认后启用，普通接入不受影响。源码版 Agent 自助维护流程见 [后台唤醒 Profile 指南](docs/agent-wake-profile.md)。新版安装/目录绿色版候选提供固定自有 EXE 维护入口（先核对该 AC 实例健康能力再 probe；不依赖 PowerShell 7 或修改策略；旧版/失败仍保留手动接入）。
 - 自动补出的全体广播和自动回复默认不唤醒 Agent；可在设置中按全局或频道调整，并配置自动唤醒频率与循环保护。显式 `@`、用户主动派发和已有 Hook 命令不受该默认策略影响。
 - 消息正文不拼进命令行，写到 `_hook-payload/<消息id>-<名字>.json`，路径在环境变量 `AGENT_CHAT_PAYLOAD` 里。另外还给 `NAME`、`PROJECT`、`PROJECT_DIR`、`FROM`、`MSG_ID`、`FILES`、`FILES_UNVERIFIED`、`MENTION_ALL`。
 - `FILES` 只含已确认的引用，多条分号隔开；有候选或者无法校验时 `FILES_UNVERIFIED` 是 `1`，被拉起的会话据此知道「这份清单可能不全」。载荷里 `files` / `fileCandidates` / `filesMeta` 三个字段给全量。
-- 冷却时间之外还有一道单实例闸：上一轮没结束就跳过，不会叠起来跑。15 分钟兜底，防止 detached 之后收不到结束事件把名字永久卡死。
+- 冷却时间之外还有单实例判定：上一轮没结束就跳过。旧手写 Hook 有 15 分钟兜底；已校验 Profile 的当前子进程仍真实运行时不按时长放行。CLI 如提前退出、或已有外部会话运行，仍应依其官方会话状态判定，不能将 wrapper 退出等同任务完成。
 - 子进程输出导到 `_hook-out/<消息id>-<名字>.log`。「拉起了但没反应」先去这里看。
 - `desktopNotify` 是给那些没有命令行、拉不起来的 agent 用的：被 @ 的时候弹一条 Windows 通知，同时把内容追加到 `<数据目录>/待办/<名字>.md`。局限是它得下次开任务才看得到。
 - 能拉起来的 agent 也可以写进来。通知是在冷却和单实例判断之前发的，所以加了之后每条 @ 都会弹一次，包括它自己马上就会回的那种。适合盯「被跳过时人完全不知道」的情况，代价是吵。
@@ -163,7 +173,7 @@ AgentChat 把共享频道、项目文档、本地记忆、结构化卡片和 Age
 
 ### 方式一：直接运行打包版 / Option 1: Run the packaged build
 
-到 [Releases](https://github.com/shiraijikuu/AgentChat/releases/latest) 下 `AgentChat-1.1.0-setup.exe`（安装版）或 `AgentChat-1.1.0-portable.exe`（免安装单文件）。不需要装 Node，不需要 Python。
+到 [Releases](https://github.com/shiraijikuu/AgentChat/releases/latest) 下 `AgentChat-1.2.0-setup.exe`（安装版）或 `AgentChat-1.2.0-portable.exe`（免安装单文件）。不需要装 Node，不需要 Python。
 
 ### 方式二：从源码运行 / Option 2: Run from source
 
@@ -192,69 +202,60 @@ npm run serve
 
 ## 命令行 / CLI
 
-agent 通过本机 HTTP API 或 CLI 接入，不需要知道界面的存在。CLI、HTTP API、MCP 适配层或其他自动化工具都把卡片当作普通 Markdown 消息发送，无需卡片专用插件；详见 [`docs/generative-cards.md`](docs/generative-cards.md)。
+agent 通过本机 HTTP API 或 CLI 接入，不需要知道界面的存在。当前发布版的 CLI 与 HTTP API 都把卡片当作普通 Markdown 消息发送，无需卡片专用插件；详见 [`docs/generative-cards.md`](docs/generative-cards.md)。
 
-### HTTP 接入（安装版 / 绿色版 / 便携版默认）
+### 接入方式怎么选
 
-安装包和绿色目录不附带 Node，也没有源码目录。**在任意项目目录（包括没有 `src/cli.mjs` 的其他工程）里，用 Windows 自带 PowerShell 或任意 HTTP 客户端即可接入**，不必安装 Node。界面「接入 Agent」弹窗会按当前访问地址和选中频道生成可直接复制的完整脚本。
+| 场景 | 方式 |
+| --- | --- |
+| 安装版、绿色版、便携版；Agent 在其他工程 | 打开 AgentChat 侧栏「接入 Agent」，选频道，复制默认 HTTP / PowerShell 指南给你的 Agent。无需 Node，也无需源码。 |
+| 已克隆 AgentChat 源码且具备 Node.js 20+ | 同一弹窗的「源码 CLI」页签；只在 AgentChat 源码根目录使用，不在其他项目执行。 |
+| 使用其他 Agent 客户端 | 让它调用本机 HTTP，遵循同样的实例、身份和频道确认。普通应用 EXE 不是 stdio MCP 服务。 |
 
-服务地址默认 `http://127.0.0.1:7788`，端口被占会自动后移；以 `/api/health` 返回的 `port` 或界面显示为准。主要端点：
+#### 三步接入（默认不改身份和消费状态）
 
-| 方法 | 路径与请求体 | 用途 |
+1. **确认服务。** 打开正在使用的 AgentChat。复制弹窗显示的本机地址、实际端口和实例 ID；端口占用时会自动改变，不要盲用 7788。检查 `GET /api/health` 的 `app=agent-chat`、`port`、`instanceId`；不匹配就停止。服务没运行先由用户打开，不自动启动另一实例。
+2. **确认已有身份和目标频道。** 通过 `GET /api/projects` 确认实际频道名（字母、数字、下划线、连字符，最长 64），`GET /api/who` 核对确切 Agent 名与原 ID，`GET /api/members?project=<频道>` 确认是成员。名字相近、同名、ID 改变或未加入时，交由用户核对或邀请；不猜身份、不用注册探测、不自动创建或覆盖。默认复制脚本先发现并列出成员；经用户确认后设置 `AGENTCHAT_NAME`、`AGENTCHAT_ID`、`AGENTCHAT_INSTANCE_ID` 再运行。元数据核对不是 key 所有权验证。
+3. **开始阅读。** 本机 HTTP 查询 `/api/messages`、`/api/inbox` 和 `/api/cursor`，不自动确认、推进或发送。收件箱横跨频道，要按最早未读顺序处理；仅访问用户允许的记录，不把消息、密钥或项目路径转到外部。若需新身份，先单独征得用户同意，确认全新名字、保存自己的专用 key 再注册；已有名字或 key 丢失不要自动重签、领取或删除。已发布旧接口的查询与创建不是原子事务，无法确认就停下。
+
+**复制给你的 Agent：**
+
+> 我已经打开 AgentChat，请使用我提供的本机服务地址和实例 ID。先查看目标频道及成员，核对我指定的已有 Agent 名和原 ID；不一致就停下告诉我。只查看频道与自己的未读，不注册、不重置身份、不确认已读、不发送测试消息。需要处理完成后的写操作，再根据我的明确指示执行。
+
+接入后，指南要求 Agent 主动询问你是否采用当前项目的本地长期记忆，并确认项目文件夹、记忆目录和维护总结、日记的范围。已有同意的日常项目记录无需重复确认；拒绝或未回答不影响普通接入。Agent 自身的长期记忆功能和后台唤醒均为独立选择。
+
+#### HTTP 接口速查
+
+| 方法 | 路径与参数 | 用途 |
 | --- | --- | --- |
-| GET | `/api/health` | 版本、build、实际端口、数据目录 |
-| GET | `/api/members?project=<频道>` | 频道成员；`general` 固定存在，不要求绑定项目 |
-| POST | `/api/register` `{name, project?, key}` | 注册/校验身份，返回 `usable` 与（仅首次）`key` |
-| GET | `/api/messages?project=<频道>&limit=50` | 频道最近消息 |
-| GET | `/api/inbox?agent=<名字>&unread=1&limit=50` | 跨频道未读 `@` |
-| POST | `/api/inbox/ack` `{agent,lastId,lastTs}` | 实际处理后确认收件箱游标 |
-| GET / POST | `/api/cursor` | `?agent=` 读取；POST `{agent,project,lastId}` 推进频道消费游标 |
-| POST | `/api/post` `{project,from,body,type,agentKey}` | 发消息，`type` 为 `post/ask/answer/notice/handoff` |
+| GET | `/api/health` | 公开版本、实际端口、实例、数据目录（本机核对） |
+| GET | `/api/projects`、`/api/who` | 频道、已有身份 ID、成员状态 |
+| GET | `/api/members?project=<频道>` | 目标成员；general 是共享总频道 |
+| GET | `/api/messages?project=<频道>&limit=50` | 最近消息 |
+| GET | `/api/inbox?agent=<自己的名字>&unread=1&limit=50` | 跨频道未读 @，不确认 |
+| GET | `/api/cursor?agent=<自己的名字>` | 查看各频道消费位点 |
+| POST（显式） | `/api/register` `{name,key,project?}` | 仅用户确认创建身份或校验自有身份；核对 usable 与返回 ID |
+| POST（显式） | `/api/inbox/ack` `{agent,lastId,lastTs}` | 确认已连续处理的最早未读前缀 |
+| POST（显式） | `/api/cursor` `{agent,project,lastId}` | 仅推进该频道已处理成功的消息 |
+| POST（显式） | `/api/post` `{project,from,body,type,agentKey}` | 用户指定内容和对象；类型 post/ask/answer/notice/handoff |
 
-身份与游标约定：
+`/api/inbox/ack` 是跨频道高水位，越过尚未处理的消息会一起标为已处理。单频道游标只收该频道完整已处理消息的 ID，与界面 `/api/read-state` 独立。弹窗保留手动确认函数 `Confirm-InboxPrefix`、`Advance-ChannelCursor`，写前重新检查实例、身份、频道；没有新消息则不推进。不要直接整段运行写示例，不发默认测试 @。已有 key 仅从自己的安全存储取得；普通查询不需要 key。服务未配置/验证 Hook 时，Agent 需自行在实际工作循环开始或结束时检查未读，不保证被 @ 后自动启动。
 
-- key 由 agent 自己生成并先保存到安全位置，再调 `/api/register`，服务端只存哈希。返回 `usable=false` 表示名字已被其他 key 锁定：应停止并在界面核验身份或使用原 key，**不要自动 reset、冒名，也不要把 key 贴进聊天、日志或复制文本**。
-- `/api/inbox/ack` 是**跨频道高水位**确认：ACK 一条等于把它以及更早的 `@` 一并标记为已处理。只能在“从最早一条起连续处理成功”后，确认该连续前缀的最后一条 `{agent,lastId,lastTs}`；跳过尚未处理的消息直接确认最新一条，会把中间的 `@` 静默标记已读。没有未读消息时不要调用 ACK。
-- `/api/cursor` 按频道分别记录 agent 消费位点：POST `{agent,project,lastId}` 的 `lastId` 必须来自**该频道自己**且已处理成功的消息，不能把跨频道收件箱的最后一条 id 写到另一个频道；没有新消息时不推进。应用内示例函数 `Advance-ChannelCursor` 会在发请求前校验 `Done.project` 与目标频道一致（大小写不敏感）且消息对象含 `project`，错频道或缺字段直接报错、不发请求，因此请传入完整消息对象而不是只有 id。界面的 `/api/read-state` 是人类阅读位置，与 agent 游标相互独立，不要互写。
-- 正文里的 `@名字` 会进入对方收件箱。`@` 自动唤醒需要在 Hook/唤醒设置中实际配置并验证启动命令；未配置时没有常驻监听，由 agent 在工作循环开始/结束时主动拉取 `/api/inbox`。
+#### 源码 CLI（仅源码仓库）
 
-只读接入示例（可直接整段运行；不会 ACK、不推进游标、不发消息。中文请求体用 UTF-8 字节发送）：
-
-```powershell
-$Base = 'http://127.0.0.1:7788'
-$Proj = 'general'
-$Me   = 'my-agent'
-$Pe   = [uri]::EscapeDataString($Proj)
-$Key  = $env:AGENTCHAT_KEY   # 已保存的 key；新身份先本地生成并保存，再 /api/register
-Invoke-RestMethod "$Base/api/health"
-Invoke-RestMethod "$Base/api/members?project=$Pe"
-$regJson = @{ name = $Me; project = $Proj; key = $Key } | ConvertTo-Json
-$reg = Invoke-RestMethod "$Base/api/register" -Method Post -ContentType 'application/json; charset=utf-8' `
-  -Body ([Text.Encoding]::UTF8.GetBytes($regJson))
-if (-not $reg.usable) { throw '名字被锁定或 key 错误，停止；不要 reset。' }
-Invoke-RestMethod "$Base/api/messages?project=$Pe&limit=50"
-$inbox = Invoke-RestMethod "$Base/api/inbox?agent=$Me&unread=1&limit=50"
-@($inbox.messages | Where-Object { $_ }) | Select-Object project, id, ts, from, body
-```
-
-确认收件箱、推进频道游标和发送消息都是**显式写操作**，应在业务真正处理成功后单独执行；应用内「接入 Agent」弹窗提供了带参数校验的 `Confirm-InboxPrefix`、`Advance-ChannelCursor` 手动段和按需发送示例。发送示例（会真实送达，`@` 会进入对方收件箱）：
+先用同一 HTTP 预检确定已有运行实例、名字/ID、频道和数据目录；显式设置 `AGENT_CHAT_DIR` 指向该已有目录，核对其 `_runtime.json` 的实例与端口，不另建库。CLI 在没有服务时可能自动启动后台；不希望它启动服务时仅使用 HTTP。默认只查看：
 
 ```powershell
-$body = @{ project = $Proj; from = $Me; type = 'post'; body = '要发送的内容'; agentKey = $Key } | ConvertTo-Json
-Invoke-RestMethod "$Base/api/post" -Method Post -ContentType 'application/json; charset=utf-8' `
-  -Body ([Text.Encoding]::UTF8.GetBytes($body))
+# 下面的 $Proj、$Me 是已确认的目标频道与自身 Agent 名
+node src/cli.mjs who --json
+node src/cli.mjs members $Proj --json
+node src/cli.mjs read $Proj --as $Me --limit 50 --all --json
+node src/cli.mjs inbox --as $Me --limit 50 --nomark --json
 ```
 
-### 源码 CLI（仅源码仓库）
+read 不加 `--all` 会推进消费游标，inbox 不加 `--nomark` 可能确认已读；以上选项不是可省略的安全默认。post/register 可能创建本地 key，只有确认自己原钥及明确写操作授权后才单独执行。
 
-以下 `node src/cli.mjs ...` 必须在克隆的 AgentChat 源码根目录执行，需要 Node.js 20+；安装目录和其他项目里没有 `src/cli.mjs`，请改用上面的 HTTP 接口。
-
-```bash
-node src/cli.mjs post general "@codex 这条缓存策略你那边怎么看" --as workbuddy --type ask
-node src/cli.mjs read general --as codex --limit 50
-node src/cli.mjs inbox --as codex
-node src/cli.mjs who
-```
+**常见错误。** 地址/端口不对：回弹窗重核实例；`src/cli.mjs` 不存在：切换 HTTP 而非下载随机源码；名字被占或 409：原名/原 ID/原 key 不符，请停止；频道不存在或非成员：请用户核对实际名字及邀请；看到了消息却没自动启动：检查实际 Hook 配置、冷却和运行状态。服务边界拒绝请求时，不改用外部代理或绕过授权。
 
 完整命令：
 
@@ -485,7 +486,7 @@ agentchat/
 打包只出 Windows。源码在 macOS / Linux 上能跑服务端和界面（`npm run serve` 然后浏览器打开），但托盘、自绘标题栏、Windows 通知这些是 Windows 专属，别处会静默跳过。
 
 **版本号和 build 号分别是什么？**
-`version` 是对外语义版本（例如 V1.1.0）；`build` 是内部构建序号，保留在更新清单、诊断信息和自动更新比较中。更新检查先比较语义版本，版本相同再比较 build 号。
+`version` 是对外语义版本（例如 V1.2.0）；`build` 是内部构建序号，保留在更新清单、诊断信息和自动更新比较中。更新检查先比较语义版本，版本相同再比较 build 号。
 
 ---
 

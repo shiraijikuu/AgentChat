@@ -1,3 +1,4 @@
+import {bindText,bindAttr,bindStatic} from './i18n.mjs';
 // AgentChat 统一本地图片组件：懒加载、缺失占位、原图查看、缩放拖动和保存。
 // 不压缩、不转存原图；频道消息、声明式卡片和项目 Markdown 共用这一份实现。
 
@@ -127,18 +128,18 @@ function openViewer(ref) {
     <div class="ac-iv-backdrop"></div>
     <div class="ac-iv-bar">
       <span class="ac-iv-name"></span>
-      <a class="ac-iv-save" download>保存原图</a>
-      <button type="button" class="ac-iv-btn" data-act="zoom-out" aria-label="缩小">−</button>
+      <a class="ac-iv-save" download data-ui-text="image.savedOriginal">保存原图</a>
+      <button type="button" class="ac-iv-btn" data-act="zoom-out" data-ui-aria="native.menu.zoomOut" aria-label="缩小">−</button>
       <span class="ac-iv-zoom">100%</span>
-      <button type="button" class="ac-iv-btn" data-act="zoom-in" aria-label="放大">＋</button>
-      <button type="button" class="ac-iv-btn" data-act="reset" aria-label="复位">复位</button>
-      <button type="button" class="ac-iv-btn ac-iv-close" data-act="close" aria-label="关闭">×</button>
+      <button type="button" class="ac-iv-btn" data-act="zoom-in" data-ui-aria="native.menu.zoomIn" aria-label="放大">＋</button>
+      <button type="button" class="ac-iv-btn" data-act="reset" data-ui-aria="image.reset" data-ui-text="image.reset" aria-label="复位">复位</button>
+      <button type="button" class="ac-iv-btn ac-iv-close" data-act="close" data-ui-aria="common.close" aria-label="关闭">×</button>
     </div>
     <div class="ac-iv-stage">
       <img alt="" draggable="false">
-      <div class="ac-iv-error" hidden>图片无法加载，文件可能已移动、删除或不在授权目录。</div>
+      <div class="ac-iv-error" hidden data-ui-text="image.loadFailed">图片无法加载，文件可能已移动、删除或不在授权目录。</div>
     </div>`;
-  document.body.appendChild(viewerEl);
+  document.body.appendChild(viewerEl);bindStatic(viewerEl);
   document.body.classList.add('ac-viewer-open');
   viewerImg = viewerEl.querySelector('img');
   const name = fileNameOf(ref);
@@ -206,10 +207,10 @@ export function createImage(ref = {}, options = {}) {
   const frame = document.createElement('button');
   frame.type = 'button';
   frame.className = `ac-media${options.compact ? ' compact' : ''}`;
-  frame.setAttribute('aria-label', `查看图片：${ref.alt || fileNameOf(ref)}`);
+  bindAttr(frame,'aria-label','image.view',{name:ref.alt||fileNameOf(ref)});
   const placeholder = document.createElement('span');
   placeholder.className = 'ac-media-ph';
-  placeholder.textContent = '图片加载中…';
+  bindText(placeholder,'image.loading');
   const img = document.createElement('img');
   img.alt = ref.alt || fileNameOf(ref);
   img.loading = 'lazy';
@@ -226,8 +227,8 @@ export function createImage(ref = {}, options = {}) {
     img.dataset.error = '1';
     placeholder.hidden = false;
     placeholder.classList.add('error');
-    placeholder.textContent = ref.path ? '图片加载失败，点击定位文件' : '图片暂不可用';
-    if (ref.path) frame.title = `图片加载失败：${ref.path}\n点击在资源管理器中定位`;
+    bindText(placeholder,ref.path?'image.missingReveal':'image.unavailable');
+    if(ref.path)bindAttr(frame,'title','image.failureHint',{path:ref.path});
   });
   frame.append(placeholder, img);
   frame._acImage = img;

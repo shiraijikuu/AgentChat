@@ -399,6 +399,24 @@ export function writeJsonAtomic(file, value) {
   }
 }
 
+// Passive consumers read only complete UTF-8 JSONL records. A partial external append
+// may become a valid message later; observing it must not truncate or mark it repaired.
+export function* completeJsonlRows(bytes) {
+  const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+  let start = 0;
+  while (start < bytes.length) {
+    const end = bytes.indexOf(0x0a, start);
+    if (end < 0) return;
+    const line = bytes.subarray(start, end);
+    start = end + 1;
+    if (!line.length) continue;
+    try {
+      const m = JSON.parse(decoder.decode(line));
+      if (m && typeof m === 'object' && !Array.isArray(m)) yield m;
+    } catch { /* Skip this malformed line without altering the source. */ }
+  }
+}
+
 export function readJsonSafe(file, fallback) {
   try {
     return JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -558,14 +576,14 @@ export class Store {
 
   // ---------- 读 ----------
 
-  readAll(project) {
+  readAll(project, { passive = false } = {}) {
     const canonical = this.resolveProjectName(project);
     const file = this.projectPath(canonical);
     if (!fs.existsSync(file)) return [];
-    this.repairFile(file);
-    const out = [];
+    if (!passive) this.repairFile(file);
+    const out = passive ? [...completeJsonlRows(fs.readFileSync(file))] : [];
     let bad = 0;
-    for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    if (!passive) for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
       if (!line) continue;
       try { out.push(JSON.parse(line)); } catch { bad += 1; }
     }
@@ -576,7 +594,8 @@ export class Store {
     }
     // 老消息写的时候还没 fromId 字段。读的时候按 from 去注册表补，不动磁盘上的行。
     // id 跟名字绑，reset 也不换 id，所以这样补是准的。
-    const reg = this.registry();
+    const rawRegistry = passive ? this._reg || readJsonSafe(this.registryFile, {}) : this.registry();
+    const reg = rawRegistry && typeof rawRegistry === 'object' ? rawRegistry : {};
     for (const m of out) {
       if (!m.fromId && m.from && reg[m.from]) m.fromId = reg[m.from].id;
       // 读时装饰 files：v2 原样用、v1 重新解析标 derived、未知版本标 unsupported。
@@ -675,7 +694,7 @@ export class Store {
     for (const [name, v] of Object.entries(raw && typeof raw === 'object' ? raw : {})) {
       if (!isValidName(name) || !v || typeof v !== 'object') continue;
       out[name] = {
-        dir: typeof v.dir === 'string' && isValidName(v.dir) ? v.dir : null,
+        dir: typeof v.dir === 'string' && isValidProjectDirName(v.dir) ? v.dir.trim() : null,
         title: typeof v.title === 'string' ? v.title.slice(0, 120) : '',
         note: typeof v.note === 'string' ? v.note.slice(0, 300) : '',
         boundAt: typeof v.boundAt === 'string' ? v.boundAt : null,
@@ -730,8 +749,9 @@ export class Store {
     } catch {
       return [];
     }
+    // Channel metadata/refresh must never repair external partial appends.
     return names.map((name) => {
-      const all = this.readAll(name);
+      const all = this.readAll(name, { passive: true });
       const last = all[all.length - 1] || null;
       const meta = this.channelOf(name);
       return {
@@ -963,6 +983,73 @@ export class Store {
     return { msg, deduped: false, agent, agentKey: issuedKey };
   }
 
+  // R5: explicit reports are small, silent channel events, not ordinary replies.
+  // Strict parse avoids releasing a claim because a damaged history was silently skipped.
+  _taskStatusRows(project, taskId) {
+    const fail = (code, text) => { const e = new Error(text); e.code = code; throw e; };
+    if (!isValidName(project) || typeof taskId !== 'string' || taskId.length > 128 || !taskId) fail('TASK_INPUT', 'Invalid channel or task reference');
+    let canonical = this.resolveProjectName(project);
+    let file = this.projectPath(canonical);
+    // Legacy implicit post may create a file after the name index was cached.
+    if (!fs.existsSync(file)) { this._invalidateProjectNameIndex(); canonical=this.resolveProjectName(project);file=this.projectPath(canonical); }
+    if (!fs.existsSync(file)) fail('PROJECT_MISSING', 'Channel missing');
+    if (fs.statSync(file).size > 16 * 1024 * 1024) fail('TASK_HISTORY_UNAVAILABLE', 'Channel exceeds status scan limit');
+    const raw = fs.readFileSync(file, 'utf8');
+    if (raw && !raw.endsWith('\n')) fail('TASK_HISTORY_UNAVAILABLE', 'Incomplete channel history');
+    let rows;
+    try { rows = raw.split('\n').filter(Boolean).map(JSON.parse); } catch { fail('TASK_HISTORY_UNAVAILABLE', 'Invalid channel history'); }
+    if (!rows.every(m => m && typeof m === 'object' && typeof m.id === 'string')) fail('TASK_HISTORY_UNAVAILABLE', 'Invalid channel message');
+    const task = rows.find(m => m.id === taskId && !m.taskStatus);
+    if (!task) fail('TASK_MISSING', 'Task reference is not an existing ordinary message in this channel');
+    return {canonical, file, rows, task};
+  }
+
+  taskStatus({project, taskId, work}) {
+    if (typeof work !== 'string' || !/^[a-z0-9_-]{1,48}$/.test(work)) { const e = new Error('Use a short lowercase work block'); e.code='TASK_INPUT'; throw e; }
+    const {canonical, rows} = this._taskStatusRows(project, taskId);
+    const events = rows.filter(m => m.taskStatus?.v === 1 && m.taskStatus.taskId === taskId && m.taskStatus.work === work);
+    const latest = new Map(); let claim = null;
+    for (const m of events) {
+      latest.set(m.fromId, m);
+      if (['working','blocked'].includes(m.taskStatus.state)) claim = m;
+      else if (['done','released'].includes(m.taskStatus.state)) claim = null;
+    }
+    const age = m => Date.now() - Date.parse(m.ts) > 24 * 3600 * 1000;
+    const brief = m => ({id:m.id, ts:m.ts, from:m.from, fromId:m.fromId, ...m.taskStatus, stale:age(m)});
+    return {project:canonical, taskId, work, revision:events.length, claim:claim?brief(claim):null, reports:[...latest.values()].map(brief).slice(-64), reportsTruncated:latest.size>64};
+  }
+
+  reportTaskStatus({project, from, agentKey, identityId, taskId, work, state, revision, opId, note='', handoffId=null}) {
+    const fail = (code, text) => { const e = new Error(text); e.code=code; throw e; };
+    if (!isValidName(from) || typeof agentKey !== 'string' || typeof identityId !== 'string') fail('TASK_IDENTITY_REQUIRED', 'Existing locked identity required');
+    const reg = this.registry();
+    if (!Object.hasOwn(reg,from) || !reg[from]?.keyHash || reg[from].id!==identityId || !this.verifyAgent(from,agentKey).ok) fail('TASK_IDENTITY_REQUIRED', 'Identity/key mismatch');
+    if (!/^[a-z0-9_-]{1,48}$/.test(work??'') || typeof work!=='string' || !['received','working','blocked','done','released'].includes(state) || !Number.isSafeInteger(revision) || revision<0 || typeof opId!=='string' || !/^[A-Za-z0-9_-]{8,80}$/.test(opId) || typeof note!=='string' || note.length>160 || /[\x00-\x1f\x7f]/.test(note) || (handoffId!==null && (typeof handoffId!=='string'||handoffId.length>128))) fail('TASK_INPUT','Invalid status fields');
+    const {canonical, file, rows, task} = this._taskStatusRows(project,taskId);
+    if (!this.membersOf(canonical).some(m=>m.id===identityId&&m.name===from)) fail('TASK_IDENTITY_REQUIRED','Current channel membership required');
+    if (handoffId!==null && !rows.some(m=>m.id===handoffId && !m.taskStatus)) fail('TASK_MISSING','Handoff reference must be an existing ordinary same-channel message');
+    if (handoffId!==null && !['done','released'].includes(state)) fail('TASK_INPUT','Handoff only with done or released');
+    const existing=rows.find(m=>m.fromId===identityId && m.taskStatus?.v===1 && m.taskStatus.opId===opId);
+    const metadata={v:1,taskId,work,state,revision:revision+1,opId,note,handoffId};
+    if(existing){if(JSON.stringify(existing.taskStatus)!==JSON.stringify(metadata))fail('TASK_CONFLICT','Operation ID already used for different report');decorateFiles(existing);return {msg:existing,deduped:true};}
+    const current=this.taskStatus({project:canonical,taskId,work});
+    if(current.revision!==revision)fail('TASK_CONFLICT','Status revision changed; read current status and retry deliberately');
+    if(current.claim?.fromId===identityId && state==='received')fail('TASK_CONFLICT','Active claimant should report working, blocked, done or released');
+    if(current.claim && current.claim.fromId!==identityId && state!=='received')fail('TASK_CONFLICT','Work block claimed by another identity; coordinate release or choose another block');
+    if(!current.claim && ['blocked','done','released'].includes(state))fail('TASK_CONFLICT','Claim the work block before this report');
+    const mine=current.reports.find(r=>r.fromId===identityId);
+    if(mine?.state===state && mine.note===note && mine.handoffId===handoffId)fail('TASK_CONFLICT','No change; re-use original operation ID or skip');
+    // All validation/append is synchronous under the existing single-writer runtime lock.
+    // No touchAgent, no cursor/ACK, no implicit registration, no hooks or wake audit.
+    this._checkRate(from);
+    const labels={received:'已收到',working:'进行中',blocked:'阻塞',done:'已完成（自报）',released:'已释放'};
+    let id=this.nextId(from); while(rows.some(m=>m.id===id))id=this.nextId(from);
+    const msg={id,ts:nowIso(),project:canonical,from,fromId:identityId,type:'notice',body:`${labels[state]} · ${work}${note?' · '+note:''}${handoffId?' · 交接引用 '+handoffId:''}`,mentions:[],mentionsAll:false,filesVersion:2,files:[],fileCandidates:[],replyTo:task.id,autoReply:false,autoAll:false,ck:null,taskStatus:metadata};
+    fs.appendFileSync(file,JSON.stringify(msg)+'\n','utf8');
+    decorateFiles(msg);
+    return {msg,deduped:false};
+  }
+
   // ---------- 注册表 ----------
   //
   // 结构：名字 -> { id, createdAt, lastSeen, projects, keyHash }
@@ -996,7 +1083,14 @@ export class Store {
   }
 
   _saveRegistry() {
-    try { writeJsonAtomic(this.registryFile, this._reg || {}); } catch {}
+    try { this._persistRegistry(this._reg || {}); } catch {}
+  }
+
+  _persistRegistry(next) {
+    writeJsonAtomic(this.registryFile, next);
+    this._reg = next;
+    // Rendering notifications must not affect a successful registry write.
+    try { this.onRegistrySaved?.(next); } catch {}
   }
 
   _newAgentId() {
@@ -1119,8 +1213,37 @@ export class Store {
    * - 老名字且没锁：认领，生成 key 并锁定
    * - 老名字且已锁：不动，拿不到 key
    */
-  registerAgent(name, { project, key } = {}) {
+  registerAgent(name, { project, key, createOnly = false, identityId = null } = {}) {
     if (!isValidName(name)) throw new Error('名字只能用字母、数字、下划线、连字符，最长 64');
+    if (createOnly === true) {
+      // Opt-in: this branch may create a new identity, or read back the exact
+      // already locked identity with its original key. Never claim a legacy
+      // identity, create a case alias, or auto-join a project.
+      if (project != null || typeof key !== 'string' || this._acceptClientKey(key) !== key
+          || Object.hasOwn(Object.prototype, name) || RESERVED_NAMES.has(name.toLowerCase())) {
+        throw new Error('createOnly requires a new valid name, client key, and no project');
+      }
+      const reg = this.registry();
+      const matches = Object.keys(reg).filter(n => n.toLowerCase() === name.toLowerCase());
+      if (matches.length || identityId != null) {
+        const old = Object.hasOwn(reg, name) ? reg[name] : null;
+        if (matches.length !== 1 || !old?.keyHash || old.keyHash !== this._hashKey(key)
+            || (identityId != null && old.id !== identityId)) {
+          const err = new Error('createOnly identity unavailable or changed');
+          err.code = 'NAME_TAKEN';
+          throw err;
+        }
+        return { agent: old, created: false, claimed: false, key: null, usable: true };
+      }
+      const now = nowIso();
+      const agent = { id: this._newAgentId(), createdAt: now, lastSeen: now,
+        projects: [], spoken: [], keyHash: this._hashKey(key), lockedAt: now, resetCount: 0 };
+      const next = { ...reg, [name]: agent };
+      // No await between collision check and write. Propagate persistence failure;
+      // do not use the legacy best-effort registry saver on this opt-in path.
+      this._persistRegistry(next);
+      return { agent, created: true, claimed: false, key: null, usable: true };
+    }
     if (project && isValidName(project)) project = this.resolveProjectName(project);
     const r = this._ensureIdentity(name, { project, key });
     // usable 表示「这把 key 能不能用这个名字」。已锁且不是这把，就是 false。
@@ -1137,23 +1260,23 @@ export class Store {
 
   /**
    * 重新签发 key。这是转移身份，只给「key 丢了、人在本机」这种情况用。
-   * 不做任何鉴权：能改数据目录的人本来就能改一切，装个假的校验只是骗自己。
+   * HTTP调用者必须已在身份维护层验证原钥或本机文件能力。这里只负责持久维护。
    * 但会写审计日志，至少留痕。
    */
   resetAgentKey(name, { by = 'local' } = {}) {
     if (!isValidName(name)) throw new Error('名字只能用字母、数字、下划线、连字符，最长 64');
     const reg = this.registry();
-    if (!reg[name]) throw new Error(`没有 ${name} 这个身份`);
+    if (!Object.hasOwn(reg,name)) throw new Error(`没有 ${name} 这个身份`);
     const key = crypto.randomBytes(24).toString('hex');
-    reg[name].keyHash = this._hashKey(key);
-    reg[name].lockedAt = nowIso();
-    reg[name].resetCount = (reg[name].resetCount || 0) + 1;
-    this._saveRegistry();
+    const updated = { ...reg[name], keyHash:this._hashKey(key), lockedAt:nowIso(),
+      resetCount:(reg[name].resetCount||0)+1 };
+    const next = { ...reg, [name]:updated };
+    this._persistRegistry(next);
     try {
       fs.appendFileSync(path.join(this.dir, '_identity.log'),
-        `[${nowIso()}] reset ${name} ${reg[name].id} by ${by} 第 ${reg[name].resetCount} 次\n`, 'utf8');
+        `[${nowIso()}] reset ${name} ${updated.id} by ${by} 第 ${updated.resetCount} 次\n`, 'utf8');
     } catch {}
-    return { agent: reg[name], key };
+    return { agent: updated, key };
   }
 
   /** 校验这个名字能不能被这个调用方用 */
@@ -1202,16 +1325,16 @@ export class Store {
   sealUnlockedAgents({ by = 'local', keys = {} } = {}) {
     const reg = this.registry();
     const out = [];
+    const next = {...reg};
     for (const [name, a] of Object.entries(reg)) {
       if (a.keyHash) continue;
       const own = this._acceptClientKey(keys[name]);
       const key = own || crypto.randomBytes(24).toString('hex');
-      a.keyHash = this._hashKey(key);
-      a.lockedAt = nowIso();
+      next[name] = {...a,keyHash:this._hashKey(key),lockedAt:nowIso()};
       out.push({ name, id: a.id, key, adopted: !!own });
     }
     if (!out.length) return out;
-    this._saveRegistry();
+    this._persistRegistry(next);
     try {
       fs.appendFileSync(path.join(this.dir, '_identity.log'),
         `[${nowIso()}] seal ${out.length} 个未锁条目 by ${by}：` +
@@ -1228,10 +1351,11 @@ export class Store {
   forgetAgent(name, { by = 'local' } = {}) {
     if (!isValidName(name)) throw new Error('名字只能用字母、数字、下划线、连字符，最长 64');
     const reg = this.registry();
-    if (!reg[name]) throw new Error(`没有 ${name} 这个身份`);
+    if (!Object.hasOwn(reg,name)) throw new Error(`没有 ${name} 这个身份`);
     const id = reg[name].id;
-    delete reg[name];
-    this._saveRegistry();
+    const next={...reg};
+    delete next[name];
+    this._persistRegistry(next);
     try {
       fs.appendFileSync(path.join(this.dir, '_identity.log'),
         `[${nowIso()}] forget ${name} ${id} by ${by}\n`, 'utf8');
@@ -1550,12 +1674,38 @@ export class Store {
     return out;
   }
 
-  inviteToProject(project, name) {
+  inviteToProject(project, name, { existingOnly = false, identityId = null } = {}) {
     if (!isValidName(project)) throw new Error('频道名只能用字母、数字、下划线、连字符');
     project = this.resolveProjectName(project);
     if (!isValidName(name)) throw new Error('名字只能用字母、数字、下划线、连字符');
     const reg = this.registry();
     const a = reg[name];
+    if (existingOnly === true) {
+      // No implicit channel creation in this opt-in branch. An expected
+      // identity ID also prevents inviting a replacement under the same name.
+      const file = this.projectPath(project);
+      let stat;
+      try { stat = fs.statSync(file); } catch (cause) {
+        if (cause.code !== 'ENOENT') throw cause;
+      }
+      if (!stat?.isFile()) {
+        const err = new Error('existingOnly channel is missing');
+        err.code = 'PROJECT_MISSING';
+        throw err;
+      }
+      if (!Object.hasOwn(reg, name) || !a?.keyHash || typeof identityId !== 'string' || a.id !== identityId) {
+        const err = new Error('existingOnly identity unavailable or changed');
+        err.code = 'NAME_TAKEN';
+        throw err;
+      }
+      const projects = a.projects.slice();
+      if (this._addProjectRef(projects, project, { cap: 0 })) {
+        const next = { ...reg, [name]: { ...a, projects } };
+        this._persistRegistry(next);
+      }
+      // Crucially never writes or re-creates a channel file.
+      return { project, name, id: a.id };
+    }
     if (!a) throw new Error(`没有 ${name} 这个 agent，让它先发一条消息接入`);
     if (this._addProjectRef(a.projects, project, { cap: 0 })) {
       this._saveRegistry();

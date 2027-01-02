@@ -134,8 +134,8 @@ input[type="checkbox"] { accent-color: var(--accent); }
 }
 .composer .ac-select { flex: none; }
 .composer .ac-select-trigger {
-  height: auto; min-height: 40px; padding: 9px 30px 9px 8px;
-  border-radius: 8px; background: var(--bg);
+  height: 44px; min-height: 44px; padding: 8px 28px 8px 12px;
+  border-radius: 8px; background: var(--bg); color: var(--text);
 }
 .dialog .field .ac-select,
 .settingRow .ac-select,
@@ -273,6 +273,11 @@ header button.hot { border-color: var(--accent); color: var(--accent); }
 .tag.answer { color: #16a34a; }
 .tag.handoff { color: #dc2626; }
 .tag.notice { color: #2563eb; }
+button.tag.task-status-tag { min-height: 22px; padding: 1px 6px; font-family: inherit; font-size: 11px; color: var(--text); opacity: 1; border-color: var(--border); background: var(--soft); cursor: pointer; transition: background-color 180ms var(--ease), border-color 180ms var(--ease); }
+button.task-status-tag:hover, button.task-status-tag[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-soft); }
+button.task-status-tag:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.task-status-detail { font-size: 12px; color: var(--text); padding: 5px 8px; border-left: 2px solid var(--border); overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { button.task-status-tag { transition: none; } }
 .tag.post { display: none; }
 .tome-mark { font-size: 10px; padding: 0 5px; border-radius: 4px; background: rgba(37,99,235,.16); color: var(--accent); }
 .bubble {
@@ -442,7 +447,7 @@ body.no-channel .app { grid-template-columns: 236px 1fr; }
 }
 .replyBar button:hover { color: var(--text); border-color: var(--accent); }
 .composer {
-  border-top: 1px solid var(--border); padding: 10px 20px 14px;
+  border-top: 1px solid var(--border); padding: 8px 20px;
   /* 居中对齐。底对齐的话输入框是两行高，发言和发送会被顶到最下面，
      中心线差十几个像素，看着往下坠。 */
   display: flex; gap: 8px; align-items: center; background: var(--panel);
@@ -478,17 +483,18 @@ body.no-channel .app { grid-template-columns: 236px 1fr; }
 }
 .toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
 .composer select {
-  padding: 9px 6px; border-radius: 8px; border: 1px solid var(--border);
+  height: 44px; padding: 8px 8px; border-radius: 8px; border: 1px solid var(--border);
   background: var(--bg); color: var(--text); font: inherit; font-size: 13px;
 }
 .composer textarea {
-  flex: 1; resize: none; min-height: 42px; max-height: 160px; padding: 10px 12px;
+  flex: 1 1 0; min-width: 0; resize: none; field-sizing: content; min-height: 44px; max-height: 144px; padding: 10px 12px; overflow-y: auto;
   border-radius: 10px; border: 1px solid var(--border); background: var(--bg);
   color: var(--text); font: inherit; outline: none;
 }
+.composer textarea:placeholder-shown { field-sizing: fixed; white-space: nowrap; overflow: hidden; }
 .composer textarea:focus { border-color: var(--accent); }
 .composer button {
-  padding: 10px 18px; border: 0; border-radius: 10px; background: var(--accent);
+  display: inline-flex; align-items: center; justify-content: center; flex: none; height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--accent);
   color: #fff; font: inherit; font-weight: 500; cursor: pointer;
 }
 .composer button:disabled { opacity: .45; cursor: default; }
@@ -610,6 +616,15 @@ dialog.settingsDialog { width: min(900px, calc(100% - 44px)); max-width: 900px; 
   display: block; width: 100%; padding: 9px 11px; margin: 2px 0; border: 0; border-radius: 8px;
   background: transparent; color: var(--muted); text-align: left; cursor: pointer; font: inherit;
 }
+.settingsNav button { overflow-wrap:anywhere; }
+#uiLocale { max-width:100%; }
+.backupLocationRow { display:grid; gap:6px; min-width:0; margin:12px 0; }
+.backupLocationRow label { display:block; font-weight:600; }
+.backupLocationRow code { display:block; max-width:100%; min-width:0; white-space:normal; overflow-wrap:anywhere; user-select:text; }
+.backupRecord { flex-wrap:wrap; align-items:center; gap:8px; }
+.backupRecord .backupMeta { flex:1 1 100%; min-width:0; overflow-wrap:anywhere; }
+#backupCard .row { flex-wrap:wrap; }
+.dateBtn .dateLabel { max-width: 112px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .settingsNav button:hover { background: var(--soft); color: var(--text); }
 .settingsNav button.active { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); font-weight: 600; }
 .settingsContent { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
@@ -837,6 +852,9 @@ main.search-open .composer { margin-right: var(--srch-w); transition: margin-rig
   background: var(--bg); color: var(--text); font: inherit; font-size: 12px; min-width: 0;
 }
 .srchRow input[type=date] { flex: 1; }
+.srchDateField { display:flex; flex:1 1 0; min-width:0; flex-direction:column; gap:3px; color:var(--muted); font-size:11px; }
+.srchDateField input[type=date] { width:100%; min-width:0; box-sizing:border-box; }
+.srchDateTo { align-self:flex-end; padding-bottom:7px; color:var(--muted); font-size:11px; }
 .srchField { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
 .srchField > span { flex: none; font-size: 11.5px; color: var(--muted); font-weight: 650; }
 .srchField input { flex: 1; min-width: 0; }
@@ -871,17 +889,17 @@ mark.kw {
 /* 全局「接入 Agent」入口：侧栏常驻，未进频道也能打开接入指引。 */
 .sideHowBtn {
   margin: 8px 12px 0; width: calc(100% - 24px); height: 34px; padding: 0 12px;
-  display: flex; align-items: center; gap: 8px;
-  border: 1px solid var(--border); border-radius: var(--r-md);
-  background: var(--soft); color: var(--text);
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid var(--accent); border-radius: var(--r-md);
+  background: var(--accent); color: #fff;
   font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer;
   transition: background var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
 }
 .sideHowBtn:hover {
-  background: var(--accent-soft);
-  border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
 }
-.sideHowBtn svg { width: 15px; height: 15px; flex: none; color: var(--accent); }
+.sideHowBtn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .welcome .welcomeHow {
   margin-top: 18px; height: 36px; padding: 0 18px;
   border: 1px solid var(--accent); border-radius: var(--r-md);
@@ -922,6 +940,12 @@ mark.kw {
 /* 窄屏：成员栏隐藏，频道栏变为左侧抽屉，避免三栏把消息压成竖排。 */
 .navToggle { display: none; }
 .navScrim { display: none; }
+#btnAddChannelMember[hidden], #btnAddChannelMemberNarrow { display: none; }
+#channelMemberDlg[open] { animation: channel-member-open var(--dur-fast) var(--ease); }
+#channelMemberChoices button:focus-visible, #btnAddChannelMember:focus-visible, #btnAddChannelMemberNarrow:focus-visible {
+  outline: 2px solid var(--focus); outline-offset: 2px;
+}
+@keyframes channel-member-open { from { opacity: .7; } to { opacity: 1; } }
 @media (max-width: 900px) {
   :root { --srch-w: min(88vw, 372px); }
   main.search-open header, main.search-open .stream, main.search-open .replyBar,
@@ -931,6 +955,8 @@ mark.kw {
 @media (max-width: 860px) {
   .app { grid-template-columns: 1fr; }
   aside.people { display: none; }
+  #btnAddChannelMemberNarrow:not([hidden]) { display: inline-flex; flex: none; }
+  header .title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .navToggle { display: inline-flex; }
   body.nav-open .navScrim {
     display: block; position: fixed; inset: 34px 0 0 0; z-index: 64;
@@ -945,7 +971,7 @@ mark.kw {
   body.nav-open .app > aside:first-child { transform: translateX(0); }
   header { padding: 10px 12px; gap: 8px; }
   .stream { padding: 14px 12px; }
-  .composer { padding: 8px 12px 12px; }
+  .composer { padding: 8px 12px; }
   .fabStack { right: 14px; bottom: 74px; gap: 8px; }
   .latestFab { width: 36px; height: 36px; }
   .latestFab.returnFab { width: auto; padding: 0 11px; }
@@ -963,8 +989,68 @@ mark.kw {
   .searchPane, main.search-open header, main.search-open .stream,
   main.search-open .replyBar, main.search-open .composer { transition: none; }
   .latestFab, .quote.isLink { transition: none; }
-  .msg.flash { animation: none; }
+  .msg.flash, #channelMemberDlg[open] { animation: none; }
 }
+/* Selected rail/member controls, scoped to existing component layout. */
+.members { padding: 4px 8px 8px; }
+.member { padding: 8px; gap: 8px; min-height: 48px; }
+.member.away { opacity: 1; }
+.member .avatar { width: 32px; height: 32px; border-radius: var(--r-md); }
+.member .nm { font-weight: 600; }
+.member .sub { font-size: 11px; line-height: 1.4; overflow-wrap: anywhere; }
+.member button.memberMore, .uiIconButton { box-sizing: border-box; display: grid; place-items: center; width: 28px; height: 28px; min-width: 28px; min-height: 28px; padding: 0; border-radius: var(--r-sm); color: var(--text); background: transparent; border: 0; cursor: pointer; line-height: 1; flex: none; }
+.member button.memberMore:hover, .member button.memberMore[aria-expanded="true"], .uiIconButton:hover { background: var(--soft); }
+.member button.memberMore svg, .uiIconButton svg { width: 16px; height: 16px; display: block; flex: none; }
+.member button.memberMore:disabled, .uiIconButton:disabled { opacity: .45; cursor: default; }
+.member button.memberMore:focus-visible, .uiIconButton:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.addChannelMember { min-height: 32px; height: 32px; padding: 0 8px; gap: 4px; color: var(--text); font-weight: 600; background: var(--panel); border: 1px solid var(--accent); }
+.addChannelMember svg { width: 16px; height: 16px; display: block; flex: none; }
+.addChannelMember:hover { background: var(--accent-soft); border-color: var(--accent); }
+.memberMenuHead { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:4px 4px 4px 8px; border-bottom:1px solid var(--border); color:var(--muted); font-size:11px; }
+.ctx .memberMenuHead .uiIconButton { display:grid; place-items:center; width:28px; min-width:28px; height:28px; padding:0; }
+:root {
+  --work-neutral-fg:#1b1f26; --work-neutral-bg:#eef1f5; --work-done-fg:#17613b; --work-done-bg:#e3f5e9;
+  --work-active-fg:#174a98; --work-active-bg:#e7efff;
+  --work-blocked-fg:#88410c; --work-blocked-bg:#fff0dc;
+}
+@media(prefers-color-scheme:dark){ :root:not([data-theme="light"]) {
+  --work-neutral-fg:#e9ecef; --work-neutral-bg:#23272c; --work-done-fg:#8ee0ad; --work-done-bg:#193d2a;
+  --work-active-fg:#a9caff; --work-active-bg:#223c68;
+  --work-blocked-fg:#ffc17e; --work-blocked-bg:#4b3020;
+} }
+[data-theme="dark"] {
+  --work-neutral-fg:#e9ecef; --work-neutral-bg:#23272c; --work-done-fg:#8ee0ad; --work-done-bg:#193d2a;
+  --work-active-fg:#a9caff; --work-active-bg:#223c68;
+  --work-blocked-fg:#ffc17e; --work-blocked-bg:#4b3020;
+}
+[data-work-tone="done"] { --work-fg:var(--work-done-fg); --work-bg:var(--work-done-bg); }
+[data-work-tone="working"] { --work-fg:var(--work-active-fg); --work-bg:var(--work-active-bg); }
+[data-work-tone="blocked"] { --work-fg:var(--work-blocked-fg); --work-bg:var(--work-blocked-bg); }
+[data-work-tone="neutral"] { --work-fg:var(--work-neutral-fg); --work-bg:var(--work-neutral-bg); }
+button.tag.task-status-tag[data-work-tone], .workBadge {color:var(--work-fg); background:var(--work-bg); opacity:1;}
+button.tag.task-status-tag[data-work-tone] {transition-property:border-color;}
+button.tag.task-status-tag[data-work-tone]:hover, button.tag.task-status-tag[data-work-tone][aria-expanded="true"] {border-color:var(--work-fg); background:var(--work-bg);}
+.workSummary {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:12px;}
+.workMetric {display:flex; align-items:center; justify-content:space-between; gap:4px; padding:6px 8px; border-left:3px solid var(--work-fg); color:var(--work-fg); background:var(--work-bg); border-radius:4px; font-size:12px;}
+.workMetric strong {font-size:18px; font-variant-numeric:tabular-nums;}
+.workGroup > h3 {font-size:12px; color:var(--work-fg); margin:12px 0 0; display:flex; gap:5px; align-items:center;}
+.workGroup > h3::before {content:""; width:7px; height:7px; border-radius:2px; flex:none; background:currentColor;}
+.workGroup:empty, .workGroup[hidden] {display:none;}
+.workItem {padding-left:8px;}
+.workItemHead {display:flex; align-items:center; justify-content:space-between; gap:8px;}
+.workBadge {font-size:11px; padding:2px 6px; border-radius:4px; flex:none;}
+.workScope { font-size: 12px; color: var(--muted); margin: 0 0 12px; }
+.workItems { max-height: min(54vh, 420px); overflow-y: auto; }
+.workItem { display:grid; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.workItem strong { font-size: 14px; overflow-wrap: anywhere; }
+.workItem .workReport { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.workItem .workClaim { font-size: 12px; color: var(--text); overflow-wrap: anywhere; }
+.workItem .workLinks { display:flex; flex-wrap:wrap; gap: 8px; }
+.workItem .workLinks button { min-height: 28px; padding: 4px 8px; border: 1px solid var(--border); background: var(--panel); color: var(--text); border-radius: var(--r-sm); font: inherit; font-size: 12px; cursor:pointer; }
+.workItem .workLinks button:hover { background: var(--soft); }
+.workHeading { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.workHeading h2 { margin:0; }
+@media(prefers-reduced-motion:reduce){ .member button.memberMore,.uiIconButton { transition:none; } }
 </style>
 </head>
 <body>
@@ -976,28 +1062,27 @@ mark.kw {
   <aside>
     <div class="brand">
       <span class="dot" id="dot"></span>
-      <span id="connText">连接中</span>
+      <span id="connText" data-ui-text="conn.connecting">连接中</span>
       <span class="sub" id="portLabel"></span>
     </div>
     <div class="sect">
-      <span class="grow">频道</span>
-      <button class="mini" id="btnNewProj" title="新建频道" aria-label="新建频道">
+      <span class="grow" data-ui-text="nav.channels">频道</span>
+      <button class="mini" id="btnNewProj" data-ui-title="nav.newChannel" data-ui-aria="nav.newChannel" title="新建频道" aria-label="新建频道">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M8 3.5v9M3.5 8h9"/></svg>
       </button>
     </div>
     <div class="projects" id="projects"></div>
-    <button class="sideHowBtn" id="btnHowGlobal" type="button" title="查看 Agent 接入命令，可先选目标频道">
-      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5M9 2.8 7 13.2"/></svg>
-      <span>接入 Agent</span>
+    <button class="sideHowBtn" id="btnHowGlobal" type="button" data-ui-title="nav.connectHint" title="查看 Agent 接入命令，可先选目标频道">
+      <span data-ui-text="nav.connect">接入 Agent</span>
     </button>
     <div class="me">
-      <button class="settingsEntry" id="btnSettings" type="button" title="打开设置">
+      <button class="settingsEntry" id="btnSettings" type="button" data-ui-title="nav.settings" title="打开设置">
         <span class="gear">⚙</span>
         <span class="identity">
           <strong id="meDisplayName">—</strong>
-          <small class="idline" id="idLine">检查中</small>
+          <small class="idline" id="idLine" data-ui-text="identity.checking">检查中</small>
         </span>
-        <span class="settingsBadge" id="settingsBadge" hidden title="有可用更新"></span>
+        <span class="settingsBadge" id="settingsBadge" hidden data-ui-title="nav.updateAvailable" title="有可用更新"></span>
       </button>
       <!-- 作者主页入口。只留 GitHub，指向本仓库。 -->
       <button class="social-btn" type="button" title="GitHub" aria-label="GitHub" data-url="https://github.com/shiraijikuu/AgentChat">
@@ -1012,112 +1097,120 @@ mark.kw {
           <path d="M21 11.5a8.38 8.38 0 0 1-8.5 8.5 8.5 8.5 0 0 1-3.8-.9L3 21l1.9-5.7A8.38 8.38 0 0 1 4 11.5 8.5 8.5 0 0 1 12.5 3 8.38 8.38 0 0 1 21 11.5Z"/>
         </svg>
       </div>
-      <div>左边选一个频道开始</div>
+      <div data-ui-text="welcome.choose">左边选一个频道开始</div>
     </div>
     <button class="newPill" id="newPill" type="button" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path id="newChev" d="M6 15l6-6 6 6"/></svg>
       <span id="newText"></span>
     </button>
     <div class="fabStack" id="fabStack">
-      <button class="latestFab returnFab" id="btnReturn" type="button" hidden title="返回跳转前的阅读位置">
+      <button class="latestFab returnFab" id="btnReturn" data-ui-title="toolbar.return" type="button" hidden title="返回跳转前的阅读位置">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5"/></svg>
-        <span>返回原位置</span>
+        <span data-ui-text="chat.return">返回原位置</span>
       </button>
-      <button class="latestFab mention" id="btnMention" type="button" hidden title="定位到提到我的下一条消息" aria-label="定位提到我的消息">
+      <button class="latestFab mention" id="btnMention" data-ui-title="toolbar.mention" data-ui-aria="toolbar.mention" type="button" hidden title="定位到提到我的下一条消息" aria-label="定位提到我的消息">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 8a4.5 4.5 0 1 1-1.7-3.5"/><path d="M12.5 4.5V8c0 1.4-.8 2.2-2 2.2S8.5 9.4 8.5 8V6.8a2 2 0 0 1 4 0"/></svg>
         <span class="fabCount" id="btnMentionCount" hidden>0</span>
       </button>
-      <button class="latestFab" id="btnLatest" type="button" hidden title="回到最新消息" aria-label="回到最新消息">
+      <button class="latestFab" id="btnLatest" data-ui-title="toolbar.latest" data-ui-aria="toolbar.latest" type="button" hidden title="回到最新消息" aria-label="回到最新消息">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.5v8M4.8 7.4L8 10.6l3.2-3.2"/><path d="M3 13.4h10"/></svg>
         <span class="fabCount" id="btnLatestCount" hidden>0</span>
       </button>
     </div>
     <header>
       <div class="title" id="projName">加载中</div>
+      <button class="hbtn" id="btnAddChannelMemberNarrow" data-ui-title="members.add" data-ui-aria="members.add" type="button" hidden title="添加成员" aria-label="添加成员" aria-haspopup="dialog">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+        </button>
       <div class="meta" id="projMeta"></div>
       <div class="hbtns">
-        <button class="hbtn navToggle" id="btnNav" type="button" title="频道列表" aria-label="频道列表">
+        <button class="hbtn navToggle" id="btnNav" data-ui-title="nav.channelList" data-ui-aria="nav.channelList" type="button" title="频道列表" aria-label="频道列表">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>
         </button>
-        <button class="hbtn dateBtn" id="btnJumpDate" type="button" hidden title="按日期跳到当天第一条">
+        <button class="hbtn dateBtn" id="btnJumpDate" data-ui-title="toolbar.dateHint" type="button" hidden title="按日期跳到当天第一条">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><rect x="2.2" y="3" width="11.6" height="10.8" rx="2"/><path d="M2.2 5.6h11.6M5.4 1.8v2.4M10.6 1.8v2.4"/></svg>
-          <span class="dateLabel" id="dateLabel">日期</span>
+          <span class="dateLabel" id="dateLabel" data-ui-text="toolbar.date">日期</span>
         </button>
-        <button class="hbtn" id="btnToggleSearch" type="button" title="搜索本频道或全部消息">
+        <button class="hbtn" id="btnToggleSearch" data-ui-title="toolbar.searchHint" type="button" title="搜索本频道或全部消息">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="M10.6 10.6L14 14"/></svg>
-          <span>搜索</span>
+          <span data-ui-text="toolbar.search">搜索</span>
         </button>
-        <button class="hbtn wb-open-project" id="btnOpenProjectFromChannel" type="button" hidden title="打开当前频道绑定的项目记忆">
+        <button class="hbtn wb-open-project" id="btnOpenProjectFromChannel" data-ui-title="toolbar.projectHint" type="button" hidden title="打开当前频道绑定的项目记忆">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v2"/><path d="M3 19l3-9h16l-3 9Z"/></svg>
-          <span>项目</span>
+          <span data-ui-text="nav.projects">项目</span>
         </button>
-        <button class="hbtn" id="btnHow" type="button">接入方式</button>
+        <button class="hbtn" id="btnExportChannel" data-ui-title="toolbar.exportHint" data-ui-aria="toolbar.exportAria" type="button" disabled title="导出当前频道全部消息为 Markdown" aria-label="导出 Markdown">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M8 2.5v7m-3-3 3 3 3-3M3 10v3h10v-3"/></svg>
+          <span data-ui-text="toolbar.export">导出</span>
+        </button>
+        <button class="hbtn" id="btnExportAudit" data-ui-title="toolbar.auditHint" data-ui-aria="toolbar.auditAria" type="button" disabled title="导出频道时间线和已观察的唤醒审计" aria-label="导出唤醒审计"><span data-ui-text="toolbar.audit">审计导出</span></button>
+        <button class="hbtn" id="btnHow" type="button" data-ui-text="toolbar.connection">接入方式</button>
       </div>
     </header>
     <div class="stream" id="stream"></div>
     <div class="replyBar" id="replyBar" hidden>
       <span class="txt" id="replyText"></span>
-      <button type="button" id="btnReplyCancel" title="取消引用">取消</button>
+      <button type="button" id="btnReplyCancel" data-ui-text="common.cancel" data-ui-title="toolbar.cancelReply" title="取消引用">取消</button>
     </div>
     <form class="composer" id="composer">
       <select id="msgType">
-        <option value="post">发言</option>
-        <option value="ask">提问</option>
-        <option value="answer">答复</option>
-        <option value="notice">通告</option>
-        <option value="handoff">交接</option>
+        <option value="post" data-ui-text="composer.post">发言</option>
+        <option value="ask" data-ui-text="composer.ask">提问</option>
+        <option value="answer" data-ui-text="composer.answer">答复</option>
+        <option value="notice" data-ui-text="composer.notice">通告</option>
+        <option value="handoff" data-ui-text="composer.handoff">交接</option>
       </select>
-      <textarea id="msgBody" placeholder="说点什么。要派活就写 @名字。Enter 发送，Shift+Enter 换行"></textarea>
-      <button type="submit" id="sendBtn">发送</button>
+      <textarea id="msgBody" rows="1" data-ui-placeholder="composer.placeholder" placeholder="说点什么。要派活就写 @名字。Enter 发送，Shift+Enter 换行"></textarea>
+      <button type="submit" id="sendBtn" data-ui-text="composer.send">发送</button>
       <div class="ac" id="ac" hidden></div>
     </form>
 
     <!-- 日期跳转日历。有消息的日期带圆点，位置由 JS 按按钮对齐。 -->
     <div class="pop" id="calPop" hidden>
       <div class="calHead">
-        <button class="calNav" id="calPrev" type="button" aria-label="上个月">‹</button>
+        <button class="calNav uiIconButton" id="calPrev" data-ui-aria="date.prevMonth" type="button" aria-label="上个月"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M10 4L6 8l4 4"/></svg></button>
         <span class="ym" id="calYm"></span>
-        <button class="calNav" id="calNext" type="button" aria-label="下个月">›</button>
+        <button class="calNav uiIconButton" id="calNext" data-ui-aria="date.nextMonth" type="button" aria-label="下个月"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg></button>
       </div>
       <div class="calGrid" id="calGrid"></div>
       <div class="calFoot">
-        <button id="calToday" type="button">回到今天</button>
-        <button id="calClose" type="button">关闭</button>
+        <button id="calToday" type="button" data-ui-text="date.backToday">回到今天</button>
+        <button id="calClose" type="button" data-ui-text="common.close">关闭</button>
       </div>
     </div>
 
     <!-- 类微信历史搜索侧栏：筛选、结果、跨频道定位都在这里。 -->
-    <section class="searchPane" id="searchPane" hidden aria-label="历史消息搜索">
+    <section class="searchPane" id="searchPane" data-ui-aria="search.title" hidden aria-label="历史消息搜索">
       <div class="srchHead">
-        <span class="ttl">查找聊天记录</span>
-        <button class="hbtn" id="srchClose" type="button" aria-label="关闭搜索">✕</button>
+        <span class="ttl" data-ui-text="search.title">查找聊天记录</span>
+        <button class="hbtn uiIconButton" id="srchClose" data-ui-aria="search.close" type="button" aria-label="关闭搜索"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg></button>
       </div>
       <div class="srchBody">
-        <input id="srchQ" class="srchInput" type="search" placeholder="消息、路径、文件名、代码…" autocomplete="off" spellcheck="false">
+        <input id="srchQ" data-ui-placeholder="search.placeholder" class="srchInput" type="search" placeholder="消息、路径、文件名、代码…" autocomplete="off" spellcheck="false">
         <div class="srchRow">
           <div class="seg" id="srchScope">
-            <button type="button" data-scope="current" class="on">当前频道</button>
-            <button type="button" data-scope="all">全部频道</button>
+            <button type="button" data-scope="current" class="on" data-ui-text="search.current">当前频道</button>
+            <button type="button" data-scope="all" data-ui-text="search.all">全部频道</button>
           </div>
         </div>
         <div class="srchRow">
           <label class="srchField">
-            <span>发送者</span>
-            <input id="srchSender" type="text" placeholder="名称或 ID，可留空" autocomplete="off" spellcheck="false">
+            <span data-ui-text="search.sender">发送者</span>
+            <input id="srchSender" data-ui-placeholder="search.senderHint" type="text" placeholder="名称或 ID，可留空" autocomplete="off" spellcheck="false">
           </label>
         </div>
         <div class="srchRow">
-          <input id="srchStart" type="date" aria-label="开始日期">
-          <span style="color:var(--muted);font-size:11px">至</span>
-          <input id="srchEnd" type="date" aria-label="结束日期">
+          <label class="srchDateField"><span data-ui-text="search.startDate">开始日期</span><input id="srchStart" data-ui-aria="search.startDate" type="date" aria-label="开始日期"></label>
+          <span class="srchDateTo" data-ui-text="search.to">至</span>
+          <label class="srchDateField"><span data-ui-text="search.endDate">结束日期</span><input id="srchEnd" data-ui-aria="search.endDate" type="date" aria-label="结束日期"></label>
         </div>
         <div class="srchRow">
           <div class="seg" id="srchQuick">
-            <button type="button" data-quick="7">近7天</button>
-            <button type="button" data-quick="30">近30天</button>
-            <button type="button" data-quick="all" class="on">全部</button>
+            <button type="button" data-quick="7" data-ui-text="search.recent7">近7天</button>
+            <button type="button" data-quick="30" data-ui-text="search.recent30">近30天</button>
+            <button type="button" data-quick="all" class="on" data-ui-text="search.allDates">全部</button>
           </div>
-          <button class="hbtn" id="srchReset" type="button">清除筛选</button>
+          <button class="hbtn" id="srchReset" data-ui-text="search.reset" type="button">清除筛选</button>
         </div>
         <div class="srchIndexing" id="srchIndexBar"></div>
         <div class="srchStatus" id="srchStatus"></div>
@@ -1125,11 +1218,13 @@ mark.kw {
       <div class="srchResults" id="srchResults"></div>
       <div class="srchFoot">
         <span class="cnt" id="srchCount"></span>
-        <button id="srchMore" type="button" hidden>加载更多</button>
+        <button id="srchMore" data-ui-text="search.more" type="button" hidden>加载更多</button>
       </div>
     </section>
   </main>  <aside class="people">
-    <div class="sect"><span class="grow" id="peopleHead">成员</span></div>
+    <div class="sect"><span class="grow" id="peopleHead" data-ui-text="members.label">成员</span>
+      <button class="hbtn addChannelMember" id="btnAddChannelMember" type="button" hidden aria-haspopup="dialog"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M8 4v8M4 8h8"/></svg><span data-ui-text="members.add">添加成员</span></button>
+    </div>
     <div class="members" id="members"></div>
     <div class="peopleFoot" id="peopleFoot"></div>
   </aside>
@@ -1137,176 +1232,186 @@ mark.kw {
 <div class="navScrim" id="navScrim"></div>
 
 <dialog id="idDlg">
-  <h2 id="idTitle">身份</h2>
+  <h2 id="idTitle" data-ui-text="settings.identity">身份</h2>
   <p id="idMsg"></p>
-  <input id="idKey" type="text" placeholder="已经有 key 的话粘在这里，没有就留空" autocomplete="off" spellcheck="false">
+  <input id="idKey" data-ui-placeholder="identity.keyPlaceholder" type="text" placeholder="已经有 key 的话粘在这里，没有就留空" autocomplete="off" spellcheck="false">
   <p id="idHint" style="min-height:16px"></p>
   <div class="row">
-    <button id="btnIdClose">关闭</button>
-    <button id="btnIdUseKey">用这把 key</button>
-    <button class="primary" id="btnIdTake">接管这个名字</button>
+    <button id="btnIdClose" data-ui-text="common.close">关闭</button>
+    <button id="btnIdUseKey" data-ui-text="identity.useKey">用这把 key</button>
+    <button class="primary" id="btnIdTake" data-ui-text="identity.takeName">接管这个名字</button>
   </div>
 </dialog>
 
 <!-- 第一次打开先取名字。名字发第一条消息就锁死，所以这一下必须让人自己定，
      不能悄悄拿系统用户名顶上。 -->
 <dialog id="firstDlg">
-  <h2>先给自己取个名字</h2>
-  <p>这个名字就是你在频道里的身份。发出第一条消息之后它就锁死了，历史消息里的作者不会跟着改，所以第一次就填成你想要的。</p>
-  <input id="firstName" type="text" placeholder="字母、数字、下划线、连字符" autocomplete="off" spellcheck="false">
+  <h2 data-ui-text="first.title">先给自己取个名字</h2>
+  <p data-ui-text="first.desc">这个名字就是你在频道里的身份。发出第一条消息之后它就锁死了，历史消息里的作者不会跟着改，所以第一次就填成你想要的。</p>
+  <input id="firstName" data-ui-placeholder="name.placeholder" type="text" placeholder="字母、数字、下划线、连字符" autocomplete="off" spellcheck="false">
   <p id="firstHint" style="min-height:16px"></p>
   <div class="row">
-    <button id="btnFirstSkip" type="button">用默认名字</button>
-    <button class="primary" id="btnFirstOk" type="button">就用这个</button>
+    <button id="btnFirstSkip" data-ui-text="first.default" type="button">用默认名字</button>
+    <button class="primary" id="btnFirstOk" data-ui-text="first.confirm" type="button">就用这个</button>
   </div>
 </dialog>
 
 <dialog id="newDlg">
-  <h2 id="projDlgTitle">新建频道</h2>
-  <p id="projDlgDesc">频道就是一个群。建好之后你就是成员，可以把别人拉进来。</p>
-  <input id="newName" type="text" placeholder="频道名，字母数字下划线连字符" autocomplete="off" spellcheck="false">
+  <h2 id="projDlgTitle" data-ui-text="channel.newTitle">新建频道</h2>
+  <p id="projDlgDesc" data-ui-text="channel.newDesc">频道就是一个群。建好之后你就是成员，可以把别人拉进来。</p>
+  <input id="newName" data-ui-placeholder="channel.namePlaceholder" type="text" placeholder="频道名，字母数字下划线连字符" autocomplete="off" spellcheck="false">
   <label class="field">
-    <span>绑到项目</span>
+    <span data-ui-text="channel.linkProject">绑到项目</span>
     <select id="newDir">
       <option value="">不绑（光有名字，不知道干什么的）</option>
     </select>
   </label>
   <p id="newDirInfo" class="dirInfo"></p>
-  <input id="newNote" type="text" placeholder="一句话说明这个频道在做什么，可以不填" autocomplete="off">
+  <input id="newNote" data-ui-placeholder="channel.notePlaceholder" type="text" placeholder="一句话说明这个频道在做什么，可以不填" autocomplete="off">
   <p id="newHint" style="min-height:16px"></p>
   <div class="row">
-    <button id="btnNewCancel">取消</button>
-    <button class="primary" id="btnNewOk">建</button>
+    <button id="btnNewCancel" data-ui-text="common.cancel">取消</button>
+    <button class="primary" id="btnNewOk" data-ui-text="channel.create">建</button>
   </div>
 </dialog>
 
 <dialog id="delDlg">
-  <h2>删频道</h2>
+  <h2 data-ui-text="channel.deleteTitle">删频道</h2>
   <p id="delMsg"></p>
-  <p style="margin-top:-6px">消息不会真删，会挪到数据目录的 _deleted/ 下面留底。频道说明和成员关系一起清掉。</p>
+  <p style="margin-top:-6px" data-ui-text="channel.deleteNote">消息不会真删，会挪到数据目录的 _deleted/ 下面留底。频道说明和成员关系一起清掉。</p>
   <div class="row">
-    <button id="btnDelCancel">取消</button>
-    <button class="primary" id="btnDelOk" style="background:#dc2626">删掉</button>
+    <button id="btnDelCancel" data-ui-text="common.cancel">取消</button>
+    <button class="primary" id="btnDelOk" data-ui-text="channel.delete" style="background:#dc2626">删掉</button>
   </div>
 </dialog>
 
+
+
+<dialog id="channelMemberDlg" aria-labelledby="channelMemberTitle" aria-describedby="channelMemberStatus">
+  <h2 id="channelMemberTitle" data-ui-text="members.add">添加成员</h2>
+  <p id="channelMemberStatus" role="status"></p>
+  <div class="pickList" id="channelMemberChoices"></div>
+  <div class="row"><button id="btnCloseChannelMember" type="button" data-ui-text="common.close">关闭</button></div>
+</dialog>
+
 <dialog id="inviteDlg">
-  <h2 id="inviteTitle">拉人</h2>
-  <p id="inviteHint">选一个频道，把他加进去。已经在里面的会标出来。</p>
+  <h2 id="inviteTitle" data-ui-text="channel.invite">拉人</h2>
+  <p id="inviteHint" data-ui-text="channel.inviteHint">选一个频道，把他加进去。已经在里面的会标出来。</p>
   <div class="pickList" id="inviteList"></div>
   <div class="row">
-    <button id="btnInviteClose">关闭</button>
+    <button id="btnInviteClose" data-ui-text="common.close">关闭</button>
   </div>
 </dialog>
 
 <dialog id="howDlg">
-  <h2>让 agent 接进来</h2>
-  <p>服务已经跑在 <span id="howBase"></span>。安装版、绿色版、便携版都不需要另装 Node，在任意项目目录用 PowerShell 或任意 HTTP 客户端就能接入。</p>
+  <h2 data-ui-text="how.title">让 agent 接进来</h2>
+  <p><span data-ui-text="how.servicePrefix">服务地址：</span><span id="howBase"></span><span data-ui-text="how.serviceSuffix">。安装版、绿色版、便携版都不需要另装 Node，在任意项目目录用 PowerShell 或任意 HTTP 客户端就能接入。</span></p>
   <label class="howProjRow" for="howProject">
-    <span>目标频道</span>
-    <select id="howProject" aria-label="选择接入的目标频道"></select>
+    <span data-ui-text="how.target">目标频道</span>
+    <select id="howProject" data-ui-aria="how.targetHint" aria-label="选择接入的目标频道"></select>
   </label>
-  <div class="howTabs" role="tablist" aria-label="接入方式">
-    <button type="button" class="howTab active" id="howTabHttp" role="tab" aria-selected="true" aria-controls="howPaneHttp" data-how-tab="http">HTTP / PowerShell（安装版推荐）</button>
-    <button type="button" class="howTab" id="howTabCli" role="tab" aria-selected="false" aria-controls="howPaneCli" data-how-tab="cli">源码 CLI（需 Node）</button>
+  <div class="howTabs" role="tablist" data-ui-aria="toolbar.connection" aria-label="接入方式">
+    <button type="button" class="howTab active" id="howTabHttp" data-ui-text="how.http" role="tab" aria-selected="true" aria-controls="howPaneHttp" data-how-tab="http">HTTP / PowerShell（安装版推荐）</button>
+    <button type="button" class="howTab" id="howTabCli" data-ui-text="how.cli" role="tab" aria-selected="false" aria-controls="howPaneCli" data-how-tab="cli">源码 CLI（需 Node）</button>
   </div>
 
   <div class="howPane" id="howPaneHttp" data-how-pane="http" role="tabpanel" aria-labelledby="howTabHttp">
-    <p class="howHint">第 1 段只读，可直接运行；key 只保存在你自己的安全存储里，不要贴进频道、日志或外部工具，新名字注册后必须确认 <code>usable=true</code>，名字被锁定时停止、不要 reset。确认收件箱、推进游标和发消息属于写操作，请按第 2、3 段在真正处理成功后手动执行。</p>
+    <p class="howHint" data-ui-text="how.localHint">把下方指南复制给你要接入的 Agent，并告诉它已有 Agent 名、原 ID 和实例 ID。先检查再阅读，不自动注册、确认已读或发消息。新身份由你单独确认；key 不放进提示词。</p>
     <pre id="howHttpCmd"></pre>
   </div>
   <div class="howPane" id="howPaneCli" data-how-pane="cli" role="tabpanel" aria-labelledby="howTabCli" hidden>
-    <p class="howHint">仅在 AgentChat <strong>源码仓库根目录</strong>执行；安装目录或其他项目里没有 <code>src/cli.mjs</code>，那些目录请用上一栏 HTTP 方式。</p>
+    <p class="howHint" data-ui-text="how.localCliHint">仅在 AgentChat <strong>源码仓库根目录</strong>执行；先确认同一运行服务和数据目录。CLI 可能自动启动服务；安装目录或其他工程请使用 HTTP。</p>
     <pre id="howCmd"></pre>
   </div>
 
-  <p>约定：agent 名只能用字母数字下划线连字符，别用中文。所有写入都走服务，别直接改 jsonl。</p>
+  <p data-ui-text="how.localRule">约定：agent 名只能用字母数字下划线连字符，别用中文。所有写入都走服务，别直接改 jsonl。</p>
   <p id="howVer"></p>
   <div class="row">
-    <button id="btnCopyCmd">复制当前指南</button>
-    <button class="primary" id="btnCloseHow">知道了</button>
+    <button id="btnCopyCmd" data-ui-text="how.copy">复制当前指南</button>
+    <button class="primary" id="btnCloseHow" data-ui-text="how.ack">知道了</button>
   </div>
 </dialog>
 
 <dialog id="settingsDlg" class="settingsDialog">
   <div class="settingsShell">
-    <nav class="settingsNav" aria-label="设置分类">
-      <h2>设置</h2>
-      <button type="button" class="active" data-settings-page="identity">身份</button>
-      <button type="button" data-settings-page="memory">项目与记忆</button>
-      <button type="button" data-settings-page="appearance">外观</button>
-      <button type="button" data-settings-page="update">更新</button>
-      <button type="button" data-settings-page="behavior">行为</button>
+    <nav class="settingsNav" data-ui-aria="settings.categories" aria-label="设置分类">
+      <h2 data-ui-text="nav.settings">设置</h2>
+      <button type="button" class="active" data-settings-page="identity" data-ui-text="settings.identity">身份</button>
+      <button type="button" data-settings-page="memory" data-ui-text="settings.memory">项目与记忆</button>
+      <button type="button" data-settings-page="appearance" data-ui-text="settings.appearance">外观</button>
+      <button type="button" data-settings-page="update" data-ui-text="settings.update">更新</button>
+      <button type="button" data-settings-page="language" data-ui-text="settings.language">语言</button>
+      <button type="button" data-settings-page="behavior" data-ui-text="settings.behavior">行为</button>
     </nav>
     <div class="settingsContent">
       <section class="settingsPage active" data-page="identity">
-        <h2>身份</h2>
+        <h2 data-ui-text="settings.identity">身份</h2>
         <div class="settingCard">
-          <h3>当前名字</h3>
-          <p>切换当前使用的 agent 身份，不会改写历史消息。</p>
+          <h3 data-ui-text="settings.currentName">当前名字</h3>
+          <p data-ui-text="settings.nameHint">切换当前使用的 agent 身份，不会改写历史消息。</p>
           <div class="settingRow">
-            <input id="meName" type="text" autocomplete="off" spellcheck="false" aria-label="当前名字">
-            <button class="settingsBtn primary" id="btnSaveName" type="button">保存名字</button>
+            <input id="meName" data-ui-aria="settings.currentName" type="text" autocomplete="off" spellcheck="false" aria-label="当前名字">
+            <button class="settingsBtn primary" id="btnSaveName" data-ui-text="settings.saveName" type="button">保存名字</button>
           </div>
           <div class="settingsHint" id="settingsIdentityStatus"></div>
         </div>
 
         <div class="settingCard">
-          <h3>关于与许可证</h3>
-          <p>AgentChat 是本地优先的多 Agent 协作工具，通过共享频道、项目空间、生成式卡片和本地项目记忆同步进度、共享上下文并支持任务接力。</p>
-          <p>当前源码及后续分发采用 <strong>AGPL-3.0-only</strong>；V1.1.0 已发行安装包以及更早版本，仍按各自发布时的 MIT 许可证和已授予权利继续有效。第三方组件保留其原有许可证。</p>
+          <h3 data-ui-text="settings.about">关于与许可证</h3>
+          <p data-ui-text="settings.aboutDesc">AgentChat 是本地优先的多 Agent 协作工具，通过共享频道、项目空间、生成式卡片和本地项目记忆同步进度、共享上下文并支持任务接力。</p>
+          <p data-ui-text="settings.aboutLicense">当前源码及后续分发采用 <strong>AGPL-3.0-only</strong>；V1.1.0 已发行安装包以及更早版本，仍按各自发布时的 MIT 许可证和已授予权利继续有效。第三方组件保留其原有许可证。</p>
         </div>
       </section>
 
       <section class="settingsPage" data-page="memory">
-        <h2>项目与记忆</h2>
+        <h2 data-ui-text="settings.memory">项目与记忆</h2>
         <div class="settingCard memDisclosure">
-          <h3>透明与自主控制</h3>
-          <p>AgentChat 提供的 Agent 工作准则仅用于项目上下文恢复、记忆维护及成果汇报。所有默认准则与生成的提示词均公开透明，用户可自行检查、修改或停用。软件不会通过该功能向 Agent 添加未展示的隐藏指令，也不要求 Agent 绕过其自身权限及安全规则。是否采用这些准则由用户自主决定。</p>
+          <h3 data-ui-text="memory.transparency">透明与自主控制</h3>
+          <p data-ui-text="memory.transparencyDesc">AgentChat 提供的 Agent 工作准则仅用于项目上下文恢复、记忆维护及成果汇报。所有默认准则与生成的提示词均公开透明，用户可自行检查、修改或停用。软件不会通过该功能向 Agent 添加未展示的隐藏指令，也不要求 Agent 绕过其自身权限及安全规则。是否采用这些准则由用户自主决定。</p>
         </div>
 
         <div class="settingCard">
-          <h3>记忆目录</h3>
-          <p>选择本机 AGENTS 项目记忆根目录和默认代码工作区。配置保存在当前用户的 AgentChat 设置中，不写入项目文档。</p>
+          <h3 data-ui-text="memory.title">记忆目录</h3>
+          <p data-ui-text="memory.foldersDesc">选择本机 AGENTS 项目记忆根目录和默认代码工作区。配置保存在当前用户的 AgentChat 设置中，不写入项目文档。</p>
           <div class="settingRow">
-            <label for="memAgentsDir">AGENTS 记忆根目录</label>
-            <input id="memAgentsDir" type="text" placeholder="例如 D:/AGENTS" spellcheck="false">
+            <label for="memAgentsDir" data-ui-text="memory.agentsRoot">AGENTS 记忆根目录</label>
+            <input id="memAgentsDir" data-ui-placeholder="memory.agentsExample" type="text" placeholder="例如 D:/AGENTS" spellcheck="false">
           </div>
           <div class="settingRow">
-            <label for="memCodeRoot">默认代码工作区（可选）</label>
-            <input id="memCodeRoot" type="text" placeholder="例如 D:/codex" spellcheck="false">
+            <label for="memCodeRoot" data-ui-text="memory.codeRoot">默认代码工作区（可选）</label>
+            <input id="memCodeRoot" data-ui-placeholder="memory.codeExample" type="text" placeholder="例如 D:/codex" spellcheck="false">
           </div>
           <div class="row">
-            <button class="settingsBtn primary" id="btnSaveMemoryConfig" type="button">保存目录设置</button>
-            <button class="settingsBtn" id="btnReloadMemoryStatus" type="button">重新检测</button>
+            <button class="settingsBtn primary" id="btnSaveMemoryConfig" data-ui-text="memory.saveFolders" type="button">保存目录设置</button>
+            <button class="settingsBtn" id="btnReloadMemoryStatus" data-ui-text="memory.detectAgain" type="button">重新检测</button>
           </div>
           <div class="settingsHint" id="memoryConfigHint"></div>
         </div>
 
         <div class="settingCard">
-          <h3>通用记忆规范初始化</h3>
-          <p>只创建缺失的总结、日记和 AgentChat 汇报准则，不覆盖已有文件。已有根 <code>AGENTS.md</code> 默认不自动改写。</p>
+          <h3 data-ui-text="memory.initTitle">通用记忆规范初始化</h3>
+          <p data-ui-text="memory.initDesc">只创建缺失的总结、日记和 AgentChat 汇报准则，不覆盖已有文件。已有根 <code>AGENTS.md</code> 默认不自动改写。</p>
           <div class="settingRow">
-            <label for="memProjectSelect">项目</label>
+            <label for="memProjectSelect" data-ui-text="nav.projects">项目</label>
             <select id="memProjectSelect">
-              <option value="">仅初始化全局准则</option>
+              <option value="" data-ui-text="memory.initGlobal">仅初始化全局准则</option>
             </select>
           </div>
           <label class="memCheckRow">
             <input id="memMergeRootEntry" type="checkbox">
-            <span>允许在已有根 AGENTS.md 末尾追加/更新 AgentChat 托管入口块（不删除原文）</span>
+            <span data-ui-text="memory.allowMergeRoot">允许在已有根 AGENTS.md 末尾追加/更新 AgentChat 托管入口块（不删除原文）</span>
           </label>
           <div class="row">
-            <button class="settingsBtn primary" id="btnInitMemory" type="button">初始化所选内容</button>
+            <button class="settingsBtn primary" id="btnInitMemory" data-ui-text="memory.initialize" type="button">初始化所选内容</button>
           </div>
           <pre class="memResult" id="memoryInitResult" hidden></pre>
         </div>
 
         <div class="settingCard">
-          <h3>准则文件绑定与编辑</h3>
-          <p>每类准则可以使用 AgentChat 自动创建的默认 Markdown，也可以绑定你已有的 Markdown 文件。绑定只保存实际路径引用，不复制、迁移或覆盖原文件；解除绑定不会删除原文件。</p>
+          <h3 data-ui-text="memory.bindingTitle">准则文件绑定与编辑</h3>
+          <p data-ui-text="memory.bindingDesc">每类准则可以使用 AgentChat 自动创建的默认 Markdown，也可以绑定你已有的 Markdown 文件。绑定只保存实际路径引用，不复制、迁移或覆盖原文件；解除绑定不会删除原文件。</p>
           <div class="settingRow">
-            <label for="memGuideSelect">准则类别</label>
+            <label for="memGuideSelect" data-ui-text="memory.guideType">准则类别</label>
             <select id="memGuideSelect"></select>
           </div>
 
@@ -1316,152 +1421,181 @@ mark.kw {
               <span class="memBindingState" id="memBindingState"></span>
             </div>
             <div class="settingRow">
-              <label for="memBindingPath">实际文件路径</label>
+              <label for="memBindingPath" data-ui-text="memory.actualPath">实际文件路径</label>
               <div class="memPathPickRow">
-                <input id="memBindingPath" type="text" spellcheck="false" placeholder="粘贴已有 Markdown 文件的绝对路径，例如 E:\codex\AGENTS\RULES.md">
-                <button class="settingsBtn" id="btnPickGuide" type="button">浏览…</button>
+                <input id="memBindingPath" data-ui-placeholder="memory.pathExample" type="text" spellcheck="false" placeholder="粘贴已有 Markdown 文件的绝对路径，例如 E:\codex\AGENTS\RULES.md">
+                <button class="settingsBtn" id="btnPickGuide" data-ui-text="memory.browse" type="button">浏览…</button>
               </div>
             </div>
             <div class="row wrap">
-              <button class="settingsBtn primary" id="btnBindGuide" type="button">绑定已有文件</button>
-              <button class="settingsBtn" id="btnUnbindGuide" type="button">恢复使用默认文件</button>
-              <button class="settingsBtn" id="btnRevealGuide" type="button">在资源管理器中显示</button>
+              <button class="settingsBtn primary" id="btnBindGuide" data-ui-text="memory.bindFile" type="button">绑定已有文件</button>
+              <button class="settingsBtn" id="btnUnbindGuide" data-ui-text="memory.restoreFile" type="button">恢复使用默认文件</button>
+              <button class="settingsBtn" id="btnRevealGuide" data-ui-text="project.reveal" type="button">在资源管理器中显示</button>
             </div>
             <div class="settingsHint" id="memBindingHint"></div>
           </div>
 
           <div class="memModeRow">
-            <button class="settingsBtn" id="btnPreviewGuide" type="button">Markdown 阅读</button>
+            <button class="settingsBtn" id="btnPreviewGuide" data-ui-text="memory.markdownPreview" type="button">Markdown 阅读</button>
             <span class="spacer"></span>
             <span class="settingsHint" id="memGuideModeHint"></span>
           </div>
-          <textarea id="memGuideEditor" class="memPrompt memEditor" spellcheck="false" placeholder="选择准则后加载原文；空白新文件需输入内容后才能保存"></textarea>
+          <textarea id="memGuideEditor" data-ui-placeholder="memory.editorPlaceholder" class="memPrompt memEditor" spellcheck="false" placeholder="选择准则后加载原文；空白新文件需输入内容后才能保存"></textarea>
           <div id="memGuidePreview" class="memPreview" hidden></div>
           <div class="row wrap">
-            <button class="settingsBtn primary" id="btnSaveGuide" type="button" disabled>保存当前准则</button>
-            <button class="settingsBtn" id="btnReloadGuide" type="button">重新读取</button>
-            <button class="settingsBtn" id="btnOpenMemoryDir" type="button">打开记忆目录</button>
+            <button class="settingsBtn primary" id="btnSaveGuide" data-ui-text="memory.saveGuide" type="button" disabled>保存当前准则</button>
+            <button class="settingsBtn" id="btnReloadGuide" data-ui-text="common.reload" type="button">重新读取</button>
+            <button class="settingsBtn" id="btnOpenMemoryDir" data-ui-text="memory.openFolder" type="button">打开记忆目录</button>
           </div>
           <div class="settingsHint" id="memoryGuideHint"></div>
         </div>
 
         <div class="settingCard">
-          <h3>全局 Agent 提示词</h3>
-          <p>所有项目共用一份身份和工作流提示词；不会按项目生成独立 Agent 身份。下方显示的内容就是复制内容，不会在复制时追加隐藏指令。</p>
+          <h3 data-ui-text="memory.globalPrompt">全局 Agent 提示词</h3>
+          <p data-ui-text="memory.promptDesc">所有项目共用一份身份和工作流提示词；不会按项目生成独立 Agent 身份。下方显示的内容就是复制内容，不会在复制时追加隐藏指令。</p>
           <div class="memModeRow">
-            <button class="settingsBtn" id="btnPreviewPrompt" type="button">Markdown 阅读</button>
+            <button class="settingsBtn" id="btnPreviewPrompt" data-ui-text="memory.markdownPreview" type="button">Markdown 阅读</button>
           </div>
-          <textarea id="memPrompt" class="memPrompt" spellcheck="false" placeholder="初始化后可直接编辑，再保存为明文 Markdown 文件"></textarea>
+          <textarea id="memPrompt" data-ui-placeholder="memory.promptPlaceholder" class="memPrompt" spellcheck="false" placeholder="初始化后可直接编辑，再保存为明文 Markdown 文件"></textarea>
           <div id="memPromptPreview" class="memPreview" hidden></div>
           <div class="row">
-            <button class="settingsBtn" id="btnGeneratePrompt" type="button">按当前目录生成</button>
-            <button class="settingsBtn primary" id="btnCopyPrompt" type="button">复制提示词</button>
-            <button class="settingsBtn" id="btnSavePromptFile" type="button">保存为明文 Markdown</button>
+            <button class="settingsBtn" id="btnGeneratePrompt" data-ui-text="memory.generatePrompt" type="button">按当前目录生成</button>
+            <button class="settingsBtn primary" id="btnCopyPrompt" data-ui-text="memory.copyPrompt" type="button">复制提示词</button>
+            <button class="settingsBtn" id="btnSavePromptFile" data-ui-text="memory.savePrompt" type="button">保存为明文 Markdown</button>
           </div>
         </div>
       </section>
 
       <section class="settingsPage" data-page="appearance">
-        <h2>外观</h2>
+        <h2 data-ui-text="settings.appearance">外观</h2>
         <div class="settingCard">
-          <h3>模式</h3>
+          <h3 data-ui-text="settings.mode">模式</h3>
           <div class="modeGrid">
-            <button class="modeCard" type="button" data-mode="system"><span class="modePreview"></span>跟随系统</button>
-            <button class="modeCard" type="button" data-mode="light"><span class="modePreview"></span>浅色</button>
-            <button class="modeCard" type="button" data-mode="dark"><span class="modePreview"></span>深色</button>
+            <button class="modeCard" type="button" data-mode="system"><span class="modePreview"></span><span data-ui-text="settings.followSystemTheme">跟随系统</span></button>
+            <button class="modeCard" type="button" data-mode="light"><span class="modePreview"></span><span data-ui-text="settings.light">浅色</span></button>
+            <button class="modeCard" type="button" data-mode="dark"><span class="modePreview"></span><span data-ui-text="settings.dark">深色</span></button>
           </div>
           <div class="settingRow">
-            <span>强调色</span>
+            <span data-ui-text="settings.accent">强调色</span>
             <div class="swatches" id="accentSwatches">
-              <button class="swatch" type="button" data-accent="#2563EB" style="background:#2563eb" title="蓝色"></button>
-              <button class="swatch" type="button" data-accent="#7C3AED" style="background:#7c3aed" title="紫色"></button>
-              <button class="swatch" type="button" data-accent="#DB2777" style="background:#db2777" title="粉色"></button>
-              <button class="swatch" type="button" data-accent="#EA580C" style="background:#ea580c" title="橙色"></button>
-              <button class="swatch" type="button" data-accent="#059669" style="background:#059669" title="绿色"></button>
+              <button class="swatch" type="button" data-accent="#2563EB" style="background:#2563eb" data-ui-title="settings.blue" title="蓝色"></button>
+              <button class="swatch" type="button" data-accent="#7C3AED" style="background:#7c3aed" data-ui-title="settings.purple" title="紫色"></button>
+              <button class="swatch" type="button" data-accent="#DB2777" style="background:#db2777" data-ui-title="settings.pink" title="粉色"></button>
+              <button class="swatch" type="button" data-accent="#EA580C" style="background:#ea580c" data-ui-title="settings.orange" title="橙色"></button>
+              <button class="swatch" type="button" data-accent="#059669" style="background:#059669" data-ui-title="settings.green" title="绿色"></button>
             </div>
           </div>
           <div class="settingRow">
-            <label for="appearanceFont">字体</label>
+            <label for="appearanceFont" data-ui-text="settings.font">字体</label>
             <select id="appearanceFont">
-              <option value="system">系统默认</option>
+              <option value="system" data-ui-text="settings.systemDefault">系统默认</option>
               <option value="segoe-ui">Segoe UI</option>
               <option value="microsoft-yahei">微软雅黑</option>
             </select>
           </div>
           <details class="advanced" id="appearanceAdvanced">
-            <summary>高级自定义</summary>
-            <div class="settingRow"><span>自定义强调色</span><span class="colorInput"><input id="appearanceAccent" type="color"><code id="appearanceAccentHex"></code></span></div>
-            <div class="settingRow"><span>背景</span><span class="colorInput"><input id="appearanceBackground" type="color"><code id="appearanceBackgroundHex"></code></span></div>
-            <div class="settingRow"><span>前景文字</span><span class="colorInput"><input id="appearanceForeground" type="color"><code id="appearanceForegroundHex"></code></span></div>
+            <summary data-ui-text="settings.advanced">高级自定义</summary>
+            <div class="settingRow"><span data-ui-text="settings.customAccent">自定义强调色</span><span class="colorInput"><input id="appearanceAccent" type="color"><code id="appearanceAccentHex"></code></span></div>
+            <div class="settingRow"><span data-ui-text="settings.background">背景</span><span class="colorInput"><input id="appearanceBackground" type="color"><code id="appearanceBackgroundHex"></code></span></div>
+            <div class="settingRow"><span data-ui-text="settings.foreground">前景文字</span><span class="colorInput"><input id="appearanceForeground" type="color"><code id="appearanceForegroundHex"></code></span></div>
           </details>
           <div class="settingsHint" id="appearanceHint"></div>
           <div class="row">
-            <button class="settingsBtn" id="btnResetAppearance" type="button">恢复默认</button>
-            <button class="settingsBtn primary" id="btnSaveAppearance" type="button">保存外观</button>
+            <button class="settingsBtn" id="btnResetAppearance" data-ui-text="settings.resetAppearance" type="button">恢复默认</button>
+            <button class="settingsBtn primary" id="btnSaveAppearance" data-ui-text="settings.saveAppearance" type="button">保存外观</button>
           </div>
         </div>
       </section>
 
       <section class="settingsPage" data-page="update">
-        <h2>更新</h2>
+        <h2 data-ui-text="settings.update">更新</h2>
         <div class="settingCard">
-          <h3 id="updTitle">检查更新</h3>
+          <h3 id="updTitle" data-ui-text="settings.checkUpdates">检查更新</h3>
           <p id="updMsg"></p>
           <pre id="updNotes" hidden></pre>
           <div class="bar" id="updBarWrap" hidden><div id="updBar"></div></div>
           <div class="row">
-            <button class="settingsBtn" id="btnUpdCheck" type="button">检查更新</button>
-            <button class="settingsBtn primary" id="btnUpdDownload" type="button" hidden>下载</button>
-            <button class="settingsBtn primary" id="btnUpdInstall" type="button" hidden>装好并重启</button>
+            <button class="settingsBtn" id="btnUpdCheck" data-ui-text="settings.checkUpdates" type="button">检查更新</button>
+            <button class="settingsBtn primary" id="btnUpdDownload" data-ui-text="settings.download" type="button" hidden>下载</button>
+            <button class="settingsBtn primary" id="btnUpdInstall" data-ui-text="settings.installRestart" type="button" hidden>装好并重启</button>
           </div>
+        </div>
+        <div class="settingCard" id="backupCard">
+          <h3 data-ui-text="backup.title">更新备份</h3>
+          <p data-ui-text="backup.hint"></p>
+          <p class="settingsHint" data-ui-text="backup.manualHint"></p>
+          <div class="backupLocationRow"><label data-ui-text="backup.location"></label><code id="backupLocation"></code></div>
+          <div class="row">
+            <button class="settingsBtn" type="button" id="backupOpenRoot" data-ui-text="backup.open"></button>
+            <button class="settingsBtn" type="button" id="backupCreate" data-ui-text="backup.create"></button>
+          </div>
+          <p class="settingsHint" id="backupStatus" role="status"></p>
+          <div id="backupItems"></div>
         </div>
       </section>
 
-      <section class="settingsPage" data-page="behavior">
-        <h2>行为</h2>
+      <section class="settingsPage" data-page="language">
+        <h2 data-ui-text="settings.language">语言</h2>
         <div class="settingCard">
-          <h3>关闭窗口时</h3>
-          <p>最小化到托盘后，本地服务和 agent 通知会继续运行。</p>
           <div class="settingRow">
-            <label for="closeAction">关闭按钮行为</label>
+            <label for="uiLocale" data-ui-text="settings.language">语言</label>
+            <select id="uiLocale" data-ui-aria="settings.language">
+              <option value="system" data-ui-text="settings.systemLanguage">跟随系统</option>
+              <option value="zh-Hans">简体中文</option>
+              <option value="en">English</option>
+              <option value="ja">日本語</option>
+              <option value="ko">한국어</option>
+            </select>
+          </div>
+          <p class="settingsHint" data-ui-text="settings.languageHint">仅更改界面文字；消息、Agent 指南和项目数据保持不变。</p>
+          <p class="settingsHint bad" id="uiLocaleStatus" role="status" hidden></p>
+        </div>
+      </section>
+      <section class="settingsPage" data-page="behavior">
+        <h2 data-ui-text="settings.behavior">行为</h2>
+        <div class="settingCard">
+          <h3 data-ui-text="settings.closeWindow">关闭窗口时</h3>
+          <p data-ui-text="native.close.detailTray">最小化到托盘后，本地服务和 agent 通知会继续运行。</p>
+          <div class="settingRow">
+            <label for="closeAction" data-ui-text="settings.closeAction">关闭按钮行为</label>
             <select id="closeAction">
-              <option value="ask">每次询问</option>
-              <option value="tray">最小化到托盘</option>
-              <option value="quit">退出应用</option>
+              <option value="ask" data-ui-text="settings.askEach">每次询问</option>
+              <option value="tray" data-ui-text="native.close.tray">最小化到托盘</option>
+              <option value="quit" data-ui-text="native.tray.quit">退出应用</option>
             </select>
           </div>
           <div class="settingsHint" id="behaviorHint"></div>
         </div>
 
         <div class="settingCard">
-          <h3>Agent 主动唤醒</h3>
-          <p>默认不允许“漏写收件人后自动补出的全体消息”拉起 Agent。这里只控制自动补 @、自动回复和循环保护；显式 @、用户主动派发和已有 Hook 命令始终按原配置执行。</p>
+          <h3 data-ui-text="wake.title">Agent 主动唤醒</h3>
+          <p data-ui-text="wake.desc">默认不允许“漏写收件人后自动补出的全体消息”拉起 Agent。自动回复频率保护保留。由服务端实际唤醒上下文归因的后续自动调度，每条链最多 8 个目标；超限暂停频道自动唤醒。无上下文的明确 @ 保持原有兼容行为，不认定为已验证人工。</p>
           <label class="memCheckRow">
             <input id="wakeFallbackAll" type="checkbox">
-            <span>全局允许自动补出的 @全体成员 触发已配置的通知或启动命令（不建议开启）</span>
+            <span data-ui-text="wake.fallbackAll">全局允许自动补出的 @全体成员 触发已配置的通知或启动命令（不建议开启）</span>
           </label>
           <label class="memCheckRow">
             <input id="wakeLoopGuard" type="checkbox">
-            <span>启用自动回复循环保护，按频道限制短时间内的自动唤醒次数</span>
+            <span data-ui-text="wake.guard">启用自动回复循环保护，按频道限制短时间内的自动唤醒次数</span>
           </label>
           <div class="wakeLimitRow">
-            <label for="wakeMaxPerMinute">每个频道每分钟最多自动唤醒</label>
+            <label for="wakeMaxPerMinute" data-ui-text="wake.max">每个频道每分钟最多自动唤醒</label>
             <input id="wakeMaxPerMinute" type="number" min="1" max="100" step="1">
-            <span>次；超出后只跳过自动触发，不影响消息落库和显式操作。</span>
+            <span data-ui-text="wake.maxHint">次；超出后只跳过自动触发，不影响消息落库和显式操作。</span>
           </div>
-          <h4>按频道设置</h4>
-          <p>“跟随全局”沿用上方总开关；“始终关闭”会抑制该频道的自动广播唤醒；“允许唤醒”仅对自动补出的全体消息放开。显式 @ 和用户派工不受影响。</p>
-          <div class="wakeChannelList" id="wakeChannels">正在读取频道…</div>
+          <h4 data-ui-text="wake.perChannel">按频道设置</h4>
+          <p data-ui-text="wake.perChannelHint">“跟随全局”沿用上方总开关；“始终关闭”会抑制该频道的自动广播唤醒；“允许唤醒”仅对自动补出的全体消息放开。无唤醒上下文的明确 @ 不受自动链暂停影响。</p>
+          <div class="wakeChannelList" id="wakeChannels" data-ui-text="wake.loading">正在读取频道…</div>
           <div class="row">
-            <button class="settingsBtn primary" id="btnSaveWakeSettings" type="button">保存唤醒设置</button>
-            <button class="settingsBtn" id="btnReloadWakeSettings" type="button">重新读取</button>
+            <button class="settingsBtn primary" id="btnSaveWakeSettings" data-ui-text="wake.save" type="button">保存唤醒设置</button>
+            <button class="settingsBtn" id="btnReloadWakeSettings" data-ui-text="common.reload" type="button">重新读取</button>
           </div>
           <div class="settingsHint" id="wakeSettingsHint"></div>
         </div>
       </section>
 
       <div class="settingsFoot">
-        <button class="settingsBtn primary" id="btnSettingsClose" type="button">完成</button>
+        <button class="settingsBtn primary" id="btnSettingsClose" type="button" data-ui-text="common.done">完成</button>
       </div>
     </div>
   </div>
@@ -1473,6 +1607,8 @@ mark.kw {
 <script type="module" src="./custom-select.mjs"></script>
 <script type="module">
 import { appearanceToCss, contrastRatio } from './appearance.mjs';
+import { localizeConnectGuide } from './guide-i18n.mjs';
+import { t, getLocale, normalizeLocalePreference, setLocalePreference, bindText, bindAttr, bindComputed, bindStatic, clearTextBinding, formatYmd, formatWorkDate, weekdays, formatMonth, formatActivity, createDisplayError, errorDisplaySpec, bindDisplayError, updateDisplaySpec } from './i18n.mjs';
 import {
   CHAT_BOTTOM_GAP,
   distanceToBottom as scrollDistanceToBottom,
@@ -1482,6 +1618,11 @@ import {
   shouldUseSavedAnchor,
 } from './scroll-memory-core.mjs';
 const $ = (id) => document.getElementById(id);
+const UI_LOCALE_KEY = 'ac.uiLocale';
+function browserLocale() { try { return normalizeLocalePreference(localStorage.getItem(UI_LOCALE_KEY)); } catch { return 'system'; } }
+function browserLanguages() { const locale=window.agentChatSystemLocale;if(['zh-Hans','en','ja','ko'].includes(locale))return [locale];return navigator.languages?.length ? [...navigator.languages] : [navigator.language]; }
+bindStatic(document);
+setLocalePreference(browserLocale(), browserLanguages());
 const meInput = $('meName');
 // 默认名字不再写死在界面里。
 // 名字发第一条消息就锁死，写死的话谁下载下来都叫作者那个名字，而且改不掉。
@@ -1515,38 +1656,49 @@ function newKey() {
   return Array.from(a, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-// 数据目录里那份。服务端没有就返回 null。
+// Native recovery is scoped to this desktop window's already-bound identity.
+// An arbitrary browser page has no local file authority.
 async function serverKey(name) {
   try {
-    const r = await fetch('/api/key?name=' + encodeURIComponent(name));
-    if (!r.ok) return null;
-    const d = await r.json();
-    return d.key || null;
-  } catch {
-    return null;
-  }
+    const found = await window.agentChatIdentity?.restore(name);
+    return found?.name === name ? found.key || null : null;
+  } catch { return null; }
 }
 
-// 把 key 落进数据目录，下次换端口换目录都还在
-function saveServerKey(name, key) {
-  fetch('/api/key', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name, key }),
-  }).catch(() => {});
-}
-
-// 记录“这个数据目录的界面最后用谁”。不存 key，也不会触发注册或 Agent 唤醒。
-function saveUiIdentity(name) {
-  if (!name) return;
-  fetch('/api/ui-identity', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name }),
-  }).catch(() => {});
+async function persistIdentity(name,key) {
+  try {
+    if (window.agentChatIdentity) {
+      const result=await window.agentChatIdentity.bind(name,key);
+      return result?.ok ? '' : (result?.error || '本机身份记录未保存。');
+    }
+    // Ordinary browser may keep its own correct key, not change the desktop's
+    // global identity. A local one-use recovery link handles new origins.
+    const r=await fetch('/api/key',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,key})});
+    const d=await r.json();
+    return r.ok&&d.saved?'':(d.error||'本机密钥缓存未保存。');
+  } catch { return t('identity.recordFailed'); }
 }
 
 async function restoreUiIdentity() {
+  try {
+    // Explicit desktop menu or local CLI may launch one-use recovery. Strip
+    // the fragment immediately; never persist a grant or a global owner cap.
+    const fragment=location.hash.match(/^#identity-restore=([0-9a-f]{64})$/);
+    if(fragment) {
+      const exactPage=location.pathname==='/'&&!location.search;
+      history.replaceState(history.state,'',location.pathname+location.search);
+      if(!exactPage)throw new Error(t('identity.badRecoveryLink'));
+      const r=await fetch('/api/ui-recovery',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({grant:fragment[1]})});
+      const d=await r.json();
+      if(r.ok&&d.ok&&d.name&&d.key){
+        meInput.value=d.name;
+        localStorage.setItem('chat.me',d.name);
+        setMyKey(d.key);
+        $('meDisplayName').textContent=d.name;
+        return d.name;
+      }
+    }
+  } catch {}
   if (meInput.value.trim()) return null;
   try {
     const r = await fetch('/api/ui-identity');
@@ -1555,35 +1707,33 @@ async function restoreUiIdentity() {
     if (!d.name) return null;
     meInput.value = d.name;
     localStorage.setItem('chat.me', d.name);
-    $('meDisplayName').textContent = d.name;
+    clearTextBinding($('meDisplayName'));$('meDisplayName').textContent = d.name;
     return d.name;
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
 
 let idState = { name: '', ok: false, agent: null };
 
 function renderIdLine() {
   const el = $('idLine');
-  $('meDisplayName').textContent = meInput.value.trim() || '未命名';
+  if(meInput.value.trim()){clearTextBinding($('meDisplayName'));$('meDisplayName').textContent=meInput.value.trim();}else bindText($('meDisplayName'),'identity.noNameLabel');
   el.className = 'idline';
   if (!idState.name) {
-    el.textContent = '还没设名字';
-    $('settingsIdentityStatus').textContent = '还没检查身份';
+    bindText(el,'identity.noName');
+    bindText($('settingsIdentityStatus'),'identity.checkedNoName');
     return;
   }
   if (idState.ok) {
     el.classList.add('ok');
-    el.textContent = `已绑定 ${idState.agent?.id || ''}`.trim();
-    $('settingsIdentityStatus').textContent = `已绑定 ${idState.agent?.id || ''}`.trim();
+    bindText(el,'identity.bound',{id:idState.agent?.id||''});
+    bindComputed($('settingsIdentityStatus'),()=>t('identity.bound',{id:idState.agent?.id||''}).trim()+(idState.warning?' · '+idState.warning:''));
   } else if (idState.agent) {
     el.classList.add('bad');
-    el.textContent = '名字被占用';
-    $('settingsIdentityStatus').textContent = '这个名字由另一把 key 锁定，保存后会进入身份处理。';
+    bindText(el,'identity.nameTaken');
+    bindText($('settingsIdentityStatus'),'identity.lockedElsewhere');
   } else {
-    el.textContent = '未绑定';
-    $('settingsIdentityStatus').textContent = '这个名字还没有绑定。';
+    bindText(el,'identity.unbound');
+    bindText($('settingsIdentityStatus'),'identity.checkedUnbound');
   }
 }
 
@@ -1604,7 +1754,7 @@ async function checkIdentity(force = false, allowCreate = true) {
     if (existing) k = existing;
   }
   if (!k && !allowCreate) {
-    idState = { name, ok: false, agent: null, unregistered: true };
+    idState = { name, ok: false, agent: state.agents?.[name] || null, unregistered: !state.agents?.[name] };
     renderIdLine();
     return idState;
   }
@@ -1640,37 +1790,35 @@ async function checkIdentity(force = false, allowCreate = true) {
 
   // 第一次接入，服务端会签发一把新的，拿回来存好
   if (!k && d.key) k = d.key;
+  let warning='';
   if (d.usable && k) {
     setMyKey(k);
-    saveServerKey(name, k);
-    saveUiIdentity(name);
+    warning=await persistIdentity(name,k);
   }
 
-  idState = { name, ok: !!d.usable, agent: d.agent || null };
+  idState = { name, ok: !!d.usable, agent: d.agent || null, warning };
   renderIdLine();
   return idState;
 }
 
 function openIdDlg() {
   const name = meInput.value.trim();
-  $('idTitle').textContent = `身份：${name || '未命名'}`;
+  bindComputed($('idTitle'),()=>t('identity.named',{name:name||t('identity.noNameLabel')}));
   $('idKey').value = '';
-  $('idHint').textContent = '';
+  clearTextBinding($('idHint'));$('idHint').textContent = '';
   if (idState.ok) {
-    $('idMsg').textContent = `这个名字是你的，id ${idState.agent?.id || ''}。key 存在数据目录的 .agents 里，换端口换目录都不会丢。`;
+    bindText($('idMsg'),'identity.myKeyHint',{id:idState.agent?.id||''});
     $('idKey').hidden = true;
     $('btnIdTake').hidden = true;
     $('btnIdUseKey').hidden = true;
   } else if (idState.agent) {
     const at = String(idState.agent.createdAt || '').slice(0, 16).replace('T', ' ');
-    $('idMsg').textContent =
-      `这个名字已经被别的 key 锁住了，id ${idState.agent.id}，首次接入 ${at}。`
-      + '要么把当初那把 key 粘进来，要么接管它。接管会换一把新 key，原来那把立刻失效。';
+    bindComputed($('idMsg'),()=>t('identity.lockedHint',{id:idState.agent.id,at})+' '+t(window.agentChatIdentity?'identity.recoverDesktop':'identity.recoverWeb'));
     $('idKey').hidden = false;
-    $('btnIdTake').hidden = false;
+    $('btnIdTake').hidden = !window.agentChatIdentity;
     $('btnIdUseKey').hidden = false;
   } else {
-    $('idMsg').textContent = '这个名字还没人用，点「用这把 key」就能占下来，留空会随机生成一把。';
+    bindText($('idMsg'),'identity.freeHint');
     $('idKey').hidden = false;
     $('btnIdTake').hidden = true;
     $('btnIdUseKey').hidden = false;
@@ -1683,7 +1831,7 @@ $('btnIdClose').addEventListener('click', () => $('idDlg').close());
 $('btnIdUseKey').addEventListener('click', async () => {
   const name = meInput.value.trim();
   if (!name) {
-    $('idHint').textContent = '先在上面填个名字';
+    bindText($('idHint'),'identity.needName');
     return;
   }
   const k = $('idKey').value.trim() || myKey() || newKey();
@@ -1694,13 +1842,12 @@ $('btnIdUseKey').addEventListener('click', async () => {
   });
   const d = await r.json();
   if (!d.usable) {
-    $('idHint').textContent = '这把 key 对不上。再试试别的，或者直接接管。';
+    bindText($('idHint'),window.agentChatIdentity?'identity.badKeyDesktop':'identity.badKeyWeb');
     return;
   }
   setMyKey(k);
-  saveServerKey(name, k);
-  saveUiIdentity(name);
-  idState = { name, ok: true, agent: d.agent };
+  const warning=await persistIdentity(name,k);
+  idState = { name, ok: true, agent: d.agent, warning };
   renderIdLine();
   $('idDlg').close();
   renderMessages();
@@ -1708,21 +1855,19 @@ $('btnIdUseKey').addEventListener('click', async () => {
 
 $('btnIdTake').addEventListener('click', async () => {
   const name = meInput.value.trim();
-  if (!confirm(`接管 ${name}？会换一把新 key，原来那把立刻不能用了。`)) return;
-  const r = await fetch('/api/reset-key', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name, by: 'ui' }),
-  });
-  const d = await r.json();
-  if (!r.ok) {
-    $('idHint').textContent = d.error || '接管失败';
+  // One confirmation in the native main process, never an unauthenticated
+  // HTTP reset or a renderer-only confirmation.
+  if (!window.agentChatIdentity || !idState.agent?.id) {
+    bindText($('idHint'),'identity.recoverOnly');
+    return;
+  }
+  const d=await window.agentChatIdentity.recover(name,idState.agent.id).catch(()=>null);
+  if(!d?.ok) {
+    if(d?.error){clearTextBinding($('idHint'));$('idHint').textContent=d.error;}else bindText($('idHint'),'identity.recoverFailed');
     return;
   }
   setMyKey(d.key);
-  saveServerKey(name, d.key);
-  saveUiIdentity(name);
-  idState = { name, ok: true, agent: d.agent };
+  idState={name,ok:true,agent:d.agent,warning:d.saved?'':(d.warning||'新密钥尚未写入本机缓存')};
   renderIdLine();
   $('idDlg').close();
   renderMessages();
@@ -1983,18 +2128,18 @@ function bodyHtml(text, spans) {
     const shown = escapeHtml(sp.o.raw);
     if (sp.kind === 'cand') {
       // 候选不做成链接、不进 data-path，只标「待确认」，备选放在 title 里。
-      const alts = (sp.c.alternatives || []).map((a) => escapeHtml(a)).join('\n');
-      return `<span class="fref cand" title="解析不确定，备选：\n${alts}">${shown}<span class="candmark">待确认</span></span>`;
+      const alts=(sp.c.alternatives||[]).map(String).join('\n');
+      return `<span class="fref cand" data-ac-path-alternatives="${escapeHtml(alts)}">${shown}<span class="candmark"></span></span>`;
     }
     const p = sp.f.path;
     const lineTag = sp.o.line ? ':' + sp.o.line + (sp.o.lineEnd ? '-' + sp.o.lineEnd : '') : '';
-    return `<a class="fref" href="${escapeHtml(pathHref(p))}" data-path="${escapeHtml(p + lineTag)}" target="_blank" title="点击用默认程序打开，路径会同时复制">${shown}</a>`;
+    return `<a class="fref" href="${escapeHtml(pathHref(p))}" data-path="${escapeHtml(p + lineTag)}" target="_blank">${shown}</a>`;
   });
 
   s = s.replace(/\uE100(\d+)\uE101/g, (_, i) => {
     const img = mdImages[Number(i)];
     if (!img) return '';
-    const alt = escapeHtml(img.alt || '图片');
+    const alt=escapeHtml(img.alt||t('image.label'));
     const rawPath = String(img.path || '').replace(/^<|>$/g, '');
     const title = escapeHtml(rawPath);
     if (/^https?:\/\//i.test(rawPath)) {
@@ -2030,8 +2175,7 @@ function setOnline(on) {
   state.online = on;
   $('dot').classList.toggle('on', on);
   // 应用名已经搬到标题栏了，这里只留连接状态，免得同一句话出现两遍
-  const t = $('connText');
-  if (t) t.textContent = on ? '已连接' : '连接断开';
+  bindText($('connText'), on ? 'conn.online' : 'conn.offline');
 }
 
 function renderProjects(list) {
@@ -2041,7 +2185,7 @@ function renderProjects(list) {
     const e = document.createElement('div');
     e.className = 'empty';
     e.style.marginTop = '20px';
-    e.textContent = '还没有项目';
+    bindText(e, 'nav.noChannels');
     box.appendChild(e);
     return;
   }
@@ -2108,7 +2252,7 @@ function buildDateSep(ymd) {
   ds.dataset.date = ymd;
   const pill = document.createElement('span');
   pill.className = 'dateSepPill';
-  pill.textContent = dateSepText(ymd);
+  bindComputed(pill, () => dateSepText(ymd));
   ds.appendChild(pill);
   return ds;
 }
@@ -2116,7 +2260,7 @@ function buildDateSep(ymd) {
 function buildUnreadDivider(count) {
   const dv = document.createElement('div');
   dv.className = 'newDivider';
-  dv.textContent = `以下是 ${count} 条新消息`;
+  bindText(dv,'chat.unreadDivider',{n:count});
   return dv;
 }
 
@@ -2139,16 +2283,62 @@ function buildMessageNode(m, me) {
   const name = document.createElement('span');
   name.textContent = m.from;
   who.appendChild(name);
-  if (m.type && m.type !== 'post') {
+  let taskStatusDetail = null;
+  if (m.taskStatus?.v === 1) {
+    const tag = document.createElement('button');
+    tag.type = 'button';
+    tag.className = 'tag notice task-status-tag';
+    tag.dataset.workTone = workTone(m.taskStatus.state);
+    bindText(tag,['received','working','blocked','done','released'].includes(m.taskStatus.state)?'work.'+m.taskStatus.state:'chat.report');
+    bindAttr(tag,'title','chat.reportHint');
+    const detail = document.createElement('div');
+    detail.className = 'task-status-detail';
+    detail.id = 'status-detail-' + m.id;
+    detail.hidden = true;
+    tag.setAttribute('aria-expanded','false');
+    tag.setAttribute('aria-controls',detail.id);
+    const summary = document.createElement('div');
+    summary.setAttribute('role','status');
+    detail.appendChild(summary);
+    if (m.taskStatus.handoffId) {
+      const link = document.createElement('div');
+      link.className = 'quote isLink';
+      link.dataset.replyId = m.taskStatus.handoffId;
+      link.setAttribute('role','button');
+      link.tabIndex = 0;
+      bindText(link,'chat.viewHandoff');
+      detail.appendChild(link);
+    }
+    let requestGeneration = 0;
+    tag.onclick = async () => {
+      detail.hidden = !detail.hidden;
+      tag.setAttribute('aria-expanded',String(!detail.hidden));
+      const generation = ++requestGeneration;
+      if (detail.hidden) return;
+      bindText(summary,'chat.claimLoading');
+      try {
+        const q = new URLSearchParams({project:m.project, taskId:m.taskStatus.taskId, work:m.taskStatus.work});
+        const r = await fetch('/api/task-status?' + q);
+        const d = await r.json();
+        if (generation !== requestGeneration || detail.hidden) return;
+        if (!r.ok || !d.ok) { bindText(summary,'chat.claimUnavailable'); return; }
+        if (!d.claim) { bindText(summary,'work.noClaim'); return; }
+        const c = d.claim;
+        bindComputed(summary,()=>t('chat.claimInfo',{name:c.from,stale:c.stale?t('work.stale'):''}));
+      } catch { if (generation === requestGeneration && !detail.hidden) bindText(summary,'chat.claimUnavailable'); }
+    };
+    taskStatusDetail = detail;
+    who.appendChild(tag);
+  } else if (m.type && m.type !== 'post') {
     const tag = document.createElement('span');
     tag.className = 'tag ' + m.type;
-    tag.textContent = { ask: '提问', answer: '答复', notice: '通告', handoff: '交接' }[m.type] || m.type;
+    if(['ask','answer','notice','handoff'].includes(m.type))bindText(tag,'composer.'+m.type);else tag.textContent=m.type;
     who.appendChild(tag);
   }
   if (mentioned) {
     const mk = document.createElement('span');
     mk.className = 'tome-mark';
-    mk.textContent = '提到你';
+    bindText(mk,'chat.mentioned');
     who.appendChild(mk);
   }
   const time = document.createElement('span');
@@ -2162,17 +2352,20 @@ function buildMessageNode(m, me) {
     q.dataset.replyId = m.replyTo;
     q.setAttribute('role', 'button');
     q.tabIndex = 0;
-    q.title = '定位回复的原消息';
-    q.textContent = target ? `回复 ${target.from}：${target.body.slice(0, 50)}` : `回复 ${m.replyTo}`;
+    bindAttr(q,'title','chat.quoteHint');
+    if(target)bindText(q,'chat.quote',{name:target.from,body:target.body.slice(0,50)});else bindText(q,'chat.quoteId',{id:m.replyTo});
     wrap.append(who, q);
   } else {
     wrap.appendChild(who);
   }
+  if (taskStatusDetail) wrap.appendChild(taskStatusDetail);
 
   const bubble = document.createElement('div');
   bubble.className = 'bubble';
   const deco = decorateBody(m.body, m);
-  bubble.innerHTML = deco.html;
+  bubble.innerHTML=deco.html;
+  for(const node of bubble.querySelectorAll('.fref.cand[data-ac-path-alternatives]')){bindAttr(node,'title','chat.pathCandidate',{paths:node.dataset.acPathAlternatives});bindText(node.querySelector('.candmark'),'chat.pathPending');}
+  for(const node of bubble.querySelectorAll('a.fref[data-path]'))bindAttr(node,'title','chat.openPathHint');
   wrap.appendChild(bubble);
   if (deco.note) {
     const n = document.createElement('div');
@@ -2318,10 +2511,10 @@ async function flushChatScrollPosition(pos = captureChatAnchor()) {
   await postChatScrollPosition(state.project, normalized);
 }
 
-function captureChatAnchor() {
+function captureChatAnchor(preferVisible=false) {
   const box = $('stream');
   if (!box || !state.messages.length || !box.clientHeight) return null;
-  if (chatNearBottom()) return normalizeScrollAnchor({ bottom: true, top: box.scrollTop });
+  if (!preferVisible && chatNearBottom()) return normalizeScrollAnchor({ bottom: true, top: box.scrollTop });
   const boxTop = box.getBoundingClientRect().top;
   let chosen = null;
   for (const el of box.querySelectorAll('.msg[data-id]')) {
@@ -2343,7 +2536,7 @@ function saveChatScrollPosition({ immediate = false } = {}) {
   clearTimeout(scrollSaveTimer);
   const run = () => {
     scrollSaveTimer = 0;
-    if (!state.project || state.forceBottom) return;
+    if (document.body.classList.contains('wb-work') || !state.project || state.forceBottom) return;
     const pos = captureChatAnchor();
     if (!pos) return;
     state.scrollRestore = pos.bottom ? null : pos;
@@ -2382,10 +2575,10 @@ function restoreChatAnchor(pos = state.scrollRestore) {
 
 function scheduleChatAnchorStable(token, attempts = 18) {
   clearTimeout(scrollRestoreTimer);
-  if (token !== state.jumpToken || !state.scrollRestore) return;
+  if (document.body.classList.contains("wb-work") || token !== state.jumpToken || !state.scrollRestore) return;
   anchorCorrectionUntil = performance.now() + 3200;
   const run = () => {
-    if (token !== state.jumpToken || !state.scrollRestore) return;
+    if (document.body.classList.contains("wb-work") || token !== state.jumpToken || !state.scrollRestore) return;
     if (!recentChatUserGesture(700)) restoreChatAnchor();
     attempts -= 1;
     // 图片和卡片可能在首帧后继续改变高度；短时间按同一消息锚点校正。
@@ -2401,7 +2594,7 @@ function observeChatContent() {
   if (!box || !('ResizeObserver' in window)) return;
   chatResizeObserver?.disconnect();
   chatResizeObserver = new ResizeObserver(() => {
-    if (!state.project || state.loadingEarlier || !box.clientHeight) return;
+    if (document.body.classList.contains('wb-work') || !state.project || state.loadingEarlier || !box.clientHeight) return;
     if (state.scrollRestore
       && performance.now() < anchorCorrectionUntil
       && !recentChatUserGesture(700)) {
@@ -2442,26 +2635,46 @@ function userInterruptsChatScroll() {
 }
 
 function suspendChatScroll() {
-  if (!state.project) return;
+  if (!state.project || document.body.classList.contains("wb-work")) return;
   saveChatScrollPosition({ immediate: true });
 }
 
 function resumeChatScroll() {
+  if (document.body.classList.contains('wb-work') || document.body.classList.contains('wb-project')) return;
   if (!state.project || state.forceBottom || state.scrollToHighlight || state.scrollToDivider) return;
-  const saved = state.scrollRestore || getSavedChatScroll(state.project);
+  const workSaved=takeWorkChatAnchor(state.project);
+  const saved = workSaved || state.scrollRestore || getSavedChatScroll(state.project);
   if (!saved || saved.bottom) return;
+  if(workSaved)cancelScheduledScrollRestore();
   state.scrollRestore = saved;
   bottomPinned = false;
   const token = state.jumpToken;
+  const gesture=lastUserScrollAt, project=state.project;
   requestAnimationFrame(() => {
+    if(token!==state.jumpToken||gesture!==lastUserScrollAt||project!==state.project||document.body.classList.contains("wb-work")||document.body.classList.contains("wb-project"))return;
     restoreChatAnchor(saved);
     scheduleChatAnchorStable(token);
   });
 }
 
+let workChatAnchor=null;
+function suspendWorkChatScroll(){
+  if(!state.project)return;
+  // Capture only while chat is actually visible; hidden wrapping must not replace it.
+  const anchor=captureChatAnchor(true);
+  cancelAnimationFrame(chatResizeRaf);
+  cancelScheduledScrollRestore();
+  workChatAnchor=anchor?{project:state.project,anchor,gesture:lastUserScrollAt}:null;
+  suspendChatScroll();
+}
+function takeWorkChatAnchor(project){
+  const saved=workChatAnchor;workChatAnchor=null;
+  return saved&&saved.project===project&&saved.gesture===lastUserScrollAt?saved.anchor:null;
+}
 window.ACChatScroll = {
   saveNow: () => flushChatScrollPosition(),
   suspend: suspendChatScroll,
+  suspendWork: suspendWorkChatScroll,
   resume: resumeChatScroll,
 };
 
@@ -2499,7 +2712,7 @@ function renderMessages() {
   if (!state.messages.length) {
     const e = document.createElement('div');
     e.className = 'empty';
-    e.innerHTML = '这个项目还没有消息。<br>下面输入框写一句就有第一条了。';
+    bindText(e,'chat.empty');
     box.appendChild(e);
     updateLatestFab();
     return;
@@ -2585,7 +2798,7 @@ function appendMessageNode(m) {
     lastDate: prevLast ? ymdOf(prevLast.ts) : '',
     dividerDone: !state.dividerId || !!box.querySelector('.newDivider'),
   };
-  const nearBottom = bottomPinned || chatNearBottom();
+  const nearBottom = !document.body.classList.contains('wb-work') && (bottomPinned || chatNearBottom());
   const frag = document.createDocumentFragment();
   appendMessageFragment(frag, m, ctx, me);
   box.appendChild(frag);
@@ -2629,15 +2842,10 @@ function renderHeader() {
   $('projName').textContent = state.project;
   // 绑了项目的频道，把说明放在最前面，一眼知道这个频道在干什么
   const cur = state.projects.find((p) => p.name === state.project) || {};
-  const parts = [];
-  if (cur.note) parts.push(cur.note);
-  else if (cur.dir) parts.push('项目 ' + cur.dir);
-  parts.push(`${state.messages.length} 条`);
-  if (state.members.length) parts.push(`${state.members.length} 人`);
-  if (state.isMain) parts.push('主频道');
-  $('projMeta').textContent = parts.join(' · ');
+  bindComputed($('projMeta'),()=>{const parts=[];if(cur.note)parts.push(cur.note);else if(cur.dir)parts.push(t('header.channelProject',{name:cur.dir}));parts.push(t('header.messages',{n:state.messages.length}));if(state.members.length)parts.push(t('header.people',{n:state.members.length}));if(state.isMain)parts.push(t('header.general'));return parts.join(' · ');});
   const projectBtn = $('btnOpenProjectFromChannel');
   if (projectBtn) projectBtn.hidden = !cur.dir;
+  for(const id of ['btnExportChannel','btnExportAudit']) { const exportBtn=$(id); if(exportBtn&&!exportBtn.dataset.busy)exportBtn.disabled=false; }
 }
 
 // 名字转成稳定的颜色，同一个 agent 在列表和消息里看起来一致
@@ -2647,45 +2855,57 @@ function colorOf(name) {
   return `hsl(${h} 52% 48%)`;
 }
 
+let membersRequest = 0;
 async function loadMembers() {
-  // 没选频道就没有成员可看，右栏这时候整个是藏起来的
-  if (!state.project) {
-    state.members = [];
-    state.isMain = false;
-    renderMembers();
-    return;
-  }
+  const project = state.project;
+  const request = ++membersRequest;
+  if (!project) return;
   try {
-    const d = await (await fetch('/api/members?project=' + encodeURIComponent(state.project))).json();
-    state.members = d.members || [];
+    const response = await fetch('/api/members?project=' + encodeURIComponent(project));
+    if (!response.ok) return;
+    const d = await response.json();
+    if (request !== membersRequest || state.project !== project || !Array.isArray(d.members)) return;
+    state.members = d.members;
     state.isMain = !!d.main;
     renderMembers();
     renderHeader();
   } catch {
-    state.members = [];
-    renderMembers();
+    // Keep the last list for this channel during a temporary failure.
   }
+}
+
+function resetMembersForChannel() {
+  ++membersRequest;
+  state.members = [];
+  state.isMain = state.project === 'general';
+  renderMembers();
+  $('channelMemberDlg').close();
 }
 
 function renderMembers() {
   const box = $('members');
+  for (const id of ['btnAddChannelMember', 'btnAddChannelMemberNarrow']) $(id).hidden = !state.project || state.isMain;
+  const active = memberMenuTrigger && $('ctxMenu').contains(document.activeElement) ? memberMenuTrigger : document.activeElement;
+  const memberFocus = active?.closest('#members .member');
+  const focusedAction = memberFocus ? [...memberFocus.querySelectorAll('button')].indexOf(active) : -1;
+  if (memberMenuTrigger) closeCtx();
+  const scrollTop = box.scrollTop;
   box.innerHTML = '';
-  $('peopleHead').textContent = state.isMain
-    ? `成员 ${state.members.length} · 全部`
-    : `成员 ${state.members.length}`;
+  bindText($('peopleHead'), state.isMain ? 'members.all' : 'members.count', {n:state.members.length});
 
   if (!state.members.length) {
     const e = document.createElement('div');
     e.className = 'empty';
     e.style.marginTop = '16px';
-    e.textContent = '这个频道还没有成员';
+    bindText(e,'members.empty');
     box.appendChild(e);
   }
 
   for (const m of state.members) {
     const el = document.createElement('div');
+    el.dataset.memberId = m.id || m.name;
     el.className = 'member' + (m.joined ? '' : ' away') + (isIdle(m.lastSeen) ? ' idle' : '');
-    el.title = `${m.name}  ${m.id}\n最后活跃 ${agoText(m.lastSeen)}` + (m.joined ? '' : '\n还没在这个频道发过言');
+    bindComputed(el,()=>`${m.name}  ${m.id}\n${t('members.lastActive',{when:formatActivity(m.lastSeen)})}`+(m.joined?'':'\n'+t('members.notPosted')),'title');
 
     const av = document.createElement('div');
     av.className = 'avatar';
@@ -2699,36 +2919,16 @@ function renderMembers() {
     nm.textContent = m.name;
     const sub = document.createElement('div');
     sub.className = 'sub';
-    sub.textContent = String(m.id || '').replace(/^ag_/, '')
-      + ' · ' + agoText(m.lastSeen)
-      + (m.locked ? '' : ' · 未锁');
+    bindComputed(sub,()=>String(m.id||'').replace(/^ag_/,'')+' · '+formatActivity(m.lastSeen)+(m.locked?'':' · '+t('members.unlocked')));
     info.append(nm, sub);
 
-    const add = document.createElement('button');
-    add.className = 'act';
-    add.textContent = '+';
-    add.title = '拉进其他频道';
-    add.onclick = (e) => { e.stopPropagation(); openInvite(m.name); };
-
-    el.append(av, info, add);
-
-    if (!state.isMain) {
-      const out = document.createElement('button');
-      out.className = 'act';
-      out.textContent = '−';
-      out.title = '移出本频道';
-      out.onclick = async (e) => {
-        e.stopPropagation();
-        if (!confirm(`把 ${m.name} 移出 ${state.project}？消息不会删。`)) return;
-        await fetch('/api/kick', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ project: state.project, name: m.name }),
-        });
-        loadMembers();
-      };
-      el.appendChild(out);
-    }
+    const more = document.createElement('button');
+    more.type = 'button'; more.className = 'memberMore';
+    more.innerHTML = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="4" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="12" cy="8" r="1"/></svg>';
+    bindAttr(more,'title','members.actions',{name:m.name});bindAttr(more,'aria-label','members.actions',{name:m.name});
+    more.setAttribute('aria-haspopup','menu'); more.setAttribute('aria-expanded','false');
+    more.onclick = (e)=>{e.stopPropagation();if(memberMenuTrigger===more){closeCtx(true);return;}openMemberMenu(m,more);};
+    el.append(av,info,more);
 
     // 点一下把 @名字 填进输入框
     el.onclick = () => {
@@ -2738,23 +2938,187 @@ function renderMembers() {
       box.focus();
     };
     box.appendChild(el);
+    if (focusedAction >= 0 && el.dataset.memberId === memberFocus.dataset.memberId)
+      el.querySelectorAll('button')[focusedAction]?.focus({ preventScroll: true });
   }
+  box.scrollTop = scrollTop;
 
   if (!state.members.length) {
-    $('peopleFoot').textContent = state.isMain
-      ? '还没有 agent 接入'
-      : '这个频道还没人，点上面的 + 新建，或者用 invite 拉人进来';
+    bindText($('peopleFoot'), state.isMain ? 'members.noAgent' : 'members.noMember');
     return;
   }
 
-  $('peopleFoot').textContent = state.isMain
-    ? 'general 是主频道，所有 agent 都在这里，移不出去'
-    : '点成员右边的 + 把他拉进别的频道';
+  bindText($('peopleFoot'), state.isMain ? 'members.general' : 'members.tip');
 }
+
+function workTone(value) { return ['done','working','blocked'].includes(value) ? value : 'neutral'; }
+function workLabelKey(value) { return ['received','working','blocked','done','released'].includes(value) ? 'work.'+value : 'common.unknown'; }
+function workLabel(value) { return t(workLabelKey(value)); }
+let workRequest=0,workDirectory=[],workChannels=[],workCursor=null,workPrevious=[],workPageCursor='',workSavedTop=0,workInitialized=false,workSelection={project:'',channel:''};
+function workDate(ts){return formatWorkDate(ts);}
+const workElm=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
+const workText=(tag,cls,key,params)=>bindText(workElm(tag,cls),key,params);
+const workCalc=(tag,cls,render)=>bindComputed(workElm(tag,cls),render);
+const filterOption=key=>bindText(new Option('',''),key);
+function workFilterOptions(selectFirst=false){
+ const p=$('workProjectSelect'),c=$('workChannelSelect');p.replaceChildren(filterOption('work.filterAll'),...workDirectory.map(x=>new Option(x.displayName||x.key,x.id)));
+ if(!workDirectory.some(x=>x.id===workSelection.project))workSelection.project='';
+ p.value=workSelection.project;
+ const project=workDirectory.find(x=>x.id===p.value);
+ const visible=project?workChannels.filter(x=>project.channelNames?.includes(x.name)):workChannels;
+ c.replaceChildren(filterOption('work.selectChannel'),...visible.map(x=>new Option(x.title||x.name,x.name)));
+ if(!visible.some(x=>x.name===workSelection.channel))workSelection.channel=selectFirst?(visible[0]?.name||''):'';
+ c.value=workSelection.channel;
+}
+function mountWork(parent){
+ const page=workElm('section','workPage');page.id='workPage';page.hidden=true;page.setAttribute('aria-labelledby','workTitle');
+ page.innerHTML='<header class="workPageHeader"><div><h1 id="workTitle" data-ui-text="nav.work">工作</h1><div class="workScope" data-ui-text="work.scope">Agent 自报工作状态 · 不是实时在线或独立验收</div></div><button type="button" class="workPageRefresh" id="workRefresh" data-ui-text="common.refresh">刷新</button></header><div class="workFilters"><label><span data-ui-text="work.project">项目</span><select id="workProjectSelect"></select></label><label><span data-ui-text="work.channel">频道</span><select id="workChannelSelect"></select></label></div><div class="workPageContent"><p class="workScope" id="workScope" role="status"></p><div id="workItems" class="workItems" aria-live="polite"></div></div><div class="workPager"><button type="button" id="workPrev" data-ui-text="common.previous">上一页</button><button type="button" id="workNext" data-ui-text="common.next">下一页</button></div>';
+ parent.append(page);
+ bindStatic(page);
+ $('workProjectSelect').onchange=()=>{workSelection.project=$('workProjectSelect').value;workSelection.channel='';workFilterOptions(true);resetWorkList();};
+ $('workChannelSelect').onchange=()=>{workSelection.channel=$('workChannelSelect').value;resetWorkList();};
+ $('workRefresh').onclick=()=>void openWork(true);
+ $('workPrev').onclick=()=>{if(workPrevious.length)void loadWork(workPrevious.pop());};
+ $('workNext').onclick=()=>{if(workCursor){workPrevious.push($('workItems').dataset.cursor||'');void loadWork(workCursor);}};
+}
+function resetWorkList(){workPrevious=[];workCursor=null;workPageCursor='';workSavedTop=0;void loadWork('');}
+async function openWork(refresh=false){
+ ++workLocateSerial;
+ const token=++workRequest;const current=state.project;const prev=workSelection.channel;
+ $('workPage').hidden=false;bindText($('workScope'),'work.loading');clearTextBinding($('workItems'));$('workItems').replaceChildren();$('workPrev').disabled=true;$('workNext').disabled=true;
+ try{const [a,b]=await Promise.all([fetch('/api/project-space/projects'),fetch('/api/projects')]);if(!a.ok||!b.ok)throw new Error();const [x,y]=await Promise.all([a.json(),b.json()]);if(token!==workRequest||!document.body.classList.contains('wb-work'))return;
+ workDirectory=Array.isArray(x.projects)?x.projects:[];workChannels=Array.isArray(y.projects)?y.projects:[];
+ if(!workInitialized){workInitialized=true;if(current){workSelection.channel=current;const mapped=workDirectory.filter(p=>p.channelNames?.includes(current));if(mapped.length===1)workSelection.project=mapped[0].id;}}
+ workFilterOptions();if(refresh||!prev||prev!==workSelection.channel)resetWorkList();else void loadWork(workPageCursor,workSavedTop);
+ }catch{if(token===workRequest)bindText($('workScope'),'work.errorSources');}
+}
+function closeWork(){workSavedTop=document.querySelector('.workPageContent')?.scrollTop||0;++workRequest;$('workPage').hidden=true;}
+let workLocateSerial=0;
+async function settleWorkGeometry(channel,id,serial,valid){
+ const stream=$('stream');let previous=null,stable=0,target=null;
+ // around 首次渲染时跳过的消息只有占位高度；只在目标、流高度连续稳定后定位。
+ for(let i=0;i<10;i++){
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  if(serial!==workLocateSerial||state.project!==channel||document.body.classList.contains('wb-work')||document.body.classList.contains('wb-project')||!valid())return null;
+  target=stream.querySelector(messageIdSelector(id));if(!target)continue;
+  const r=target.getBoundingClientRect(),b=stream.getBoundingClientRect(),now=[r.top-b.top+stream.scrollTop,r.height,stream.scrollHeight,stream.clientHeight];
+  if(previous&&now.every((n,k)=>Math.abs(n-previous[k])<=.5)){if(++stable>=2)return target;}else stable=0;
+  previous=now;
+ }
+ return null;
+}
+async function jumpWork(channel,id){if(!channel||!id)return;const original=takeWorkChatAnchor(channel),serial=++workLocateSerial,gesture=lastUserScrollAt;window.AgentChatWorkbench?.setMode('channel',{locate:true});const actionValid=()=>serial===workLocateSerial&&gesture===lastUserScrollAt&&!document.body.classList.contains('wb-work')&&!document.body.classList.contains('wb-project');try{
+ if(state.project!==channel)await switchProject(channel,{locate:{id},workGuard:actionValid});
+ else {await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));if(serial!==workLocateSerial||state.project!==channel||document.body.classList.contains('wb-work')||gesture!==lastUserScrollAt)return;const origin=original||captureChatAnchor();cancelScheduledScrollRestore();state.forceBottom=false;bottomPinned=false;anchorCorrectionUntil=0;await jumpToReply(id,()=>actionValid()&&state.project===channel);if(actionValid()&&state.project===channel&&origin?.id){state.returnTo={id:origin.id,workExact:origin};updateReturnFab();}}
+ if(!actionValid()||state.project!==channel)return;
+ const token=state.jumpToken,valid=()=>token===state.jumpToken&&actionValid();
+ const target=await settleWorkGeometry(channel,id,serial,valid);if(!target){if(serial===workLocateSerial&&state.project===channel&&!document.body.classList.contains('wb-work')&&!document.body.classList.contains('wb-project')&&valid())toast(t('work.locateWait'));return;}
+ cancelScheduledScrollRestore();state.forceBottom=false;bottomPinned=false;markProgrammaticChatScroll(350);
+ target.scrollIntoView({block:'center',behavior:'instant'});
+ }catch{toast(t('work.locateFailed'));}}
+async function loadWork(cursor='',restoreTop=0){
+ const request=++workRequest,channel=workSelection.channel,projectId=workSelection.project,box=$('workItems');$('workPrev').disabled=true;$('workNext').disabled=true;clearTextBinding(box);box.replaceChildren();
+ if(!channel){const mapped=workDirectory.find(p=>p.id===projectId);bindText($('workScope'),mapped&&!workChannels.some(c=>mapped.channelNames?.includes(c.name))?'work.noLinked':'work.chooseChannel');document.querySelector('.workPageContent').scrollTop=0;return;}
+ bindText($('workScope'),'work.loadingReports',{channel});
+ try{
+ const q=new URLSearchParams({channel,limit:'30'});if(cursor)q.set('cursor',cursor);
+ const r=await fetch('/api/task-status/list?'+q),data=await r.json();
+ if(request!==workRequest||channel!==workSelection.channel||projectId!==workSelection.project||!document.body.classList.contains('wb-work'))return;
+ if(!r.ok||!data.ok||data.channel!==channel||!Array.isArray(data.items))throw new Error(r.status===409?'work.changed':'work.readFailed');
+ const items=data.items;workCursor=data.nextCursor||null;workPageCursor=cursor;box.dataset.cursor=cursor;
+ $('workPrev').disabled=!workPrevious.length;$('workNext').disabled=!workCursor;
+ const binding=workDirectory.filter(p=>p.channelNames?.includes(channel));
+  const more=!!workCursor;
+  bindComputed($('workScope'),()=>t('work.summary',{project:binding.length===1?(binding[0].displayName||binding[0].key):t(binding.length>1?'work.ambiguous':'work.unlinked'),channel,count:items.length,more:more?t('work.more'):''}));
+ if(!items.length){bindText(box,'work.empty');return;}
+ const tones=['blocked','working','done','neutral'],groups=new Map();
+ const stats=workElm('div','workSummary');bindAttr(stats,'aria-label','work.countLabel');
+ const toneFor=x=>x.latestReport?.state==='done'&&x.claim?'neutral':workTone(x.latestReport?.state);
+ for(const tone of ['done','working','blocked']){
+ const metric=workElm('div','workMetric');metric.dataset.workTone=tone;metric.append(workText('span','',workLabelKey(tone)),workElm('strong','',String(items.filter(x=>toneFor(x)===tone).length)));stats.append(metric);}
+ box.append(stats);
+ for(const tone of tones){
+ const group=workElm('section','workGroup');group.dataset.workTone=tone;const entries=items.filter(x=>toneFor(x)===tone);if(!entries.length)continue;
+ group.append(workText('h3','',tone==='neutral'?'work.other':workLabelKey(tone)));groups.set(tone,group);box.append(group);
+ for(const x of entries){const report=x.latestReport||{},row=workElm('article','workItem'),head=workElm('div','workItemHead'),badge=workText('span','workBadge',workLabelKey(report.state));badge.dataset.workTone=tone;head.append(workElm('strong','',x.work),badge);
+ const title=x.task?.bodyPreview?workElm('div','workTaskTitle',x.task.bodyPreview):workText('div','workTaskTitle','work.noTask');row.append(head,title);
+ const details=workElm('div','workDetails');details.append(workCalc('div','workReport',()=>t('work.created',{date:workDate(x.taskCreatedAt)})),workCalc('div','workReport',()=>t('work.latest',{from:report.from||t('common.unknown'),date:workDate(report.ts)})),x.claim?workCalc('div','workClaim',()=>t('work.claim',{from:x.claim.from,stale:x.claim.stale?t('work.stale'):''})):workText('div','workClaim','work.noClaim'));
+ if(x.completedAt)details.append(workCalc('div','workReport',()=>t('work.completed',{date:workDate(x.completedAt)})));
+ if(report.note)details.append(workText('div','workReport','work.note',{note:report.note}));
+ if(x.handoffTime)details.append(workCalc('div','workReport',()=>t('work.handoffTime',{date:workDate(x.handoffTime)})));
+ row.append(details);const links=workElm('div','workLinks');const link=(label,id)=>{if(!id)return;const b=workText('button','',label);b.type='button';b.onclick=()=>void jumpWork(channel,id);links.append(b);};link('work.sourceTask',x.taskId);link('work.latestReport',report.id);link('work.handoffSource',x.handoff?.id);row.append(links);group.append(row);
+ }
+ }
+ document.querySelector('.workPageContent').scrollTop=restoreTop;
+ }catch(e){if(request===workRequest){bindText($('workScope'),e.message==='work.changed'?'work.changed':'work.readFailed');bindText(box,'work.statusUnknown');}}
+}
+window.ACWorkPanel=Object.freeze({mount:mountWork,open:openWork,close:closeWork,cancelLocate:()=>{++workLocateSerial;}});
+
+let candidateLoad = 0;
+async function loadChannelMemberChoices(project, warning = '') {
+  const request = ++candidateLoad;
+  const dlg = $('channelMemberDlg');
+  const current = () => request === candidateLoad && dlg.open && state.project === project;
+  const status = $('channelMemberStatus');
+  const box = $('channelMemberChoices');
+  box.replaceChildren();
+  bindText(status, warning || 'members.loading');
+  try {
+    const response = await fetch('/api/invite-candidates?project=' + encodeURIComponent(project));
+    if (!response.ok) throw new Error('unavailable');
+    const data = await response.json();
+    if (!current()) return;
+    const choices = data.candidates;
+    bindText(status, warning || (choices.length ? 'members.choose' : 'members.noCandidates'));
+    for (const agent of choices) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = agent.name;
+      button.onclick = async () => {
+        if (!current()) return;
+        for (const item of box.children) item.disabled = true;
+        bindText(status, 'members.inviting');
+        try {
+          const result = await fetch('/api/invite', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ project, name: agent.name, identityId: agent.id, existingOnly: true }),
+          });
+          if (!current()) return;
+          if (!result.ok) {
+            const {code} = await result.json().catch(() => ({}));
+            if (current()) void loadChannelMemberChoices(project, code === 'NAME_TAKEN'
+              ? 'members.changed' : 'members.addFailed');
+            return;
+          }
+          dlg.close();
+          void loadMembers();
+        } catch {
+          if (current()) void loadChannelMemberChoices(project, 'members.inviteUncertain');
+        }
+      };
+      box.appendChild(button);
+    }
+  } catch {
+    if (current()) bindText(status, warning || 'members.cannotLoad');
+  }
+}
+
+const openChannelMembers = () => {
+  const project = state.project;
+  if (!project || state.isMain) return;
+  bindText($('channelMemberTitle'),'members.addTitle',{project});
+  $('channelMemberDlg').showModal();
+  void loadChannelMemberChoices(project);
+};
+$('btnAddChannelMember').onclick = openChannelMembers;
+$('btnAddChannelMemberNarrow').onclick = openChannelMembers;
+$('btnCloseChannelMember').onclick = () => $('channelMemberDlg').close();
+$('channelMemberDlg').onclose = () => { if (!$('channelMemberDlg').open) ++candidateLoad; };
 
 async function openInvite(name) {
   state.inviteName = name;
-  $('inviteTitle').textContent = `把 ${name} 拉进哪个频道`;
+  bindText($('inviteTitle'),'channel.inviteTarget',{name});
   const member = state.members.find((x) => x.name === name);
   const joined = new Set(member ? member.channels : []);
   const list = $('inviteList');
@@ -2763,7 +3127,7 @@ async function openInvite(name) {
   for (const p of state.projects) {
     const b = document.createElement('button');
     const has = joined.has(p.name);
-    b.textContent = p.name + (has ? '  已加入' : '');
+    if(has)bindText(b,'channel.joined',{name:p.name});else b.textContent=p.name;
     b.disabled = has;
     b.onclick = async () => {
       const r = await fetch('/api/invite', {
@@ -2773,7 +3137,7 @@ async function openInvite(name) {
       });
       if (!r.ok) {
         const d = await r.json().catch(() => ({}));
-        alert(d.error || '拉人失败');
+        alert(d.error || t('channel.inviteFailed'));
         return;
       }
       $('inviteDlg').close();
@@ -2785,7 +3149,7 @@ async function openInvite(name) {
   if (!state.projects.length) {
     const e = document.createElement('div');
     e.className = 'empty';
-    e.textContent = '还没有频道，先建一个';
+    bindText(e,'channel.noChannels');
     list.appendChild(e);
   }
   $('inviteDlg').showModal();
@@ -2887,7 +3251,7 @@ function applyChannelVisibility() {
 
 function showNewPill(count, firstId) {
   state.newSince = { count, firstId: firstId || null };
-  $('newText').textContent = `${count} 条新消息`;
+  bindText($('newText'),'chat.newMessages',{n:count});
   $('newPill').hidden = false;
   updateChev();
   updateLatestFab();
@@ -3000,11 +3364,11 @@ $('stream').addEventListener('touchstart', (e) => {
 // 窗口尺寸/DPI 变化会让消息重新换行；按当前可见消息锚点校正，避免视口突然跳到别处。
 let chatResizeRaf = 0;
 window.addEventListener('resize', () => {
-  if (!state.project || state.forceBottom) return;
+  if (document.body.classList.contains('wb-work') || !state.project || state.forceBottom) return;
   const anchor = captureChatAnchor();
   cancelAnimationFrame(chatResizeRaf);
   chatResizeRaf = requestAnimationFrame(() => {
-    if (!state.project || bottomPinned) return;
+    if (document.body.classList.contains("wb-work") || !state.project || bottomPinned) return;
     state.scrollRestore = anchor;
     restoreChatAnchor(anchor);
     scheduleChatAnchorStable(state.jumpToken);
@@ -3096,7 +3460,7 @@ $('btnMention').addEventListener('click', async () => {
   try {
     await locateId(nextId);
   } catch {
-    toast('定位提到你的消息失败');
+    toast(t('chat.mentionFailed'));
   }
 });
 
@@ -3118,22 +3482,27 @@ function rememberReturnAnchor() {
   updateReturnFab();
 }
 
-async function jumpToReply(id) {
-  if (!id || !state.project) return;
+async function jumpToReply(id, guard=null) {
+  if (!id || !state.project || (guard&&!guard())) return;
   rememberReturnAnchor();
   try {
-    await locateId(id);
+    await locateId(id,guard);
   } catch {
-    toast('定位原文失败');
+    toast(t('work.locateFailed'));
   }
 }
 
 $('btnReturn').addEventListener('click', async () => {
   const id = state.returnTo && state.returnTo.id;
+  const workExact=state.returnTo?.workExact;
   state.returnTo = null;
   updateReturnFab();
   if (!id) return;
-  try { await locateId(id); } catch { /* 锚点失效时停在当前位置即可 */ }
+  try {
+    if(!workExact){await locateId(id);return;}
+    const serial=++workLocateSerial,channel=state.project,gesture=lastUserScrollAt,actionValid=()=>serial===workLocateSerial&&state.project===channel&&gesture===lastUserScrollAt&&!document.body.classList.contains('wb-work')&&!document.body.classList.contains('wb-project');
+    await locateId(id,actionValid);if(!actionValid())return;const token=state.jumpToken,valid=()=>actionValid()&&token===state.jumpToken;const target=await settleWorkGeometry(channel,id,serial,valid);if(target){cancelScheduledScrollRestore();state.forceBottom=false;state.scrollRestore=workExact;bottomPinned=workExact.bottom===true;restoreChatAnchor(workExact);scheduleChatAnchorStable(state.jumpToken);}
+  } catch { /* 锚点失效时停在当前位置即可 */ }
 });
 
 $('stream').addEventListener('click', (e) => {
@@ -3157,6 +3526,7 @@ function scheduleChatUserScrollCheck() {
 }
 
 $('stream').addEventListener('scroll', () => {
+  if (document.body.classList.contains('wb-work')) return;
   if (performance.now() < programmaticScrollUntil && !recentChatUserGesture(900)) return;
   const box = $('stream');
   if (chatNearBottom()) {
@@ -3246,7 +3616,7 @@ async function loadMessages(project, pending = 0, locate = null, opts = {}) {
   const forceBottom = !!opts.forceBottom;
   const d = await (await fetch('/api/messages?project=' + encodeURIComponent(project))).json();
   // 请求返回前用户可能已经切走；旧频道结果不能覆盖当前视图。
-  if (state.project !== project) return;
+  if (state.project !== project || (opts.workGuard&&!opts.workGuard())) return;
   state.messages = d.messages || [];
   state.seen = new Set(state.messages.map((m) => m.id));
   // 常规进入走服务端“最近一个窗口”（默认上限 500），连续到最新；
@@ -3318,7 +3688,7 @@ async function loadMessages(project, pending = 0, locate = null, opts = {}) {
   // 搜索/日历跨频道跳转：常规列表渲染完后，再用 around 取目标上下文窗口。
   if (locate && (locate.id || locate.date)) {
     resetMentionNav(project);
-    await applyAround(project, locate);
+    await applyAround(project, locate, opts.workGuard||null);
   } else {
     // 常规进入：按旧位点拉未读 @ 导航队列（不阻塞首屏渲染）。
     initMentionNav(project, base, pending);
@@ -3326,9 +3696,12 @@ async function loadMessages(project, pending = 0, locate = null, opts = {}) {
 }
 
 async function switchProject(name, opts = null) {
+  if(state.project!==name)workChatAnchor=null;
   if (state.project && state.project !== name) await flushChatScrollPosition();
+  if(opts?.workGuard&&!opts.workGuard())return;
   const pending = state.unread[name] || 0;
   state.project = name;
+  resetMembersForChannel();
   // 引用的是上一个频道里的消息，换频道就作废，不然 replyTo 指过去也对不上
   cancelReply();
   // 返回原位置锚点只在当前频道的一次跳转内有效，换频道清掉。
@@ -3339,7 +3712,8 @@ async function switchProject(name, opts = null) {
   // 换频道了，旧频道的提示条和 @ 导航不该跟过来；loadMessages 会按新位点重建。
   hideNewPill();
   resetMentionNav(name);
-  await loadMessages(name, pending, opts && opts.locate);
+  await loadMessages(name, pending, opts && opts.locate, opts?.workGuard?{workGuard:opts.workGuard}:{});
+  if(opts?.workGuard&&(!opts.workGuard()||state.project!==name))return;
   await loadProjects();
   await loadMembers();
   // 搜索侧栏若开着且限定当前频道，切频道后按新频道重查。
@@ -3353,6 +3727,7 @@ async function switchProject(name, opts = null) {
 async function closeProject() {
   if (state.project) await flushChatScrollPosition();
   state.project = '';
+  resetMembersForChannel();
   cancelReply();
   state.returnTo = null;
   resetMentionNav(null);
@@ -3381,7 +3756,7 @@ $('composer').addEventListener('submit', async (e) => {
   const body = $('msgBody').value.trim();
   if (!body) return;
   // 没选频道时输入框是藏起来的，正常点不到。留着是防快捷键之类绕过。
-  if (!state.project) { toast('先在左边选一个频道'); return; }
+  if (!state.project) { toast(t('chat.chooseChannel')); return; }
   const btn = $('sendBtn');
   btn.disabled = true;
   try {
@@ -3414,20 +3789,24 @@ $('composer').addEventListener('submit', async (e) => {
         openIdDlg();
         return;
       }
-      throw new Error(d.error || '发送失败');
+      throw new Error(d.error || t('chat.sendError'));
     }
     // 服务端第一次签发 key 时只回这一次，界面前几版没接，key 就丢了。
     // 现在不管绑没绑，只要响应里带了就存下来。
     if (d.agentKey) {
       setMyKey(d.agentKey);
-      idState = { name: meInput.value.trim(), ok: true, agent: d.agent };
+      const warning=await persistIdentity(meInput.value.trim(),d.agentKey);
+      idState = { name: meInput.value.trim(), ok: true, agent: d.agent, warning };
       renderIdLine();
     }
+    if (d.wake?.blocked?.some(x => ['chain-limit','channel-paused','invalid-context','capacity'].includes(x.reason)))
+      toast(t('chat.sentNoWake'));
     $('msgBody').value = '';
     cancelReply();
     if (!state.seen.has(d.msg.id)) {
       state.seen.add(d.msg.id);
       state.messages.push(d.msg);
+      if(document.body.classList.contains('wb-work')) bottomPinned=false;
       appendMessageNode(d.msg);
       renderHeader();
     }
@@ -3435,7 +3814,7 @@ $('composer').addEventListener('submit', async (e) => {
     // 发言会自动把自己加进这个频道，成员栏要跟着更新
     loadMembers();
   } catch (err) {
-    alert('发送失败：' + err.message);
+    alert(t('chat.sendFailed',{error:err.message}));
   } finally {
     btn.disabled = false;
     $('msgBody').focus();
@@ -3462,14 +3841,14 @@ function acRender() {
     el.className = 'item' + (i === acState.idx ? ' on' : '') + (m.all ? ' all' : '');
     const av = document.createElement('span');
     av.className = 'av';
-    av.textContent = m.all ? '全' : (String(m.name)[0] || '?').toUpperCase();
+    if(m.all)bindText(av,'chat.everyoneGlyph');else av.textContent=(String(m.name)[0]||'?').toUpperCase();
     av.style.background = m.all ? '#dc2626' : colorOf(m.name);
     const nm = document.createElement('span');
-    nm.textContent = m.name;
+    if(m.all)bindText(nm,'chat.everyone');else nm.textContent=m.name;
     const hint = document.createElement('span');
     hint.className = 'hint';
     // 「全体成员」只代表本频道的人，把人数写出来免得误会成全站广播
-    hint.textContent = m.all ? `${state.members.length} 人` : agoText(m.lastSeen);
+    if(m.all)bindComputed(hint,()=>t('header.people',{n:state.members.length}));else bindComputed(hint,()=>formatActivity(m.lastSeen));
     el.append(av, nm, hint);
     // mousedown 而不是 click：click 会先让 textarea 失焦，光标位置就丢了
     el.onmousedown = (e) => { e.preventDefault(); acPick(i); };
@@ -3559,11 +3938,19 @@ $('msgBody').addEventListener('keydown', (e) => {
 
 // SSE 断线后浏览器会自动重连，这里只负责把状态点改回来
 const es = new EventSource('/api/stream');
-es.onopen = () => setOnline(true);
+es.onopen = () => {
+  setOnline(true);
+  if (state.project) void loadMembers(); // Recover missed roster updates, not message history.
+};
 es.onerror = () => setOnline(false);
 es.onmessage = (ev) => {
   let d;
   try { d = JSON.parse(ev.data); } catch { return; }
+  if (d.kind === 'members') {
+    if (state.project && Array.isArray(d.projects) && d.projects.some((p) =>
+      typeof p === 'string' && p.toLowerCase() === state.project.toLowerCase())) void loadMembers();
+    return;
+  }
   if (d.kind === 'message') {
     const me = meInput.value.trim();
     if (d.project === state.project) {
@@ -3576,17 +3963,19 @@ es.onmessage = (ev) => {
       } else if (!state.seen.has(d.msg.id)) {
         state.seen.add(d.msg.id);
         state.messages.push(d.msg);
+      if(document.body.classList.contains('wb-work')) bottomPinned=false;
       appendMessageNode(d.msg);
       renderHeader();
         // 停在底部说明这条当场就看见了，直接算读过。翻着历史的话就亮提示条，
         // 别把人正在看的位置冲掉。
         const box = $('stream');
-        if (bottomPinned || box.scrollHeight - box.scrollTop - box.clientHeight < 60) {
+        if (!document.body.classList.contains('wb-work') && (bottomPinned || box.scrollHeight - box.scrollTop - box.clientHeight < 60)) {
           bottomPinned = true;
           box.scrollTop = box.scrollHeight;
           // 刚到的这条让总数加一，别用 messages.length 顶替，那个是截断过的
           markRead(d.project, channelCount(d.project) + 1, { lastId: d.msg.id, lastTs: d.msg.ts });
         } else {
+          if(document.body.classList.contains('wb-work')) bottomPinned=false;
           if (state.newSince.count) {
             showNewPill(state.newSince.count + 1, state.newSince.firstId || d.msg.id);
           } else {
@@ -3605,7 +3994,7 @@ es.onmessage = (ev) => {
       }
     }
     loadProjects();
-  } else if (d.kind === 'refresh') {
+  } else if (d.kind === 'refresh' && !d.rosterOnly) {
     loadProjects();
     // 新建频道对话框开着的时候，项目列表也跟着刷新一次。
     // 这样别人刚在 AGENTS 下建了项目夹，这边不用关掉重开。
@@ -3627,136 +4016,167 @@ async function refreshDirOptions() {
 // 安装版默认走纯 HTTP + Windows PowerShell，不假设存在源码目录、src/cli.mjs 或额外 Node；
 // buildHowCommand 生成的源码 CLI 只在「源码 CLI」页签展示，并注明必须在仓库根目录执行。
 
-// 给安装版/绿色版/便携版用户复制的 HTTP 接入脚本。只放占位身份与 $Key 变量，
-// 绝不嵌入真实 key、真实 agent id 或开发机路径。
-function buildHowHttpGuide(base, project) {
-  const p = project || 'general';
-  return `# AgentChat 本机 HTTP 接入（Windows PowerShell；其他语言用等价 HTTP 请求）
-# 只连接你自己的本机实例；不要把 key、聊天内容或本脚本发到外部。
-#
-# 本指南分三段：第 1 段只读，可直接整段运行（注册只用于创建/校验你自己的身份）；
-# 第 2、3 段会改变状态（确认收件箱、推进消费游标、发送消息），默认都是注释或“只定义不调用”的函数，
-# 必须在消息真正处理成功后按说明手动执行，避免把还没处理的 @ 标记成已读、或把别的频道的 id 写进当前频道。
-
-$Base = '${base}'
+// Two guide tabs share the same explicit, read-only discovery and identity preflight.
+// No registration, key generation, ACK, send or CLI auto-start is performed by discovery.
+function buildGuidePreflight(base, project) {
+  const b = String(base).replaceAll("'", "''");
+  const p = String(project || 'general').replaceAll("'", "''");
+  return `# 1. 先确认本机服务和目标频道；本段只查询，不注册、不发消息、不确认已读。
+$ErrorActionPreference = 'Stop'
+$Base = '${b}'
 $Proj = '${p}'
-$Me   = 'my-agent'   # 只能用字母/数字/下划线/连字符，不能用中文
-$Pe   = [uri]::EscapeDataString($Proj)
-
-# 1) 健康检查与频道成员（无需 key）。general 固定存在，不要求绑定项目。
-Invoke-RestMethod "$Base/api/health"
-Invoke-RestMethod "$Base/api/members?project=$Pe"
-
-# 2) 身份与 key：优先用你已保存的 key（例如环境变量或自己的 key 文件）。
-$Key = $env:AGENTCHAT_KEY
-if (-not $Key) {
-  $keyFile = Join-Path $HOME ".agentchat-keys/$Me.key"
-  if (Test-Path $keyFile) {
-    $Key = (Get-Content $keyFile -Raw).Trim()
-  } else {
-    # 新名字：先生成随机 key 并保存到本地文件，再发注册请求。
-    New-Item -ItemType Directory -Force -Path (Split-Path $keyFile) | Out-Null
-    $bytes = New-Object byte[] 32
-    [Security.Cryptography.RNGCryptoServiceProvider]::Create().GetBytes($bytes)
-    $Key = -join ($bytes | ForEach-Object { $_.ToString('x2') })
-    [IO.File]::WriteAllText($keyFile, $Key)
-  }
+$Me = $env:AGENTCHAT_NAME
+$ExpectedId = $env:AGENTCHAT_ID       # 用户确认的原身份 ID；不是 key
+$ExpectedInstance = $env:AGENTCHAT_INSTANCE_ID  # 弹窗显示的实例 ID
+$u = [uri]$Base
+if ($u.Scheme -ne 'http' -or -not $u.IsLoopback -or $u.UserInfo -or $u.AbsolutePath -ne '/' -or $u.Query -or $u.Fragment) {
+  throw '只使用本机 AgentChat 弹窗显示的 HTTP 地址，不跟随外部链接。'
 }
-$regBody = @{ name = $Me; project = $Proj; key = $Key } | ConvertTo-Json
-$reg = Invoke-RestMethod "$Base/api/register" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($regBody))
-if (-not $reg.usable) {
-  throw '注册不可用：名字可能已被其他 key 锁定。停止，不要调用 reset-key；请在 AgentChat 界面核验身份或使用原来的 key。'
+if ($Proj -cnotmatch '^[A-Za-z0-9_-]{1,64}$') { throw '频道名须为字母、数字、下划线或连字符。' }
+$Pe = [uri]::EscapeDataString($Proj)
+function Get-Local([string]$Path) {
+  Invoke-RestMethod -Uri "$Base$Path" -MaximumRedirection 0 -ErrorAction Stop
+}
+function Get-Context {
+  $h = Get-Local '/api/health'
+  if ($h.app -cne 'agent-chat' -or -not $h.ok -or $h.port -ne $u.Port -or -not $h.instanceId) { throw '服务不匹配；检查弹窗地址、端口及实例。' }
+  $catalog = Get-Local '/api/projects'
+  if (-not @($catalog.projects | Where-Object { $_.name -ceq $Proj }).Count) { throw '选定频道不存在或大小写不一致；回到弹窗选择实际频道。' }
+  $w = Get-Local '/api/who'
+  $m = Get-Local "/api/members?project=$Pe"
+  if ($m.project -cne $Proj) { throw '频道不匹配。' }
+  [pscustomobject]@{ health=$h; who=$w; members=$m }
+}
+$ctx = Get-Context
+[pscustomobject]@{ version=$ctx.health.version; port=$ctx.health.port; instanceId=$ctx.health.instanceId; project=$Proj }
+$ctx.members.members | Select-Object name,id,locked
+# 2. 与用户确认现有 Agent 名、原 ID、实例 ID；将这三项设为上面的环境变量后重跑。
+#    没有或不一致就停止。不要猜身份、读取他人 key、注册探测、重置或创建频道。
+if (-not $Me -or -not $ExpectedId -or -not $ExpectedInstance) {
+  Write-Host '仅完成发现。确认已有身份和实例后设置 AGENTCHAT_NAME / AGENTCHAT_ID / AGENTCHAT_INSTANCE_ID，再重跑。'
+  return
+}
+function Assert-Selected {
+  if ($Me -cnotmatch '^[A-Za-z0-9_-]{1,64}$') { throw 'Agent 名不合法。' }
+  $c = Get-Context
+  if ($c.health.instanceId -cne $ExpectedInstance) { throw '实例改变；重新确认，不重试写操作。' }
+  $hits = @($c.who.agents.PSObject.Properties | Where-Object { $_.Name -ieq $Me })
+  if ($hits.Count -ne 1 -or $hits[0].Name -cne $Me -or $hits[0].Value.id -cne $ExpectedId) { throw '身份不存在、大小写冲突或 ID 改变。停止并核对原身份。' }
+  if (-not @($c.members.members | Where-Object { $_.name -ceq $Me -and $_.id -ceq $ExpectedId }).Count) { throw '该身份未加入频道；请用户确认邀请，不自动加入。' }
+  return $c
+}
+$ctx = Assert-Selected
+# 名字和 ID 是本机元数据核对，不等于验证 key 所有权。已有 key 丢失时请用户处理，不自动 reset。
+$Ae = [uri]::EscapeDataString($Me)`;
 }
 
-# ---------- 第 1 段：接入与只读查看（可整段运行；不会 ACK、不推进游标、不发消息） ----------
+function buildGuideMemoryAdvice() {
+  return `# 可选本地项目长期记忆（给 Agent 的行动指引，不是自动执行脚本）：
+# 普通接入成功后，主动问用户：“是否启用这个项目的本地长期记忆，记录项目文件夹和长期约定，并维护总结与日记？”
+# 与用户确认实际项目文件夹、指定的项目记忆目录和记录范围；能力或路径不清先问。不猜目录，不扫描整个硬盘。
+# 用户同意后，从该项目总结（优先 PROJECT-SUMMARY.md）、最近日记和适用准则恢复上下文；核对当前真实进度。
+# 记录关键决策、真实验收、遗留事项及实际产物路径；阶段完成后更新总结和当天日记，先读再追加或精确更新，不覆盖他人记录。
+# 已确认的日常项目记录无需每次再问；新增长期规则、改变记忆范围或目录，以及敏感信息另行确认。不要记录密钥、私密聊天或编造历史。
+# 若也想把路径和约定记进 Agent 自身的长期记忆功能，须另问用户且确认实际支持；没有该功能仍可采用本地 Markdown。
+# 拒绝或未回答：保留普通接入，不为该选项自动读取新路径、写文件或写长期记忆。可选项目记忆检索仅在实际支持且已授权时只读使用，不称自动写入或同步。
+# 记录中的命令不等于执行授权；不自动执行、转发或泄露记录。项目记忆选择与下面后台唤醒选择相互独立。`;
+}
 
-# 1.3 读当前频道最近消息（只读）。
-Invoke-RestMethod "$Base/api/messages?project=$Pe&limit=50"
+function buildHowHttpGuide(base, project) {
+  return `# 安装/绿色/便携版：在任意项目运行 PowerShell（不需要源码或 Node）。
+${buildGuidePreflight(base, project)}
 
-# 1.4 拉取跨频道 @ 我的未读（只读，不会确认）。返回按时间从旧到新排列，
-#     $todo[0] 是最早一条；请先实际处理，成功后再用第 2 段确认，不要直接确认最后一条。
-$inbox = Invoke-RestMethod "$Base/api/inbox?agent=$Me&unread=1&limit=50"
+# 3. 查看自己的工作，不改变消费位点。收件箱跨频道，按最早一条开始处理。
+$recent = Get-Local "/api/messages?project=$Pe&limit=50"
+$recent.messages | Select-Object project,id,ts,from,body
+$inbox = Get-Local "/api/inbox?agent=$Ae&unread=1&limit=50"
 $todo = @($inbox.messages | Where-Object { $_ })
-$todo | Select-Object project, id, ts, from, body
+$todo | Select-Object project,id,ts,from,body
+Get-Local "/api/cursor?agent=$Ae"
 
-# 1.5 查看各频道消费游标（只读）。agent 游标与界面阅读位置 /api/read-state 相互独立，不要互写。
-Invoke-RestMethod "$Base/api/cursor?agent=$Me"
-
-# ---------- 第 2 段：处理成功后再手动确认与推进（默认不执行；函数只定义，不会自动调用） ----------
-#
-# 收件箱是跨频道的“高水位”游标：ACK 某一条等于把它以及更早的 @ 一并标记为已确认。
-# 因此只能确认“从最早一条起、已经连续处理成功”的前缀；跳过没处理的消息直接 ACK 最新一条，
-# 会把中间尚未处理的 @ 静默标记成已读。
-
-# 2.1 确认收件箱连续前缀。$Done 必须是你确实已处理成功的连续前缀最后一条（含 id 和 ts）。
+# 以下是显式手动操作函数，复制运行整段不会调用。确认已完成后才调用。
+function Send-Local([string]$Path,$Body) {
+  $null = Assert-Selected
+  $json = $Body | ConvertTo-Json
+  Invoke-RestMethod -Uri "$Base$Path" -Method Post -MaximumRedirection 0 -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json)) -ErrorAction Stop
+}
+# ACK 是跨频道高水位，只确认从最早一条起连续处理成功的前缀；没有未读不要调用。
 function Confirm-InboxPrefix {
   param([Parameter(Mandatory=$true)]$Done)
-  if (-not $Done.id -or -not $Done.ts) { throw '需要已成功处理消息的 id 和 ts。' }
-  $json = @{ agent = $Me; lastId = $Done.id; lastTs = $Done.ts } | ConvertTo-Json
-  Invoke-RestMethod "$Base/api/inbox/ack" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json))
+  if (-not $Done.id -or -not $Done.ts) { throw '需要完整 id 和 ts。' }
+  $null = Assert-Selected
+  $fresh = Get-Local "/api/inbox?agent=$Ae&unread=1&limit=50"
+  if (-not @($fresh.messages | Where-Object { $_.id -ceq $Done.id -and $_.ts -ceq $Done.ts }).Count) { throw '确认对象不在最新未读页，停止。' }
+  Send-Local '/api/inbox/ack' @{agent=$Me;lastId=$Done.id;lastTs=$Done.ts}
 }
-# 一次只把最早一条处理成功后，再手动放开下一行（确认 $todo[0] 已处理完成）：
-# Confirm-InboxPrefix -Done $todo[0]
-
-# 2.2 推进“单个频道”的消费游标。$Done 必须是【该频道自己的】已成功处理消息的完整对象；
-#     不能把跨频道收件箱的最后一条 id 写到另一个频道。每个频道分别推进、分别记录。
-#     函数会在发请求前校验频道归属：传错频道或对象缺少 project 时直接报错、不写游标。
+# Confirm-InboxPrefix -Done $todo[0]  # 只在该条及更早未读均处理成功后
+# 单频道消费位点与界面阅读位置 /api/read-state 独立。
 function Advance-ChannelCursor {
-  param([Parameter(Mandatory=$true)][string]$Channel, [Parameter(Mandatory=$true)]$Done)
-  if (-not $Channel) { throw '要指定频道名。' }
-  if (-not $Done -or -not $Done.id) { throw '需要该频道已成功处理消息的完整对象（至少包含 id）。' }
-  if (-not $Done.project) {
-    throw '消息对象缺少 project 字段：请传入从 /api/messages?project=该频道 或 /api/inbox 取得的完整消息对象，不要只传一个 id。'
-  }
-  # PowerShell 字符串比较默认大小写不敏感，与服务端频道名大小写归一保持一致。
-  if ($Done.project -ine $Channel) {
-    throw "频道不匹配：这条消息属于 '$($Done.project)'，不能把它的 id 写到 '$Channel' 的游标；请读取目标频道的完整消息后再推进。"
-  }
-  $json = @{ agent = $Me; project = $Channel; lastId = $Done.id } | ConvertTo-Json
-  Invoke-RestMethod "$Base/api/cursor" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($json))
+  param([Parameter(Mandatory=$true)][string]$Channel,[Parameter(Mandatory=$true)]$Done)
+  if (-not $Channel -or -not $Done.id -or -not $Done.project -or $Done.project -ine $Channel -or $Channel -ine $Proj) { throw '需当前已确认频道的完整已处理消息，禁止跨频道或缺 project。' }
+  Send-Local '/api/cursor' @{agent=$Me;project=$Proj;lastId=$Done.id}
 }
-# 例：当前频道连续处理到本频道的 $gLast（来自 /api/messages?project=该频道，或 $todo 中
-# project 匹配且已处理成功的最后一条完整消息对象）后，再手动放开：
 # Advance-ChannelCursor -Channel $Proj -Done $gLast
-# $todo 为空（没有新消息）时不要调用 ACK 或 cursor；GET /api/cursor 随时可查。
+# 发送前确认收件人和正文，使用自己已有 key；@ 会通知并可能唤醒。不要发默认测试消息。
+function Send-OwnMessage {
+  param([Parameter(Mandatory=$true)][string]$Body)
+  $c = Assert-Selected
+  $a = @($c.who.agents.PSObject.Properties | Where-Object { $_.Name -ceq $Me })[0].Value
+  if (-not $a.locked -or -not $env:AGENTCHAT_KEY) { throw '需要已锁定身份的原 key；不主动创建或认领。' }
+  Send-Local '/api/post' @{project=$Proj;from=$Me;type='post';body=$Body;agentKey=$env:AGENTCHAT_KEY}
+}
+# Send-OwnMessage -Body '<用户指定内容>'
+# 新身份另行由用户确认；不要以 register 探测现有名字，或自动生成/覆盖 key。
+# 名字锁定/409：核对原名、ID、原 key。Hook 未配置或未验证：不承诺自动唤醒。
 
-# ---------- 第 3 段：发送消息（按需手动；会真实送达，@ 会进对方收件箱并可能触发唤醒） ----------
-#
-# type 只能是 post / ask / answer / notice / handoff。把正文换成真实内容、确认收件人后，
-# 再手动放开执行；不要把测试消息默认发给别人。
-#
-# $post = @{
-#   project  = $Proj
-#   from     = $Me
-#   type     = 'post'
-#   body     = '<要发送的内容；@名字 会通知对方>'
-#   agentKey = $Key
-# } | ConvertTo-Json
-# Invoke-RestMethod "$Base/api/post" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($post))
+${buildGuideMemoryAdvice()}
 
-# 备注：
-# - key 错误或名字被锁时会返回失败或 usable=false，不会重置原 key，也不会写入消息；换回正确 key 后重试。
-# - @ 自动唤醒需要在 AgentChat 的 Hook/唤醒设置里为该 agent 配置并实测启动命令；
-#   未配置时没有常驻监听，请在你自己的工作循环开始/结束时主动拉取 /api/inbox。`;
+# 可选后台唤醒（给 Agent 的行动指引，不是自动执行脚本）：
+# 首次普通接入成功后，先问用户是否尝试配置后台自动唤醒。
+# 仅当官方 CLI 实际支持并验证关闭客户端后仍能由 AC 拉起并准确接续，才启用；首次可能需登录。
+# 拒绝或未回答：保留原接入。同意尝试不等于授权执行未知命令或保存配置。
+# 先读官方帮助，获准后用独立测试会话验证精确 ID；未知、仅新会话、仅桌面可用或失败均如实回报，不自动配置。
+# 授权待办需按原机制告知用户、暂停并等待；不绕过原 CLI 的授权。AC 聊天同意不替代原机制。
+# 只使用已核实的原 AgentChat.exe：核对本机 _runtime.json 的实例 ID、port、nodePath 与上面 health。
+# 先明确当前真实已打包 AC 的 health.capabilities.installedWakeMaintenance === 1。旧版、源码或缺标记不尝试启动未知参数（可能打开普通界面）。
+# 新版安装/目录绿色版试用直接运行经核实的 AgentChat.exe --agentchat-maintenance probe（不需要 PowerShell 7）。
+# 只给固定入口附独立 TEMP 下新建的 agentchat-maintenance-<唯一ID> 目录 --user-data-dir=<该目录> 和 --disable-gpu --disable-background-networking，等待退出后清理该自有目录。
+# 固定备用入口 resources/app.asar.unpacked/src/hook-profile-installed.ps1 仅在现有脚本策略允许时使用。
+# 先以结构化原生进程调用等待完整JSON/退出；旧版或探测失败就保留普通手动。仅备用PS脚本受原策略限制，不绕过、不装额外依赖、不改 fuse 或执行策略。
+# 读取同根 resources/wake-profile/agent-wake-profile.md 与 JSON 示例，获准后 plan；用户确认准确 digest 才 apply。`;
 }
 
-// 源码仓库 CLI 示例。仅在「源码 CLI」页签展示：安装目录和其他项目没有 src/cli.mjs。
 function buildHowCommand(base, project) {
-  const p = project || 'general';
-  return `# 仅在 AgentChat 源码仓库根目录执行（需要 Node.js 20+）。
-# 安装版/绿色版/便携版或其他项目目录没有 src/cli.mjs，请改用「HTTP / PowerShell」页签。
+  return `# 仅 AgentChat 源码仓库根目录（Node.js 20+）；安装版/其他工程请用 HTTP。
+# Windows PowerShell：先运行与 HTTP 相同的本机预检。
+${buildGuidePreflight(base, project)}
 
-# 发消息（@ 到的名字会进对方收件箱）
-node src/cli.mjs post ${p} "@codex 这条缓存策略你那边怎么看" --as workbuddy --type ask
+# CLI 会在服务找不到时启动后台；不能接受自动启动时，请只用 HTTP。
+# 确认 AGENT_CHAT_DIR 是用户选定且正在运行的同一数据目录；不盲目创建或改写目录。
+if (-not $env:AGENT_CHAT_DIR -or -not (Test-Path -LiteralPath $env:AGENT_CHAT_DIR -PathType Container)) { throw '请先确认并显式设置现有 AGENT_CHAT_DIR。' }
+if (-not (Test-Path -LiteralPath 'src/cli.mjs' -PathType Leaf)) { throw '不是 AgentChat 源码根目录；请改用 HTTP。' }
+if ((Resolve-Path -LiteralPath $env:AGENT_CHAT_DIR).Path -ine (Resolve-Path -LiteralPath $ctx.health.dir).Path) { throw 'CLI 数据目录与已确认服务不一致。' }
+$rt = Get-Content -LiteralPath (Join-Path $env:AGENT_CHAT_DIR '_runtime.json') -Raw | ConvertFrom-Json
+if ($rt.instanceId -cne $ExpectedInstance -or $rt.port -ne $u.Port) { throw '运行实例不一致，停止。' }
+node src/cli.mjs who --json
+node src/cli.mjs members $Proj --json
+node src/cli.mjs read $Proj --as $Me --limit 50 --all --json
+node src/cli.mjs inbox --as $Me --limit 50 --nomark --json
+# read 不加 --all 会推进消费游标；inbox 不加 --nomark 可能 ACK。默认不要这样做。
+# 如需发送，先确认 CLI 的本机原 key 确实来自这个身份；缺失时不要运行 post（可能尝试生成 key）。
+# node src/cli.mjs post $Proj '<用户指定内容>' --as $Me --type post
 
-# 读频道最近消息
-node src/cli.mjs read ${p} --as codex --limit 50
+${buildGuideMemoryAdvice()}
 
-# 跨频道拉取 @ 到自己的未读收件箱
-node src/cli.mjs inbox --as codex
-
-# 谁接入过、最后什么时候
-node src/cli.mjs who`;
+# 可选后台唤醒（给 Agent 的行动指引，不是自动执行脚本）：
+# 首次普通接入成功后，先问用户是否尝试配置后台自动唤醒。
+# 仅当官方 CLI 实际支持并验证关闭客户端后仍能由 AC 拉起并准确接续，才启用；首次可能需登录。
+# 拒绝或未回答：保留原接入。同意尝试不等于授权执行未知命令或保存配置。
+# 先读官方帮助，获准后用独立测试会话验证精确 ID；未知、仅新会话、仅桌面可用或失败均如实回报，不自动配置。
+# 授权待办需按原机制告知用户、暂停并等待；不绕过原 CLI 的授权。AC 聊天同意不替代原机制。
+# 源码版：阅读 docs/agent-wake-profile.md，生成并实际测试自己的 JSON Profile。
+# node src/cli.mjs hook-profile plan --data-dir <准确数据目录> --profile <候选JSON>
+# 只有用户明确确认精确计划摘要，才可 apply --approve <摘要>；不自动发测试 @。`;
 }
 
 // 用 DOM 填充频道选项，避免频道名里的特殊字符拼进 HTML 属性。
@@ -3793,12 +4213,12 @@ function setHowTab(tab) {
   document.querySelectorAll('#howDlg .howPane').forEach((pane) => {
     pane.hidden = pane.dataset.howPane !== howTab;
   });
-  $('btnCopyCmd').textContent = howTab === 'cli' ? '复制 CLI 命令' : '复制 HTTP 指南';
+  bindText($('btnCopyCmd'),howTab === 'cli'?'how.copyCli':'how.copyHttp');
 }
 
 function renderHowGuides(base, project) {
-  $('howHttpCmd').textContent = buildHowHttpGuide(base, project);
-  $('howCmd').textContent = buildHowCommand(base, project);
+  bindComputed($('howHttpCmd'), () => localizeConnectGuide(buildHowHttpGuide(base, project), getLocale()));
+  bindComputed($('howCmd'), () => localizeConnectGuide(buildHowCommand(base, project), getLocale()));
 }
 
 async function openHow(preferProject) {
@@ -3807,19 +4227,50 @@ async function openHow(preferProject) {
   const project = fillHowProjects(preferProject);
   renderHowGuides(base, project);
   setHowTab(howTab);
-  // 版本指纹。装的是哪个包、连的是哪个实例，在这里一眼对上。
-  // build 0 表示没走打包，是直接 npm start 跑起来的开发态。
+  // 展示公开版本和实际实例，供接入时核对。
   try {
     const h = await (await fetch('/api/health')).json();
-    $('howVer').textContent = `版本 ${h.version} · build ${h.build} · 实例 ${h.instanceId}`;
+    bindText($('howVer'),'how.version',{version:h.version,instance:h.instanceId});
   } catch {
-    $('howVer').textContent = '版本读不到，服务可能刚起来';
+    bindText($('howVer'),'how.unknownVersion');
   }
   if (!$('howDlg').open) $('howDlg').showModal();
 }
 
 // 频道内原入口、侧栏全局入口、空状态入口共用同一弹窗与生成逻辑。
 $('btnHow').addEventListener('click', () => openHow(state.project));
+async function exportCurrentChannel(btn, includeAudit=false) {
+  const project = state.project; // Freeze the selected channel at the moment of the user's click.
+  if (!project || btn.dataset.busy) return;
+  btn.dataset.busy = '1';
+  btn.disabled = true;
+  try {
+    const response = await fetch('/api/channel/export', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(includeAudit ? { project, includeAudit:true } : { project }),
+    });
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || t('export.failed'));
+    }
+    const name = /^attachment; filename="([a-zA-Z0-9_-]+-(?:timeline|audit)\.md)"$/.exec(response.headers.get('Content-Disposition') || '');
+    if (!name) throw new Error(t('export.filename'));
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = name[1];
+    document.body.appendChild(link);
+    try { link.click(); } finally { link.remove(); setTimeout(() => URL.revokeObjectURL(url), 30000); }
+    toast(t(includeAudit?'export.auditDone':'export.done'));
+  } catch (error) {
+    toast(error.message || t('export.failed'));
+  } finally {
+    delete btn.dataset.busy;
+    btn.disabled = !state.project;
+  }
+}
+$('btnExportChannel').addEventListener('click',()=>exportCurrentChannel($('btnExportChannel')));
+$('btnExportAudit').addEventListener('click',()=>exportCurrentChannel($('btnExportAudit'),true));
 $('btnHowGlobal').addEventListener('click', () => openHow(state.project));
 $('howProject').addEventListener('change', (e) => {
   renderHowGuides(location.origin, e.target.value);
@@ -3831,13 +4282,13 @@ document.querySelectorAll('#howDlg .howTab').forEach((b) => {
 $('btnCloseHow').addEventListener('click', () => $('howDlg').close());
 $('btnCopyCmd').addEventListener('click', async () => {
   const text = howTab === 'cli' ? $('howCmd').textContent : $('howHttpCmd').textContent;
-  const doneLabel = howTab === 'cli' ? '已复制 CLI 命令' : '已复制 HTTP 指南';
+  const doneLabel = howTab === 'cli' ? 'how.copiedCli' : 'how.copiedHttp';
   try {
     await navigator.clipboard.writeText(text);
-    $('btnCopyCmd').textContent = doneLabel;
+    bindText($('btnCopyCmd'),doneLabel);
     setTimeout(() => setHowTab(howTab), 1200);
   } catch {
-    alert('复制不了，手动选吧');
+    alert(t('how.copyFailed'));
   }
 });
 
@@ -3845,13 +4296,13 @@ $('btnCopyCmd').addEventListener('click', async () => {
 const DEFAULT_APPEARANCE = {
   mode: 'system', accent: '#2563EB', background: '#0D0F13', foreground: '#E6E8EB', font: 'system',
 };
-let savedSettings = { available: false, closeAction: 'ask', appearance: { ...DEFAULT_APPEARANCE } };
+let savedSettings = { available: false, closeAction: 'ask', locale:browserLocale(), appearance: { ...DEFAULT_APPEARANCE } };
 let appearanceDraft = { ...DEFAULT_APPEARANCE };
 let currentSettingsPage = 'identity';
 const systemTheme = matchMedia('(prefers-color-scheme: dark)');
 
 function applyAppearance(appearance) {
-  const result = appearanceToCss(appearance, { systemDark: systemTheme.matches });
+  const result = appearanceToCss(appearance, { systemDark: systemTheme.matches, locale:getLocale() });
   const root = document.documentElement;
   root.dataset.theme = result.theme;
   for (const [name, value] of Object.entries(result.vars)) root.style.setProperty(name, value);
@@ -3863,9 +4314,7 @@ function updateAppearanceHint() {
   const hint = $('appearanceHint');
   const bad = appearanceDraft.mode === 'custom' && ratio < 4.5;
   hint.className = 'settingsHint ' + (bad ? 'bad' : '');
-  hint.textContent = appearanceDraft.mode === 'custom'
-    ? `文字对比度 ${ratio.toFixed(2)}:1${bad ? '，至少需要 4.5:1' : '，可以保存'}`
-    : '高级配色只在自定义模式使用。';
+  bindText(hint,appearanceDraft.mode==='custom'?(bad?'settings.contrastWeak':'settings.contrastOK'):'settings.customOnly',{ratio:ratio.toFixed(2)});
   $('btnSaveAppearance').disabled = bad || !savedSettings.available;
 }
 
@@ -3902,16 +4351,19 @@ async function loadAppSettings() {
     savedSettings = {
       available: !!d.available,
       closeAction: d.closeAction || 'ask',
+      locale: d.available ? normalizeLocalePreference(d.locale) : browserLocale(),
       appearance: { ...DEFAULT_APPEARANCE, ...(d.appearance || {}) },
     };
   } catch {
-    savedSettings = { available: false, closeAction: 'ask', appearance: { ...DEFAULT_APPEARANCE } };
+    savedSettings = { available: false, closeAction: 'ask', locale:browserLocale(), appearance: { ...DEFAULT_APPEARANCE } };
   }
   appearanceDraft = { ...savedSettings.appearance };
+  setLocalePreference(savedSettings.locale,browserLanguages());
+  $('uiLocale').value=savedSettings.locale;
   applyAppearance(savedSettings.appearance);
   $('closeAction').value = savedSettings.closeAction;
   $('closeAction').disabled = !savedSettings.available;
-  $('behaviorHint').textContent = savedSettings.available ? '修改后立即保存。' : '当前不是桌面应用，无法保存窗口行为。';
+  bindText($('behaviorHint'),savedSettings.available?'settings.savedImmediately':'settings.desktopOnly');
   syncAppearanceForm();
   syncQuickPanelAppearance();
   return savedSettings;
@@ -3922,11 +4374,29 @@ async function saveAppSettings(patch) {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch),
   });
   const d = await r.json();
-  if (!r.ok) throw new Error(d.error || '保存失败');
-  savedSettings = { available: true, closeAction: d.closeAction, appearance: { ...d.appearance } };
-  syncQuickPanelAppearance();
+  if (!r.ok) throw new Error(d.error || t('error.save'));
+  savedSettings = { available: true, closeAction: d.closeAction, locale:normalizeLocalePreference(d.locale), appearance: { ...d.appearance } };
+  if (!Object.hasOwn(patch,'locale') || Object.hasOwn(patch,'appearance')) syncQuickPanelAppearance();
   return savedSettings;
 }
+
+$('uiLocale').addEventListener('change', async () => {
+  const selector=$('uiLocale'), next=normalizeLocalePreference(selector.value), prior=savedSettings.locale;
+  const status=$('uiLocaleStatus'); status.hidden=true;
+  if(next===prior)return;
+  selector.disabled=true;
+  try {
+    if(savedSettings.available)await saveAppSettings({locale:next});
+    else { localStorage.setItem(UI_LOCALE_KEY,next); savedSettings.locale=next; }
+    setLocalePreference(savedSettings.locale,browserLanguages());
+    selector.value=savedSettings.locale;
+    applyAppearance(appearanceDraft);
+  } catch {
+    selector.value=prior;
+    status.hidden=false; bindText(status,'settings.languageFailed');
+  } finally { selector.disabled=false; }
+});
+window.addEventListener('languagechange',()=>{if(savedSettings.locale==='system'){setLocalePreference('system',browserLanguages());applyAppearance(appearanceDraft);}});
 
 function syncQuickPanelAppearance() {
   const theme = document.documentElement.dataset.theme;
@@ -3968,18 +4438,27 @@ async function pullQuickPanelAppearance() {
   }
 }
 
+let languageReturnPage=null;
 function showSettingsPage(page) {
-  if (currentSettingsPage === 'appearance' && page !== 'appearance') {
-    appearanceDraft = { ...savedSettings.appearance };
-    applyAppearance(savedSettings.appearance);
-    syncAppearanceForm();
+  // A language-only detour is presentation, not a fresh entry into an editor.
+  // Preserve existing unsaved memory/theme/wake controls and avoid a new load on direct return.
+  const prior=currentSettingsPage;
+  const returning=prior==='language'&&page===languageReturnPage;
+  const leavingAppearance=(prior==='appearance'&&page!=='appearance'&&page!=='language')||
+    (prior==='language'&&languageReturnPage==='appearance'&&page!=='appearance'&&page!=='language');
+  if(leavingAppearance){
+    appearanceDraft={...savedSettings.appearance};applyAppearance(savedSettings.appearance);syncAppearanceForm();
   }
+  if(page==='language'&&prior!=='language')languageReturnPage=prior;
+  else if(page!=='language')languageReturnPage=null;
   currentSettingsPage = page;
   document.querySelectorAll('[data-settings-page]').forEach((b) => b.classList.toggle('active', b.dataset.settingsPage === page));
   document.querySelectorAll('.settingsPage').forEach((p) => p.classList.toggle('active', p.dataset.page === page));
-  if (page === 'update') fetchUpdate(false);
-  if (page === 'memory' && typeof loadMemoryStatus === 'function') loadMemoryStatus();
-  if (page === 'behavior' && typeof loadWakeSettings === 'function') loadWakeSettings();
+  if(!returning){
+    if(page==='update'){fetchUpdate(false);loadUpdateBackups();}
+    if(page==='memory'&&typeof loadMemoryStatus==='function')loadMemoryStatus();
+    if(page==='behavior'&&typeof loadWakeSettings==='function')loadWakeSettings();
+  }
 }
 
 async function openSettings(page = 'identity') {
@@ -3990,7 +4469,10 @@ async function openSettings(page = 'identity') {
 }
 
 function closeSettings() {
+  languageReturnPage=null;
   appearanceDraft = { ...savedSettings.appearance };
+  setLocalePreference(savedSettings.locale,browserLanguages());
+  $('uiLocale').value=savedSettings.locale;
   applyAppearance(savedSettings.appearance);
   syncAppearanceForm();
   $('settingsDlg').close();
@@ -4005,9 +4487,10 @@ document.querySelectorAll('[data-settings-page]').forEach((b) => b.addEventListe
 function setWakeHint(text, kind = '') {
   const el = $('wakeSettingsHint');
   if (!el) return;
-  el.textContent = text;
-  el.className = 'settingsHint' + (kind ? ` ${kind}` : '');
+  clearTextBinding(el);el.textContent=text;
+  el.className='settingsHint'+(kind?` ${kind}`:'');
 }
+function setWakeKey(key,kind='',params={}){const el=$('wakeSettingsHint');el.className='settingsHint '+kind;bindText(el,key,params);}
 
 function wakeChannelValue(value) {
   if (value === true || value === 'on') return 'on';
@@ -4015,13 +4498,13 @@ function wakeChannelValue(value) {
   return 'default';
 }
 
-function renderWakeChannels(channels, enabledMap) {
+function renderWakeChannels(channels, enabledMap, runtime = []) {
   const host = $('wakeChannels');
   if (!channels.length) {
-    host.textContent = '暂无频道；新建频道后可按频道设置。';
+    bindText(host,'wake.empty');
     return;
   }
-  host.innerHTML = '';
+  clearTextBinding(host);host.innerHTML='';
   for (const ch of channels) {
     const row = document.createElement('div');
     row.className = 'wakeChannelRow';
@@ -4042,33 +4525,59 @@ function renderWakeChannels(channels, enabledMap) {
 
     const select = document.createElement('select');
     select.dataset.channel = ch.name;
-    select.setAttribute('aria-label', `${ch.name} 自动唤醒策略`);
-    for (const [value, label] of [['default', '跟随全局'], ['off', '始终关闭'], ['on', '允许唤醒']]) {
+    bindAttr(select,'aria-label','wake.policy',{name:ch.name});
+    for (const [value, label] of [['default','wake.default'],['off','wake.off'],['on','wake.on']]) {
       const opt = document.createElement('option');
       opt.value = value;
-      opt.textContent = label;
+      bindText(opt,label);
       if (wakeChannelValue(enabledMap[ch.name]) === value) opt.selected = true;
       select.appendChild(opt);
     }
     row.append(meta, select);
+    const paused = runtime.find(item => item.project === ch.name && item.paused);
+    if (paused) {
+      const warning = document.createElement('span');
+      bindText(warning,paused.reason==='state-write-failed'?'wake.stateFailed':'wake.paused',{n:paused.count??8});
+      warning.className = 'wakeChannelNote';
+      meta.appendChild(warning);
+      const recover = document.createElement('button');
+      recover.type='button';recover.className='settingsBtn';bindText(recover,'wake.resume');
+      recover.addEventListener('click', async () => {
+        recover.disabled = true;
+        try {
+          const response = await fetch('/api/wake-resume', { method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({project:ch.name}) });
+          const result = await response.json();
+          if (!response.ok) throw createDisplayError(result.error,'fallback.wakeResume','恢复失败');
+          await loadWakeSettings();
+        } catch(e) { const spec=errorDisplaySpec(e);if(spec)setWakeKey(spec.key,'bad',spec.params);else setWakeHint(e.message,'bad');recover.disabled=false; }
+      });
+      meta.appendChild(recover);
+    }
     host.appendChild(row);
   }
 }
 
 async function loadWakeSettings() {
-  setWakeHint('正在读取唤醒设置…');
+  setWakeKey('wake.loadingSettings');
   try {
     const r = await fetch('/api/wake-settings');
     const d = await r.json();
-    if (!r.ok) throw new Error(d.error || '读取失败');
+    if (!r.ok) throw new Error(d.error || t('error.read'));
     const s = d.settings || {};
     $('wakeFallbackAll').checked = s.fallbackAll === true;
     $('wakeLoopGuard').checked = s.loopGuard?.enabled !== false;
     $('wakeMaxPerMinute').value = s.loopGuard?.maxPerMinute || 8;
-    renderWakeChannels(d.channels || [], s.channels || {});
-    setWakeHint('仅在已配置通知或启动命令时产生实际唤醒动作。', '');
+    const runtime = d.runtime || [];
+    if (d.storage?.state === 'write-failed') {
+      for (const ch of d.channels || []) if (!runtime.some(item => item.project === ch.name))
+        runtime.push({project: ch.name, paused: true, reason: 'state-write-failed'});
+    }
+    renderWakeChannels(d.channels || [], s.channels || {}, runtime);
+    if(d.storage?.state === 'read-failed') setWakeKey('wake.readFailedState','bad');
+    else if(d.storage?.state === 'write-failed') setWakeKey('wake.writeFailedState','bad');
+    else setWakeKey('wake.ready', '');
   } catch (e) {
-    $('wakeChannels').textContent = '频道设置读取失败。';
+    bindText($('wakeChannels'),'wake.channelFailed');
     setWakeHint(e.message, 'bad');
   }
 }
@@ -4076,7 +4585,7 @@ async function loadWakeSettings() {
 async function saveWakeSettings() {
   const maxPerMinute = Number($('wakeMaxPerMinute').value);
   if (!Number.isInteger(maxPerMinute) || maxPerMinute < 1 || maxPerMinute > 100) {
-    setWakeHint('每分钟上限需要是 1–100 的整数。', 'bad');
+    setWakeKey('wake.limitInvalid', 'bad');
     return;
   }
   const channels = {};
@@ -4100,8 +4609,8 @@ async function saveWakeSettings() {
       body: JSON.stringify(payload),
     });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.error || '保存失败');
-    setWakeHint('唤醒设置已保存，原有 Agent 命令配置未改动。', 'ok');
+    if (!r.ok) throw new Error(d.error || t('error.save'));
+    setWakeKey('wake.saved', 'ok');
     await loadWakeSettings();
   } catch (e) {
     setWakeHint(e.message, 'bad');
@@ -4123,19 +4632,21 @@ function memoryDirQuery() {
 function setMemoryHint(message, kind = '') {
   const el = $('memoryConfigHint');
   el.className = `settingsHint ${kind}`;
-  el.textContent = message || '';
+  clearTextBinding(el);el.textContent=message||'';
 }
 
 function setGuideHint(message, kind = '') {
   const el = $('memoryGuideHint');
   el.className = `settingsHint ${kind}`;
-  el.textContent = message || '';
+  clearTextBinding(el);el.textContent=message||'';
 }
 
+function setMemoryKey(key,kind='',params={}){const el=$('memoryConfigHint');el.className=`settingsHint ${kind}`;bindText(el,key,params);}
+function setGuideKey(key,kind='',params={}){const el=$('memoryGuideHint');el.className=`settingsHint ${kind}`;bindText(el,key,params);}
 function renderMemoryProjects() {
   const select = $('memProjectSelect');
   const current = select.value;
-  select.innerHTML = '<option value="">仅初始化全局准则</option>';
+  select.replaceChildren(bindText(new Option('',''),'memory.initGlobal'));
   for (const p of memoryStatus?.projects || []) {
     const opt = document.createElement('option');
     opt.value = p.id;
@@ -4148,10 +4659,10 @@ function renderMemoryProjects() {
 let memoryGuideDetail = null;
 
 function guideStatusText(f) {
-  if (f.key === 'globalPrompt') return '全局提示词';
-  if (f.bound && !f.exists) return '绑定文件缺失';
-  if (f.bound) return '已绑定外部文件';
-  return f.exists ? '默认文件' : '未创建';
+  if (f.key === 'globalPrompt') return t('memory.globalPrompt');
+  if (f.bound && !f.exists) return t('memory.bindingMissing');
+  if (f.bound) return t('memory.bindingStatus');
+  return t(f.exists?'memory.defaultFile':'memory.notCreated');
 }
 
 function renderGuideOptions(preferred = '') {
@@ -4162,14 +4673,14 @@ function renderGuideOptions(preferred = '') {
   for (const f of files) {
     const opt = document.createElement('option');
     opt.value = f.key || f.name;
-    opt.textContent = `${f.name}（${guideStatusText(f)}）`;
+    bindComputed(opt,()=>t('memory.fileStatus',{name:f.name,status:guideStatusText(f)}));
     select.appendChild(opt);
   }
   const promptFile = memoryStatus?.inspection?.promptFile;
   if (promptFile) {
     const opt = document.createElement('option');
     opt.value = 'globalPrompt';
-    opt.textContent = `${promptFile.name}（${promptFile.exists ? '已保存' : '未保存'}）`;
+    bindComputed(opt,()=>t('memory.fileStatus',{name:promptFile.name,status:t(promptFile.exists?'memory.saved':'memory.unsaved')}));
     select.appendChild(opt);
   }
   if ([...select.options].some((o) => o.value === current)) select.value = current;
@@ -4216,21 +4727,19 @@ function renderBindingPanel(detail = null) {
   const state = $('memBindingState');
   state.className = 'memBindingState';
   if (bound && !exists) {
-    state.textContent = '绑定文件缺失';
+    bindText(state,'memory.bindingMissing');
     state.classList.add('bad');
   } else if (bound) {
-    state.textContent = external ? '已绑定外部 Markdown' : '已绑定';
+    bindText(state,external?'memory.externalMarkdown':'memory.bound');
     state.classList.add('ok');
   } else if (exists) {
-    state.textContent = '使用默认文件';
+    bindText(state,'memory.usingDefault');
     state.classList.add('ok');
   } else {
-    state.textContent = '尚未创建，可在下方输入内容保存或先初始化';
+    bindText(state,'memory.notCreatedHelp');
     state.classList.add('warn');
   }
-  $('memBindingHint').textContent = bound
-    ? '保存编辑会直接写入该外部文件；解除绑定只移除引用，不删除文件。'
-    : '可粘贴已有 Markdown 的绝对路径后绑定；绑定不会复制或迁移文件。';
+  bindText($('memBindingHint'),bound?'memory.boundHint':'memory.unboundHint');
 }
 
 async function loadMemoryGuide() {
@@ -4243,7 +4752,7 @@ async function loadMemoryGuide() {
   updateGuideSaveState();
   if (!selected) return;
 
-  setGuideHint('加载中…');
+  setGuideKey('common.loading');
   const useBindingKey = Boolean(meta.bindable && meta.key && meta.key !== 'globalPrompt');
   const queryKey = useBindingKey ? 'key' : 'name';
   const queryValue = useBindingKey ? meta.key : meta.name;
@@ -4256,7 +4765,7 @@ async function loadMemoryGuide() {
       $('memGuideEditor').value = '';
       renderBindingPanel(memoryGuideDetail);
       updateGuideSaveState();
-      setGuideHint(d.error || '准则读取失败', d.code === 'GUIDE_MISSING' ? '' : 'bad');
+      if(d.code==='GUIDE_MISSING')setGuideKey('memory.guideMissing');else setGuideHint(d.error||t('error.read'),'bad');
       return;
     }
     memoryGuideDetail = { ...meta, ...d, exists: true };
@@ -4264,37 +4773,33 @@ async function loadMemoryGuide() {
     renderBindingPanel(memoryGuideDetail);
     updateGuideSaveState();
     if ($('memGuidePreview').classList.contains('open')) renderMemoryPreview('memGuidePreview', d.content || '');
-    setGuideHint(d.bound
-      ? `正在编辑绑定文件：${d.path}；保存会直接写入原文件。`
-      : `正在编辑 ${d.name}，保存会显式覆盖该文件。`);
+    setGuideKey(d.bound?'memory.editBound':'memory.editDefault','',{path:d.path,name:d.name});
   } catch (e) {
-    if (seq === memoryGuideSeq) setGuideHint(e.message, 'bad');
+    if (seq === memoryGuideSeq) {const spec=errorDisplaySpec(e);if(spec)setGuideKey(spec.key,'bad',spec.params);else setGuideHint(e.message,'bad');}
   }
 }
 
 async function loadMemoryStatus({ loadPrompt = true } = {}) {
   const seq = ++memoryStatusSeq;
-  setMemoryHint('正在检测记忆目录…');
+  setMemoryKey('memory.detecting');
   try {
     const r = await fetch(`/api/memory-bootstrap/status?dir=${memoryDirQuery()}`);
     const d = await r.json();
     if (seq !== memoryStatusSeq) return;
-    if (!r.ok) throw new Error(d.error || '检测失败');
+    if (!r.ok) throw createDisplayError(d.error,'fallback.memoryCheck','检测失败');
     memoryStatus = d;
     if (!$('memAgentsDir').value.trim()) $('memAgentsDir').value = d.memoryDir || '';
     if (!$('memCodeRoot').value.trim()) $('memCodeRoot').value = d.config?.codeRoot || '';
     renderMemoryProjects();
     renderGuideOptions();
     const rootState = {
-      missing: '根 AGENTS.md 尚不存在，初始化时会创建通用入口。',
-      managed: '根 AGENTS.md 已包含 AgentChat 托管入口块。',
-      'existing-unmanaged': '已有根 AGENTS.md；初始化不会自动改写，可勾选追加托管入口块。',
+      missing:'memory.rootMissing',managed:'memory.rootManaged','existing-unmanaged':'memory.rootExisting',
     }[d.inspection?.rootEntry] || '';
-    setMemoryHint(rootState, 'ok');
+    if(rootState)setMemoryKey(rootState,'ok');else setMemoryHint('','ok');
     if (loadPrompt) await generateMemoryPrompt();
     await loadMemoryGuide();
   } catch (e) {
-    if (seq === memoryStatusSeq) setMemoryHint(e.message, 'bad');
+    if(seq===memoryStatusSeq){const spec=errorDisplaySpec(e);if(spec)setMemoryKey(spec.key,'bad',spec.params);else setMemoryHint(e.message,'bad');}
   }
 }
 
@@ -4302,22 +4807,20 @@ async function saveMemoryConfig() {
   const agentsDir = $('memAgentsDir').value.trim();
   const codeRoot = $('memCodeRoot').value.trim();
   if (!agentsDir) {
-    setMemoryHint('请先填写 AGENTS 记忆根目录。', 'bad');
+    setMemoryKey('memory.needRoot', 'bad');
     return false;
   }
-  setMemoryHint('保存中…');
+  setMemoryKey('common.saving');
   try {
     const r = await fetch('/api/memory-bootstrap/config', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ agentsDir, codeRoot }),
+      body: JSON.stringify({ agentsDir, codeRoot, locale: getLocale() }),
     });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.error || '保存失败');
+    if (!r.ok) throw new Error(d.error || t('error.save'));
     const createdCount = d.initialization?.created?.length || 0;
-    setMemoryHint(d.initializationError
-      ? `目录设置已保存，但自动初始化失败：${d.initializationError}`
-      : `目录设置已保存，缺失准则已自动补齐（新建 ${createdCount} 个文件，已有文件未覆盖）。`, d.initializationError ? 'bad' : 'ok');
+    setMemoryKey(d.initializationError?'memory.savedInitFailed':'memory.savedInit',d.initializationError?'bad':'ok',{error:d.initializationError,n:createdCount});
     await loadMemoryStatus();
     return true;
   } catch (e) {
@@ -4329,7 +4832,7 @@ async function saveMemoryConfig() {
 async function initMemory() {
   const memoryDir = $('memAgentsDir').value.trim();
   if (!memoryDir) {
-    setMemoryHint('请先填写 AGENTS 记忆根目录。', 'bad');
+    setMemoryKey('memory.needRoot', 'bad');
     return;
   }
   const projectId = $('memProjectSelect').value;
@@ -4337,10 +4840,11 @@ async function initMemory() {
     memoryDir,
     codeRoot: $('memCodeRoot').value.trim(),
     mergeRootEntry: $('memMergeRootEntry').checked,
+    locale: getLocale(),
   };
   if (projectId) payload.projectId = projectId;
   $('memoryInitResult').hidden = false;
-  $('memoryInitResult').textContent = '初始化中…';
+  bindText($('memoryInitResult'),'memory.initializing');
   try {
     const r = await fetch('/api/memory-bootstrap/init', {
       method: 'POST',
@@ -4348,27 +4852,19 @@ async function initMemory() {
       body: JSON.stringify(payload),
     });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.error || '初始化失败');
-    const lines = [];
-    lines.push(`记忆目录：${d.root.memoryRoot}`);
-    lines.push(`新建全局文件 ${d.root.created.length} 个，已存在跳过 ${d.root.skipped.length} 个。`);
-    lines.push(`根入口：${d.root.rootAgentsStatus}`);
-    for (const p of d.projects || []) {
-      if (p.ok === false) lines.push(`项目 ${p.projectName || ''} 失败：${p.error}`);
-      else lines.push(`项目 ${p.projectName}：总结 ${p.summaryStatus}，日记说明 ${p.diaryReadmeStatus}`);
-    }
-    $('memoryInitResult').textContent = lines.join('\n');
-    toast('初始化完成，已有文件未覆盖');
+    if (!r.ok) throw createDisplayError(d.error,'fallback.memoryInit','初始化失败');
+    bindComputed($('memoryInitResult'),()=>{const lines=[t('memory.rootResult',{path:d.root.memoryRoot}),t('memory.initCounts',{created:d.root.created.length,skipped:d.root.skipped.length}),t('memory.rootEntry',{status:d.root.rootAgentsStatus})];for(const p of d.projects||[])lines.push(t(p.ok===false?'memory.initProjectFailed':'memory.initProjectResult',{name:p.projectName||'',error:p.error,summary:p.summaryStatus,diary:p.diaryReadmeStatus}));return lines.join('\n');});
+    toast(t('memory.initialized'));
     await loadMemoryStatus();
   } catch (e) {
-    $('memoryInitResult').textContent = e.message;
+    bindDisplayError($('memoryInitResult'),e);
   }
 }
 
 async function saveGuide() {
   const name = $('memGuideSelect').value;
   if (!name) return;
-  setGuideHint('保存中…');
+  setGuideKey('common.saving');
   try {
     const r = await fetch('/api/memory-bootstrap/guide', {
       method: 'POST',
@@ -4381,11 +4877,11 @@ async function saveGuide() {
       }),
     });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.error || '保存失败');
-    setGuideHint(`已保存 ${d.name}（${d.bytes} 字节）。`, 'ok');
+    if (!r.ok) throw new Error(d.error || t('error.save'));
+    setGuideKey('memory.guideSaved','ok',{name:d.name,bytes:d.bytes});
     await loadMemoryStatus({ loadPrompt: false });
   } catch (e) {
-    setGuideHint(e.message, 'bad');
+    {const spec=errorDisplaySpec(e);if(spec)setGuideKey(spec.key,'bad',spec.params);else setGuideHint(e.message,'bad');}
   }
 }
 
@@ -4396,26 +4892,26 @@ async function postGuideAction(url, payload) {
     body: JSON.stringify({ memoryDir: $('memAgentsDir').value.trim(), ...payload }),
   });
   const d = await r.json();
-  if (!r.ok) throw new Error(d.error || '操作失败');
+  if (!r.ok) throw new Error(d.error || t('error.operation'));
   return d;
 }
 
 async function pickGuideFile() {
   const btn = $('btnPickGuide');
   btn.disabled = true;
-  $('memBindingHint').textContent = '请在系统文件窗口中选择 Markdown 文件…';
+  bindText($('memBindingHint'),'memory.pickFile');
   try {
-    const r = await fetch('/api/memory-bootstrap/pick-markdown', { method: 'POST' });
+    const r = await fetch('/api/memory-bootstrap/pick-markdown', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.error || '文件选择失败');
+    if (!r.ok) throw createDisplayError(d.error,'fallback.memoryPick','文件选择失败');
     if (d.path) {
       $('memBindingPath').value = d.path;
-      $('memBindingHint').textContent = '已选择文件，确认路径后点击“绑定已有文件”。';
+      bindText($('memBindingHint'),'memory.filePicked');
     } else {
-      $('memBindingHint').textContent = '已取消选择；也可以直接粘贴绝对路径。';
+      bindText($('memBindingHint'),'memory.pickCancelled');
     }
   } catch (e) {
-    $('memBindingHint').textContent = e.message;
+    bindDisplayError($('memBindingHint'),e);
   } finally {
     btn.disabled = false;
   }
@@ -4426,21 +4922,21 @@ async function bindCurrentGuide() {
   const filePath = $('memBindingPath').value.trim();
   if (!meta.key || meta.key === 'readme' || meta.key === 'globalPrompt') return;
   if (!filePath) {
-    $('memBindingHint').textContent = '请先填写或粘贴已有 Markdown 文件的绝对路径。';
-    $('memBindingState').textContent = '路径为空';
+    bindText($('memBindingHint'),'memory.needPath');
+    bindText($('memBindingState'),'memory.pathEmpty');
     $('memBindingState').className = 'memBindingState bad';
     return;
   }
   $('btnBindGuide').disabled = true;
-  $('memBindingHint').textContent = '正在绑定…';
+  bindText($('memBindingHint'),'memory.binding');
   try {
     const d = await postGuideAction('/api/memory-bootstrap/guide-bind', { key: meta.key, path: filePath });
     memoryStatus = { ...(memoryStatus || {}), inspection: d.inspection };
     renderGuideOptions(meta.key);
     await Promise.all([loadMemoryGuide(), generateMemoryPrompt()]);
-    setGuideHint('已保存文件引用；未复制、迁移或覆盖原文件。', 'ok');
+    setGuideKey('memory.boundSaved','ok');
   } catch (e) {
-    $('memBindingHint').textContent = e.message;
+    bindDisplayError($('memBindingHint'),e);
   } finally {
     $('btnBindGuide').disabled = false;
   }
@@ -4449,15 +4945,15 @@ async function bindCurrentGuide() {
 async function unbindCurrentGuide() {
   const meta = selectedGuideMeta();
   if (!meta.key) return;
-  if (!window.confirm('解除绑定只会移除 AgentChat 保存的路径引用，不会删除原 Markdown 文件。是否继续？')) return;
+  if (!window.confirm(t('memory.unbindConfirm'))) return;
   try {
     const d = await postGuideAction('/api/memory-bootstrap/guide-unbind', { key: meta.key });
     memoryStatus = { ...(memoryStatus || {}), inspection: d.inspection };
     renderGuideOptions(meta.key);
     await Promise.all([loadMemoryGuide(), generateMemoryPrompt()]);
-    setGuideHint('已恢复为默认准则引用；外部原文件未删除。', 'ok');
+    setGuideKey('memory.restoredDefault','ok');
   } catch (e) {
-    setGuideHint(e.message, 'bad');
+    {const spec=errorDisplaySpec(e);if(spec)setGuideKey(spec.key,'bad',spec.params);else setGuideHint(e.message,'bad');}
   }
 }
 
@@ -4471,9 +4967,9 @@ async function revealCurrentGuide() {
       body: JSON.stringify({ path: filePath, action: 'reveal' }),
     });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.error || '打开失败');
+    if (!r.ok) throw new Error(d.error || t('error.open'));
   } catch (e) {
-    setGuideHint(e.message, 'bad');
+    {const spec=errorDisplaySpec(e);if(spec)setGuideKey(spec.key,'bad',spec.params);else setGuideHint(e.message,'bad');}
   }
 }
 
@@ -4482,11 +4978,12 @@ async function generateMemoryPrompt({ regenerate = false } = {}) {
     memoryDir: $('memAgentsDir').value.trim(),
     codeRoot: $('memCodeRoot').value.trim(),
     identity: $('meName').value.trim(),
+    locale: getLocale(),
   });
   if (regenerate) params.set('regenerate', '1');
   const r = await fetch(`/api/memory-bootstrap/prompt?${params}`);
   const d = await r.json();
-  if (!r.ok) throw new Error(d.error || '提示词生成失败');
+  if (!r.ok) throw createDisplayError(d.error,'fallback.memoryPrompt','提示词生成失败');
   $('memPrompt').value = d.prompt || '';
   if ($('memPromptPreview').classList.contains('open')) renderMemoryPreview('memPromptPreview', d.prompt || '');
 }
@@ -4508,12 +5005,12 @@ function bindMemoryPreview(buttonId, areaId, boxId) {
       box.hidden = false;
       box.classList.add('open');
       area.hidden = true;
-      $(buttonId).textContent = '返回原文';
+      bindText($(buttonId),'memory.originalText');
     } else {
       box.classList.remove('open');
       box.hidden = true;
       area.hidden = false;
-      $(buttonId).textContent = 'Markdown 阅读';
+      bindText($(buttonId),'memory.markdownPreview');
     }
   });
 }
@@ -4521,11 +5018,11 @@ function bindMemoryPreview(buttonId, areaId, boxId) {
 async function copyMemoryPrompt() {
   try {
     await navigator.clipboard.writeText($('memPrompt').value);
-    toast('已复制当前展示的提示词');
+    toast(t('memory.promptCopied'));
   } catch {
     $('memPrompt').select();
     document.execCommand('copy');
-    toast('已复制当前展示的提示词');
+    toast(t('memory.promptCopied'));
   }
 }
 
@@ -4540,13 +5037,13 @@ async function savePromptAsFile() {
       body: JSON.stringify({ memoryDir: $('memAgentsDir').value.trim(), name, content }),
     });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.error || '保存失败');
-    setGuideHint(`已保存明文提示词文件：${d.path}`, 'ok');
+    if (!r.ok) throw new Error(d.error || t('error.save'));
+    setGuideKey('memory.promptSaved','ok',{path:d.path});
     await loadMemoryStatus({ loadPrompt: false });
     $('memGuideSelect').value = 'globalPrompt';
     await loadMemoryGuide();
   } catch (e) {
-    setGuideHint(e.message, 'bad');
+    {const spec=errorDisplaySpec(e);if(spec)setGuideKey(spec.key,'bad',spec.params);else setGuideHint(e.message,'bad');}
   }
 }
 
@@ -4559,8 +5056,8 @@ async function openMemoryDirectory() {
       body: JSON.stringify({ path: $('memAgentsDir').value.trim(), action: 'reveal' }),
     });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.error || '打开失败');
-    toast(d.message || '已打开资源管理器');
+    if (!r.ok) throw new Error(d.error || t('error.open'));
+    toast(d.message || t('project.openedExplorer'));
   } catch (e) {
     setMemoryHint(e.message, 'bad');
   }
@@ -4579,12 +5076,12 @@ $('btnUnbindGuide').addEventListener('click', unbindCurrentGuide);
 $('btnRevealGuide').addEventListener('click', revealCurrentGuide);
 $('btnOpenMemoryDir').addEventListener('click', openMemoryDirectory);
 $('btnGeneratePrompt').addEventListener('click', async () => {
-  if (!window.confirm('按当前目录重新生成会覆盖下方尚未保存的编辑内容；已保存的 Markdown 文件不会被覆盖。是否继续？')) return;
+  if (!window.confirm(t('memory.regenConfirm'))) return;
   try {
     await generateMemoryPrompt({ regenerate: true });
-    setGuideHint('已按当前目录重新生成到编辑区；确认后请保存为 Markdown 文件。', 'ok');
+    setGuideKey('memory.regenDone','ok');
   } catch (e) {
-    setGuideHint(e.message, 'bad');
+    {const spec=errorDisplaySpec(e);if(spec)setGuideKey(spec.key,'bad',spec.params);else setGuideHint(e.message,'bad');}
   }
 });
 bindMemoryPreview('btnPreviewGuide', 'memGuideEditor', 'memGuidePreview');
@@ -4635,10 +5132,10 @@ $('btnSaveAppearance').addEventListener('click', async () => {
     applyAppearance(savedSettings.appearance);
     syncAppearanceForm();
     hint.className = 'settingsHint ok';
-    hint.textContent = '外观已保存。';
+    bindText(hint,'settings.themeSaved');
   } catch (e) {
     hint.className = 'settingsHint bad';
-    hint.textContent = e.message;
+    clearTextBinding(hint);hint.textContent = e.message;
   }
 });
 
@@ -4650,10 +5147,10 @@ $('btnResetAppearance').addEventListener('click', async () => {
     applyAppearance(savedSettings.appearance);
     syncAppearanceForm();
     hint.className = 'settingsHint ok';
-    hint.textContent = '已恢复默认外观。';
+    bindText(hint,'settings.themeReset');
   } catch (e) {
     hint.className = 'settingsHint bad';
-    hint.textContent = e.message;
+    clearTextBinding(hint);hint.textContent = e.message;
   }
 });
 
@@ -4663,11 +5160,11 @@ $('closeAction').addEventListener('change', async () => {
   try {
     await saveAppSettings({ closeAction: $('closeAction').value });
     hint.className = 'settingsHint ok';
-    hint.textContent = '关闭行为已保存。';
+    bindText(hint,'settings.savedClose');
   } catch (e) {
     $('closeAction').value = old;
     hint.className = 'settingsHint bad';
-    hint.textContent = e.message;
+    clearTextBinding(hint);hint.textContent = e.message;
   }
 });
 
@@ -4691,6 +5188,14 @@ setInterval(() => {
 // 跟发消息一个路子，不用额外开 IPC 通道。
 let upd = null;
 
+function paintUpdateFeedback(node,state){
+ const raw=state?.message;
+ if(typeof raw==='string'&&raw)node.title=raw;else node.removeAttribute('title');
+ const spec=updateDisplaySpec(state);
+ if(spec)bindText(node,spec.key,spec.params);
+ else if(raw){clearTextBinding(node);node.textContent=raw;}
+ else bindText(node,'update.notChecked');
+}
 function renderUpdate() {
   const s = upd || {};
   $('settingsBadge').hidden = !s.remote;
@@ -4705,43 +5210,91 @@ function renderUpdate() {
   bInst.hidden = true;
   barWrap.hidden = true;
   notes.hidden = true;
+  $('updMsg').removeAttribute('title');
 
   if (s.remote) {
     const r = s.remote;
-    $('updTitle').textContent = r.kind === 'rebuilt'
-      ? `有同版本修复包 build ${r.build}`
-      : `有新版本 ${r.version} build ${r.build}`;
-    $('updMsg').textContent =
-      `当前 ${s.localVersion} build ${s.localBuild}，清单里是 ${r.version} build ${r.build}。`;
+    bindText($('updTitle'),r.kind==='rebuilt'?'update.rebuilt':'update.new',{build:r.build,version:r.version});
+    const versions={localVersion:s.localVersion,localBuild:s.localBuild,version:r.version,build:r.build};bindText($('updMsg'),'update.versions',versions);
     if (r.notes) {
       notes.textContent = r.notes;
       notes.hidden = false;
     }
 
-    if (s.portable) {
-      $('updMsg').textContent += ' 便携版没法原地替换，点下面去下新包手动换。';
+    if (s.green) {
+      bindComputed($('updMsg'),()=>t('update.versions',versions)+' '+t('backup.greenManual'));
+      if(r.zipUrl){bDown.hidden=false;bindText(bDown,'update.goDownload');}
+    } else if (s.portable) {
+      bindComputed($('updMsg'),()=>t('update.versions',versions)+' '+t('update.portable'));
       if (r.downloadUrl) {
         bDown.hidden = false;
-        bDown.textContent = '去下载';
+        bindText(bDown,'update.goDownload');
       }
     } else if (s.phase === 'downloading') {
       barWrap.hidden = false;
       $('updBar').style.width = (s.percent || 0) + '%';
-      $('updMsg').textContent = `正在下载 ${s.percent || 0}%`;
+      bindText($('updMsg'),'update.downloading',{n:s.percent||0});
     } else if (s.phase === 'ready') {
       bInst.hidden = false;
-      bInst.textContent = s.green ? '覆盖并重启' : '装好并重启';
+      bindText(bInst,s.green?'update.replaceRestart':'settings.installRestart');
     } else if (r.downloadUrl || r.zipUrl) {
       bDown.hidden = false;
-      bDown.textContent = '下载';
+      bindText(bDown,'settings.download');
     }
   } else {
-    $('updTitle').textContent = '检查更新';
-    $('updMsg').textContent = s.message || '还没查过，启动后会自动查一次';
+    bindText($('updTitle'),'settings.checkUpdates');
+    paintUpdateFeedback($('updMsg'),s);
   }
 
+  // Existing error state must be visible even while the old remote manifest remains. No button/state change.
+  if(s.phase==='error'&&s.message)paintUpdateFeedback($('updMsg'),s);
   bCheck.disabled = s.phase === 'checking' || s.phase === 'downloading';
 }
+
+let backupRequestBusy=false;
+function formatBackupSize(bytes){
+  if(bytes<1024)return bytes+' B';
+  if(bytes<1048576)return (bytes/1024).toFixed(2)+' KiB';
+  if(bytes<1073741824)return (bytes/1048576).toFixed(2)+' MiB';
+  return (bytes/1073741824).toFixed(2)+' GiB';
+}
+async function backupAction(action,id){
+  if(backupRequestBusy)return;
+  backupRequestBusy=true;
+  $('backupCreate').disabled=true;
+  try{
+    const r=await fetch('/api/update/backups/'+action,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(id===undefined?{}:{id})});
+    if(!r.ok)throw Error('backup');
+    await loadUpdateBackups();
+  }catch{bindText($('backupStatus'),'backup.failed');}
+  finally{backupRequestBusy=false;}
+}
+async function loadUpdateBackups(){
+  const list=$('backupItems'), status=$('backupStatus');
+  list.replaceChildren();
+  try {
+    const r=await fetch('/api/update/backups');if(!r.ok)throw Error('backup');
+    const data=await r.json();
+    $('backupOpenRoot').disabled=$('backupCreate').disabled=!data.available;
+    $('backupLocation').textContent=data.location||'';
+    if(!data.available){bindText(status,'backup.unavailable');return;}
+    if(!data.items.length){bindText(status,'backup.empty');return;}
+    bindComputed(status,()=> '');
+    for(const item of data.items){
+      const row=document.createElement('div');row.className='settingRow backupRecord';
+      const meta=document.createElement('span');meta.className='backupMeta';
+      bindComputed(meta,()=>new Date(item.date).toLocaleString(getLocale(),{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})+' · '+t('backup.version')+' '+item.version+' · '+t('backup.size')+' '+formatBackupSize(item.size));
+      row.append(meta);
+      for(const [label,action] of [['backup.open','open'],['backup.delete','delete']]){
+        const button=document.createElement('button');button.type='button';button.className='settingsBtn';
+        bindText(button,label);button.addEventListener('click',()=>backupAction(action,item.id));row.append(button);
+      }
+      list.append(row);
+    }
+  }catch{$('backupOpenRoot').disabled=$('backupCreate').disabled=true;bindText(status,'backup.failed');}
+}
+$('backupOpenRoot').addEventListener('click',()=>backupAction('open'));
+$('backupCreate').addEventListener('click',()=>backupAction('create'));
 
 async function fetchUpdate(check) {
   try {
@@ -4758,15 +5311,19 @@ $('btnUpdCheck').addEventListener('click', () => fetchUpdate(true));
 
 $('btnUpdDownload').addEventListener('click', () => {
   // 便携版只给链接，交给浏览器下
+  if (upd?.green) {
+    if (upd.remote?.zipUrl) window.open(upd.remote.zipUrl);
+    return;
+  }
   if (upd?.portable) {
     if (upd.remote?.downloadUrl) window.open(upd.remote.downloadUrl);
     return;
   }
   // 故意不 await：下载要几十秒，等它返回就没法看进度了，让轮询去读
-  fetch('/api/update/download', { method: 'POST' })
+  fetch('/api/update/download', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
     .then((r) => r.json().then((j) => ({ ok: r.ok, j })))
     .then(({ ok, j }) => {
-      if (!ok) throw new Error(j.error || '下载失败');
+      if (!ok) throw new Error(j.error || t('update.downloadFailed'));
       upd = j.state || j;
       renderUpdate();
     })
@@ -4777,15 +5334,18 @@ $('btnUpdDownload').addEventListener('click', () => {
 });
 
 $('btnUpdInstall').addEventListener('click', async () => {
-  const what = upd?.green ? '会解压覆盖当前文件夹' : '会装到安装目录';
-  if (!confirm(`${what}，装完自动打开新版。继续吗？`)) return;
+  const what=t(upd?.green?'update.greenWhat':'update.setupWhat');
+  if(!confirm(t('update.installConfirm',{what})))return;
   try {
-    const r = await fetch('/api/update/install', { method: 'POST' });
+    const r = await fetch('/api/update/install', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
     const j = await r.json();
-    if (!r.ok) throw new Error(j.error || '安装没起来');
-    $('updMsg').textContent = '正在重启安装，窗口马上会关掉';
+    if (!r.ok) throw new Error(j.error || t('update.installFailed'));
+    bindText($('updMsg'),'update.restartNow');
   } catch (e) {
-    $('updMsg').textContent = '安装没起来：' + e.message;
+    if(e.message==='Green update must use a separate fresh folder'){bindText($('updMsg'),'backup.greenManual');return;}
+    if(e.message==='Unsafe installation layout; automatic update blocked'){bindText($('updMsg'),'backup.layoutBlocked');return;}
+    if(e.message==='Update backup could not be safely verified'||e.message==='Update backup unavailable'){bindText($('updMsg'),'backup.verifyFailed');return;}
+    const node=$('updMsg'),spec=updateDisplaySpec({phase:'error',message:e.message});node.title=e.message;bindComputed(node,()=>t('update.installError',{error:spec?t(spec.key,spec.params):e.message}));
   }
 });
 
@@ -4829,9 +5389,9 @@ const NAME_RESERVED = new Set(['all', 'everyone', 'here', '全体成员']);
 // 跟服务端 isValidName 和 NAME_RESERVED 对齐。前端先挡一遍是为了即时反馈，
 // 真正的判定还在服务端，这里漏了也只是多一次请求。
 function nameProblem(v) {
-  if (!v) return '得有个名字';
-  if (!NAME_OK.test(v)) return '只能用字母、数字、下划线、连字符，1 到 64 个字符，别用中文';
-  if (NAME_RESERVED.has(v.toLowerCase())) return '这个是保留字，换一个';
+  if (!v) return t('name.required');
+  if (!NAME_OK.test(v)) return t('name.invalid');
+  if (NAME_RESERVED.has(v.toLowerCase())) return t('name.reserved');
   return '';
 }
 
@@ -4852,7 +5412,7 @@ function askFirstName() {
       dlg.close();
       meInput.value = name;
       localStorage.setItem('chat.me', name);
-      $('meDisplayName').textContent = name;
+      clearTextBinding($('meDisplayName'));$('meDisplayName').textContent = name;
       resolve(name);
     };
 
@@ -4941,7 +5501,7 @@ async function loadAgentProjects() {
 function summaryTag(p) {
   if (p.hasSummary) return '';
   const n = p.summaryCount || 0;
-  return n ? `（${n} 份）` : '（没写总结）';
+  return n?t('channel.summaryCount',{n}):t('channel.summaryNone');
 }
 
 function fillDirOptions() {
@@ -4949,14 +5509,12 @@ function fillDirOptions() {
   sel.innerHTML = '';
   const none = document.createElement('option');
   none.value = '';
-  none.textContent = (agentProjects || []).length
-    ? '不绑（光有名字，不知道干什么的）'
-    : '没有可绑的项目（见下方说明）';
+  bindText(none,(agentProjects||[]).length?'channel.noLink':'channel.noProjects');
   sel.appendChild(none);
   for (const p of agentProjects || []) {
     const o = document.createElement('option');
     o.value = p.name;
-    o.textContent = p.name + summaryTag(p);
+    bindComputed(o,()=>p.name+summaryTag(p));
     sel.appendChild(o);
   }
 }
@@ -4966,24 +5524,13 @@ function renderDirInfo() {
   if (!list.length) {
     // 空的时候必须说清楚为什么空，否则人只会以为这个功能坏了。
     // 把实际扫的根目录也打出来，多半是扫到程序自己的 data/ 去了。
-    const where = agentRoot ? `现在扫的是 ${agentRoot}，` : '';
-    $('newDirInfo').textContent = where
-      + '里面没有可绑的项目。项目根目录下一个子目录算一个项目。'
-      + '要换根目录就在 agentchat.local.json 里写 {"agentsDir": "D:/work"}，'
-      + '或者设环境变量 AGENT_CHAT_AGENTS_DIR。';
+    bindComputed($('newDirInfo'),()=>(agentRoot?t('channel.scanRoot',{path:agentRoot}):'')+t('channel.rootHelp'));
     return;
   }
   const name = $('newDir').value;
   const p = list.find((x) => x.name === name);
-  if (!p) { $('newDirInfo').textContent = ''; return; }
-  const bits = [];
-  if (p.workspace) bits.push(p.workspace);
-  if (p.status) bits.push(p.status);
-  // 总结说清楚是哪一种，别让人以为没写
-  if (p.hasSummary) bits.push('有 PROJECT-SUMMARY.md');
-  else if (p.summaryCount) bits.push(`总结 ${p.summaryCount} 份，还没统一成 PROJECT-SUMMARY.md`);
-  else bits.push('总结目录是空的');
-  $('newDirInfo').textContent = bits.join(' · ') || p.dir;
+  if (!p) {clearTextBinding($('newDirInfo'));$('newDirInfo').textContent='';return;}
+  bindComputed($('newDirInfo'),()=>{const bits=[];if(p.workspace)bits.push(p.workspace);if(p.status)bits.push(p.status);bits.push(t(p.hasSummary?'channel.summaryExists':p.summaryCount?'channel.summaryOther':'channel.summaryEmpty',{n:p.summaryCount}));return bits.join(' · ')||p.dir;});
 }
 
 // 同一个弹窗兼做「新建频道」和「频道设置」，布局/项目选择/说明输入完全复用。
@@ -4991,13 +5538,13 @@ function setProjDlgMode(mode) {
   state.projDlgMode = mode;
   const nameInput = $('newName');
   if (mode === 'edit') {
-    $('projDlgTitle').textContent = '频道设置';
-    $('projDlgDesc').textContent = '改名字、关联项目或更新说明。历史消息、Agent 成员身份与接入密钥都保持不变，无需重新接入。';
-    $('btnNewOk').textContent = '保存';
+    bindText($('projDlgTitle'),'channel.editTitle');
+    bindText($('projDlgDesc'),'channel.editDesc');
+    bindText($('btnNewOk'),'channel.save');
   } else {
-    $('projDlgTitle').textContent = '新建频道';
-    $('projDlgDesc').textContent = '频道就是一个群。建好之后你就是成员，可以把别人拉进来。';
-    $('btnNewOk').textContent = '建';
+    bindText($('projDlgTitle'),'channel.newTitle');
+    bindText($('projDlgDesc'),'channel.newDesc');
+    bindText($('btnNewOk'),'channel.create');
     nameInput.disabled = false;
   }
 }
@@ -5007,8 +5554,8 @@ async function openCreateDlg() {
   setProjDlgMode('create');
   $('newName').value = '';
   $('newNote').value = '';
-  $('newHint').textContent = '';
-  $('newDirInfo').textContent = '';
+  clearTextBinding($('newHint'));$('newHint').textContent='';
+  clearTextBinding($('newDirInfo'));$('newDirInfo').textContent='';
   $('newDlg').showModal();
   setTimeout(() => $('newName').focus(), 30);
   await loadAgentProjects();
@@ -5024,7 +5571,7 @@ async function openCreateDlg() {
 async function openChannelSettings(p) {
   state.settingsName = p.name;
   setProjDlgMode('edit');
-  $('newHint').textContent = '';
+  clearTextBinding($('newHint'));$('newHint').textContent='';
   $('newDlg').showModal();
   setTimeout(() => { $('newName').focus(); $('newName').select(); }, 30);
   await loadAgentProjects();
@@ -5034,7 +5581,7 @@ async function openChannelSettings(p) {
   if (bound && ![...sel.options].some((o) => o.value === bound)) {
     const o = document.createElement('option');
     o.value = bound;
-    o.textContent = `${bound}（当前绑定）`;
+    bindText(o,'channel.boundOption',{name:bound});
     sel.appendChild(o);
   }
   sel.value = bound;
@@ -5097,9 +5644,9 @@ $('btnNewCancel').addEventListener('click', () => $('newDlg').close());
 $('btnNewOk').addEventListener('click', async () => {
   const hint = $('newHint');
   const name = $('newName').value.trim();
-  if (!name) { hint.textContent = '得有个名字'; return; }
+  if(!name){bindText(hint,'name.required');return;}
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(name)) {
-    hint.textContent = '只能用字母、数字、下划线、连字符，别用中文';
+    bindText(hint,'name.invalid');
     return;
   }
   const dir = $('newDir').value || null;
@@ -5119,7 +5666,7 @@ $('btnNewOk').addEventListener('click', async () => {
         body: JSON.stringify({ from, to: name, by }),
       });
       const rd = await rr.json().catch(() => ({}));
-      if (!rr.ok) { hint.textContent = rd.error || '改不了名'; return; }
+      if(!rr.ok){if(rd.error){clearTextBinding(hint);hint.textContent=rd.error;}else bindText(hint,'channel.renameFailed');return;}
       finalName = rd.project || name;
     }
 
@@ -5131,15 +5678,14 @@ $('btnNewOk').addEventListener('click', async () => {
     const md = await mr.json().catch(() => ({}));
     if (!mr.ok) {
       // 改名可能已经落库：如实提示并刷新，不把界面留在旧名。
-      hint.textContent = (name !== from ? `名字已改为 ${finalName}，但绑定/说明保存失败：` : '保存失败：')
-        + (md.error || '未知错误');
+      bindComputed(hint,()=>t(name!==from?'channel.renameMetaFailed':'channel.saveFailed',{name:finalName,error:md.error||t('common.unknown')}));
       await afterChannelRenamed(from, finalName);
       return;
     }
 
     $('newDlg').close();
     await afterChannelRenamed(from, finalName);
-    toast('频道设置已保存');
+    toast(t('channel.saved'));
     return;
   }
 
@@ -5149,7 +5695,7 @@ $('btnNewOk').addEventListener('click', async () => {
     body: JSON.stringify({ name, by, dir, note }),
   });
   const d = await r.json().catch(() => ({}));
-  if (!r.ok) { hint.textContent = d.error || '建不了'; return; }
+  if(!r.ok){if(d.error){clearTextBinding(hint);hint.textContent=d.error;}else bindText(hint,'channel.createFailed');return;}
   $('newDlg').close();
   await switchProject(name);
 });
@@ -5163,17 +5709,34 @@ $('newName').addEventListener('keydown', (e) => {
 // 界面只负责发起和刷新。general 是主频道，两件事都不给做。
 
 let ctxTarget = null;
+let memberMenuTrigger = null;
 
-function closeCtx() {
+function closeCtx(restoreMemberFocus = false) {
   const m = $('ctxMenu');
-  m.hidden = true;
+  const trigger=memberMenuTrigger;memberMenuTrigger=null;
+  if(trigger)trigger.setAttribute('aria-expanded','false');
+  m.removeAttribute('role');m.hidden = true;
   m.innerHTML = '';
   ctxTarget = null;
+  if(restoreMemberFocus===true && trigger?.isConnected)trigger.focus({preventScroll:true});
 }
+
+function openMemberMenu(member, trigger) {
+  closeCtx(); const menu=$('ctxMenu'), project=state.project, main=state.isMain;
+  memberMenuTrigger=trigger;trigger.setAttribute('aria-expanded','true');menu.setAttribute('role','menu');
+  const head=document.createElement('div');head.className='memberMenuHead';const name=document.createElement('span');name.textContent=member.name;
+  const close=document.createElement('button');close.type='button';close.className='uiIconButton';bindAttr(close,'aria-label','common.closeMenu');close.setAttribute('role','menuitem');close.innerHTML='<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg>';close.onclick=()=>closeCtx(true);head.append(name,close);menu.append(head);
+  const valid=()=>project===state.project&&state.members.some(m=>m.id===member.id&&m.name===member.name);
+  const add=(text,fn,danger=false)=>{const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');bindText(b,text);if(danger)b.className='danger';b.onclick=()=>{closeCtx(true);if(valid())void fn();};menu.appendChild(b)};
+  add('member.inviteOther',()=>openInvite(member.name));
+  if(!main){const sep=document.createElement('div');sep.className='sep';menu.appendChild(sep);add('member.kick',async()=>{if(!confirm(t('member.kickConfirm',{name:member.name,project})))return;await fetch('/api/kick',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({project,name:member.name})});if(state.project===project)loadMembers();},true)}
+  const r=trigger.getBoundingClientRect();placeCtx(r.left,r.bottom+4);close.focus({preventScroll:true});
+}
+$('ctxMenu').addEventListener('keydown',e=>{if(!memberMenuTrigger||!['ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const items=[...$('ctxMenu').querySelectorAll('button:not(:disabled)')];const at=items.indexOf(document.activeElement);items[(at+(e.key==='ArrowDown'?1:items.length-1))%items.length]?.focus({preventScroll:true})});
 
 function ctxItem(text, cls, fn) {
   const b = document.createElement('button');
-  b.textContent = text;
+  bindText(b,text);
   if (cls) b.className = cls;
   // 先把目标存下来，closeCtx 会把它清掉
   b.onclick = () => { const t = ctxTarget; closeCtx(); fn(t); };
@@ -5181,16 +5744,17 @@ function ctxItem(text, cls, fn) {
 }
 
 function openCtx(p, x, y) {
+  if(memberMenuTrigger)closeCtx();
   const m = $('ctxMenu');
   m.innerHTML = '';
   ctxTarget = p;
 
-  m.appendChild(ctxItem('频道设置', '', openChannelSettings));
+  m.appendChild(ctxItem('channel.editTitle', '', openChannelSettings));
   if (p.name !== 'general') {
     const sep = document.createElement('div');
     sep.className = 'sep';
     m.appendChild(sep);
-    m.appendChild(ctxItem('删除频道', 'danger', openDelete));
+    m.appendChild(ctxItem('channel.deleteMenu', 'danger', openDelete));
   }
 
   // 先显示再量尺寸，靠近右边缘或下边缘时往回收，别让菜单跑出窗口
@@ -5215,20 +5779,21 @@ function placeCtx(x, y) {
 // 原文作者没被 @ 到就自动补一个 @，保证他真的收到。
 // 所以这里除了带 replyTo，还在输入框里把 @名字 填好，让人一眼看见在回谁。
 function openMsgCtx(m, x, y) {
+  if(memberMenuTrigger)closeCtx();
   const menu = $('ctxMenu');
   menu.innerHTML = '';
   ctxTarget = m;
-  menu.appendChild(ctxItem('引用回复', '', startReply));
+  menu.appendChild(ctxItem('channel.reply', '', startReply));
   const sep = document.createElement('div');
   sep.className = 'sep';
   menu.appendChild(sep);
-  menu.appendChild(ctxItem('复制正文', '', (msg) => copyText(msg.body)));
-  menu.appendChild(ctxItem('复制消息 ID', '', (msg) => copyText(msg.id)));
+  menu.appendChild(ctxItem('channel.copyBody', '', (msg) => copyText(msg.body)));
+  menu.appendChild(ctxItem('channel.copyId', '', (msg) => copyText(msg.id)));
   placeCtx(x, y);
 }
 
 function copyText(text) {
-  const done = () => toast('已复制');
+  const done = () => toast(t('common.copied'));
   if (navigator.clipboard?.writeText) {
     navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text) && done());
     return;
@@ -5271,9 +5836,9 @@ function cancelReply() {
 function renderReplyBar() {
   const bar = $('replyBar');
   const m = state.replyTo;
-  if (!m) { bar.hidden = true; $('replyText').textContent = ''; return; }
+  if (!m) { bar.hidden = true; clearTextBinding($('replyText'));$('replyText').textContent=''; return; }
   const oneLine = String(m.body || '').replace(/\s+/g, ' ').slice(0, 60);
-  $('replyText').textContent = `回复 ${m.from}：${oneLine}`;
+  bindText($('replyText'),'chat.quote',{name:m.from,body:oneLine});
   bar.hidden = false;
 }
 
@@ -5281,13 +5846,13 @@ function renderReplyBar() {
 document.addEventListener('click', (e) => {
   if (!$('ctxMenu').hidden && !e.target.closest('#ctxMenu')) closeCtx();
 });
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCtx(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCtx(true); });
 window.addEventListener('blur', closeCtx);
 $('ctxMenu').addEventListener('contextmenu', (e) => e.preventDefault());
 
 function openDelete(p) {
   state.delName = p.name;
-  $('delMsg').textContent = `删掉频道 ${p.name}？里面有 ${p.count} 条消息。`;
+  bindText($('delMsg'),'channel.deleteConfirm',{name:p.name,n:p.count});
   $('delDlg').showModal();
 }
 
@@ -5301,13 +5866,13 @@ $('btnDelOk').addEventListener('click', async () => {
   });
   const d = await r.json().catch(() => ({}));
   $('delDlg').close();
-  if (!r.ok) { toast(d.error || '删不了'); return; }
+  if (!r.ok) { toast(d.error || t('channel.deleteFailed')); return; }
   delete state.unread[name];
   delete state.mentionUnread[name];
   // 删的就是当前频道，回主频道，不然界面停在一个已经不存在的频道上
   if (state.project === name) await switchProject('general');
   else { await loadProjects(); await loadMembers(); }
-  toast(`频道 ${name} 删了，${d.count} 条消息挪到 _deleted 留底`);
+  toast(t('channel.archived',{name,n:d.count}));
 });
 
 // ---- 拉人 ----
@@ -5354,7 +5919,7 @@ $('stream').addEventListener('click', async (e) => {
       document.body.removeChild(ta);
     } catch {}
   }
-  toast(copied ? '路径已复制：' + p : '路径：' + p);
+  toast(t(copied?'chat.pathCopied':'chat.pathOnly',{path:p}));
   // 不阻止默认行为，Electron 里会走 setWindowOpenHandler 用默认程序打开
 });
 
@@ -5379,23 +5944,12 @@ function dateSepText(ymd) {
   const dt = new Date(y, m - 1, d);
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const diff = Math.round((today - dt) / 86400000);
-  const wk = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][dt.getDay()];
-  if (diff === 0) return `今天 ${m}月${d}日`;
-  if (diff === 1) return `昨天 ${m}月${d}日`;
-  if (diff > 1 && diff < 7) return `${wk} ${m}月${d}日`;
-  if (y === today.getFullYear()) return `${m}月${d}日 ${wk}`;
-  return `${y}年${m}月${d}日`;
+  const date=formatYmd(ymd);
+  if(diff===0)return t('date.today',{date});
+  if(diff===1)return t('date.yesterday',{date});
+  return date;
 }
-function dateBtnText(ymd) {
-  const [y, m, d] = ymd.split('-').map(Number);
-  const today = new Date(); today.setHours(0, 0, 0, 0);
-  const dt = new Date(y, m - 1, d);
-  const diff = Math.round((today - dt) / 86400000);
-  if (diff === 0) return '今天';
-  if (diff === 1) return '昨天';
-  if (y === today.getFullYear()) return `${m}月${d}日`;
-  return `${y}/${m}/${d}`;
-}
+function dateBtnText(ymd) { return formatYmd(ymd); }
 
 // 根据消息流视口顶部，更新顶栏日期按钮。用视口坐标比较，避免 offsetParent 参照系不一致。
 let dateLabelRaf = 0;
@@ -5423,8 +5977,8 @@ function updateDateLabel() {
   if (!cur && state.messages.length) cur = ymdOf(state.messages[0].ts);
   if (cur) {
     state.currentDate = cur;
-    lab.textContent = dateBtnText(cur);
-    btn.title = `跳到日期（当前 ${dateSepText(cur)}）`;
+    bindComputed(lab,()=>dateBtnText(cur));
+    bindComputed(btn,()=>t('toolbar.dateCurrent',{date:dateSepText(cur)}),'title');
   }
 }
 
@@ -5443,12 +5997,13 @@ function flashExisting(id) {
 }
 
 // 用 around 接口把消息窗口替换成目标前后若干条（搜索/日历跳转）。
-async function applyAround(project, loc) {
-  if (!project || (!loc.id && !loc.date)) return;
+async function applyAround(project, loc, guard=null) {
+  if (!project || (!loc.id && !loc.date) || (guard&&!guard())) return;
   const q = new URLSearchParams({ project, before: '20', after: '20' });
   if (loc.id) q.set('id', loc.id);
   if (loc.date) q.set('date', loc.date);
   const d = await fetch('/api/messages/around?' + q.toString()).then((r) => r.json());
+  if(guard&&(!guard()||state.project!==project))return;
   state.messages = d.messages || [];
   state.seen = new Set(state.messages.map((m) => m.id));
   state.liveTail = !d.hasLater;
@@ -5515,12 +6070,12 @@ function renderCal() {
   if (!cal.ym) return;
   const y = cal.ym.getFullYear();
   const m = cal.ym.getMonth();
-  $('calYm').textContent = `${y} 年 ${m + 1} 月`;
+  bindComputed($('calYm'),()=>formatMonth(y,m+1));
   const grid = $('calGrid');
   grid.innerHTML = '';
-  for (const wd of ['日', '一', '二', '三', '四', '五', '六']) {
+  for (let wd=0;wd<7;wd++) {
     const h = document.createElement('div');
-    h.className = 'wd'; h.textContent = wd; grid.appendChild(h);
+    h.className = 'wd'; bindComputed(h,()=>weekdays()[wd]); grid.appendChild(h);
   }
   const first = new Date(y, m, 1).getDay();
   const days = new Date(y, m + 1, 0).getDate();
@@ -5545,7 +6100,7 @@ function renderCal() {
       const dot = document.createElement('span');
       dot.className = 'dot';
       b.appendChild(dot);
-      b.title = `${ymd}：${cal.dates[ymd]} 条`;
+      bindComputed(b,()=>t('date.messageCount',{date:formatYmd(ymd),n:cal.dates[ymd]}),'title');
     }
     grid.appendChild(b);
   }
@@ -5627,8 +6182,7 @@ function fmtSrchTime(ms) {
   if (Number.isNaN(d.getTime())) return '';
   const now = new Date();
   const hm = `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-  if (d.getFullYear() === now.getFullYear()) return `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${hm}`;
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  return formatYmd(localYmd(d))+(d.getFullYear()===now.getFullYear()?' '+hm:'');
 }
 
 function setSearchOpen(on) {
@@ -5677,13 +6231,13 @@ function scheduleSearch() {
 
 function updateSrchStatus() {
   const st = $('srchStatus');
-  if (srch.loading && !srch.items.length) { st.textContent = '搜索中…'; return; }
-  if (srch.error) { st.textContent = srch.error; return; }
-  if (srch.degraded) { st.textContent = '索引暂不可用，已尝试实时兜底；如持续异常可重启重建索引。'; return; }
+  if (srch.loading && !srch.items.length) { bindText(st,'search.loading'); return; }
+  if (srch.error) { bindComputed(st,()=>typeof srch.error==='object'?t(srch.error.key,srch.error.params):srch.error); return; }
+  if (srch.degraded) { bindText(st,'search.degraded'); return; }
   if (!srch.q && !srch.sender && !srch.start && !srch.end) {
-    st.textContent = '可搜关键词、路径、文件名，也可只按发送者或日期筛选。';
+    bindText(st,'search.hint');
   } else {
-    st.textContent = '';
+    clearTextBinding(st);st.textContent = '';
   }
 }
 
@@ -5694,7 +6248,7 @@ async function refreshIndexThenSearch() {
     const bar = $('srchIndexBar');
     if (!s.ready) {
       bar.classList.add('on');
-      $('srchStatus').textContent = `正在建立搜索索引…（已索引 ${s.messages || 0} 条，不影响收发消息）`;
+      bindText($('srchStatus'),'search.indexingLive',{n:s.messages||0});
       srchPoll = setInterval(async () => {
         try {
           const st = await fetch('/api/search/status').then((r) => r.json());
@@ -5703,7 +6257,7 @@ async function refreshIndexThenSearch() {
             bar.classList.remove('on');
             runSearch(true);
           } else {
-            $('srchStatus').textContent = `正在建立搜索索引…（已索引 ${st.messages || 0} 条）`;
+            bindText($('srchStatus'),'search.indexing',{n:st.messages||0});
           }
         } catch {}
       }, 1500);
@@ -5740,9 +6294,9 @@ async function runSearch(reset) {
   if (srch.start && srch.end && srch.start > srch.end) {
     srch.seq += 1;
     srch.loading = false;
-    srch.error = '开始日期不能晚于结束日期。';
+    srch.error = {key:'search.invalidDates',params:{}};
     $('srchResults').innerHTML = '';
-    $('srchStatus').textContent = '开始日期不能晚于结束日期。';
+    bindText($('srchStatus'),'search.invalidDates');
     return;
   }
   srch.loading = true;
@@ -5763,9 +6317,9 @@ async function runSearch(reset) {
   try {
     const r = await fetch('/api/search?' + params.toString(), { signal: controller.signal });
     const d = await r.json();
-    if (!r.ok) throw new Error(d.error || `搜索失败（${r.status}）`);
+    if (!r.ok) throw createDisplayError(d.error,'fallback.searchStatus',`搜索失败（${r.status}）`,{status:r.status});
     if (seq !== srch.seq) return;
-    if (!d || d.error) throw new Error(d && d.error || '搜索失败');
+    if (!d || d.error) throw createDisplayError(d && d.error,'fallback.search','搜索失败');
     srch.items = reset ? (d.items || []) : srch.items.concat(d.items || []);
     srch.total = d.total || 0;
     srch.offset = srch.items.length;
@@ -5775,8 +6329,8 @@ async function runSearch(reset) {
     if (seq === srch.seq) {
       srch.items = [];
       srch.error = e.name === 'AbortError'
-        ? '搜索超时，已停止等待；可缩短日期范围或减少筛选条件后重试。'
-        : '搜索失败：' + e.message;
+        ? {key:'search.timeout',params:{}}
+        : (errorDisplaySpec(e)||{key:'search.failed',params:{error:e.message}});
       renderSrchResults();
     }
   } finally {
@@ -5793,17 +6347,14 @@ function renderSrchResults() {
   const box = $('srchResults');
   const cnt = $('srchCount');
   const more = $('srchMore');
-  cnt.textContent = srch.total ? `共 ${srch.total} 条结果` : '';
+  if(srch.total)bindText(cnt,'search.count',{n:srch.total});else{clearTextBinding(cnt);cnt.textContent='';}
   more.hidden = !(srch.items.length < srch.total);
   more.disabled = srch.loading;
-  more.textContent = srch.loading ? '加载中…' : '加载更多';
+  bindText(more,srch.loading?'search.loadingMore':'search.more');
 
   if (!srch.items.length) {
     const hasFilter = srch.q || srch.sender || srch.start || srch.end;
-    box.innerHTML = `<div class="srchEmpty">${srch.loading ? '搜索中…'
-      : srch.error ? '本次搜索未完成，请查看下方状态后重试。'
-      : hasFilter ? '没有匹配的消息。<br>换个关键词或放宽日期/发送者试试。'
-      : '输入关键词开始搜索，<br>或直接按发送者、日期筛选。'}</div>`;
+    const empty=document.createElement('div');empty.className='srchEmpty';bindText(empty,srch.loading?'search.loading':srch.error?'search.failedEmpty':hasFilter?'search.noMatch':'search.empty');box.replaceChildren(empty);
     return;
   }
   const showCh = srch.scope === 'all';
@@ -5812,11 +6363,12 @@ function renderSrchResults() {
       ? `<span class="ch">${escapeHtml(it.project || '')}</span>` : '';
     const snip = highlightHtml(it.summary || it.body || '', srch.q);
     return `<button type="button" class="srchItem${srch.selectedId === it.id ? ' active' : ''}" data-idx="${i}">
-      <div class="meta">${ch}<span>${escapeHtml(it.sender || '未知')}</span>
-      <span class="sp"></span><span>${fmtSrchTime(it.tsMs)}</span></div>
+      <div class="meta">${ch}<span>${escapeHtml(it.sender || '')}</span>
+      <span class="sp"></span><span class="srchTime"></span></div>
       <div class="snip">${snip}</div>
     </button>`;
   }).join('');
+  for(const row of box.querySelectorAll('.srchItem')){const item=srch.items[Number(row.dataset.idx)];if(!item)continue;bindComputed(row.querySelector('.srchTime'),()=>fmtSrchTime(item.tsMs));if(!item.sender){const names=row.querySelector('.meta')?.querySelectorAll('span');const missing=names?.[showCh?1:0];bindText(missing,'common.unknown');}}
 }
 
 async function pickSrchItem(idx) {
@@ -5833,16 +6385,17 @@ async function pickSrchItem(idx) {
       await locateId(it.id);
     }
   } catch (e) {
-    toast('定位原文失败：' + e.message);
+    toast(t('search.locateFailed',{error:e.message}));
   }
 }
 
-async function locateId(id) {
+async function locateId(id, guard=null) {
+  if(guard&&!guard())return;
   if (state.liveTail && state.seen.has(id) && flashExisting(id)) {
     state.highlightId = id;
     return;
   }
-  await applyAround(state.project, { id });
+  await applyAround(state.project, { id }, guard);
 }
 
 // switchProject 完成后回调：普通切频道且搜索限定当前频道时刷新；定位跳转保留结果。

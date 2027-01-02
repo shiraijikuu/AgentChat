@@ -21,7 +21,7 @@ import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
-import crypto from 'node:crypto';
+import { buildUpdateManifest } from './update-manifest.mjs';
 import { APP_NAME, VERSION, BUILD } from './build-meta.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -41,7 +41,8 @@ const PREVIOUS = (name) =>
   name === 'builder-effective-config.yaml' ||
   name === 'latest.yml' ||
   name.endsWith('.exe') ||
-  name.endsWith('.exe.blockmap');
+  name.endsWith('.exe.blockmap') ||
+  /^AgentChat-\d+\.\d+\.\d+-win\.zip$/.test(name);
 
 function movePreviousAside() {
   const items = fs.readdirSync(outRoot).filter(PREVIOUS);
@@ -136,6 +137,9 @@ if (r.status !== 0) {
   process.exit(r.status ?? 1);
 }
 
+const packResult = spawnSync(process.execPath, [path.join(root, 'scripts', 'safe-pack.mjs'), path.join(outRoot, 'win-unpacked'), path.join(outRoot, 'AgentChat-'+VERSION+'-setup.exe')], { cwd: root, stdio: 'inherit', windowsHide: true });
+if (packResult.status !== 0) process.exit(packResult.status ?? 1);
+
 // 可发布的资产放仓库的 release/，出目录里只留 win-unpacked 供本机直接跑。
 // 两边各留一份会让人分不清哪份是准的，所以拷完就把源文件删掉。
 // 没有 latest.yml：那是 electron-updater 的清单，这条路不走（见 electron-builder.yml 的说明）。
@@ -147,7 +151,6 @@ const writeUpdateManifest = process.env.AGENT_CHAT_SKIP_UPDATE_MANIFEST !== '1';
 fs.mkdirSync(relDir, { recursive: true });
 const assets = [
   `AgentChat-${VERSION}-setup.exe`,
-  `AgentChat-${VERSION}-setup.exe.blockmap`,
   `AgentChat-${VERSION}-portable.exe`,
   // 绿色版自动更新下这个，解压覆盖 win-unpacked 自己
   `AgentChat-${VERSION}-win.zip`,
@@ -185,56 +188,30 @@ if (missing.length) {
   console.warn(`[dist] 这些没生成，检查一下 target 配置：${missing.join(', ')}`);
 }
 
-// 把校验字段算好写回 update.json。
-//
-// 以前 sha256 和 size 一直空着，靠人记着发版前手动补，结果连着几个 build 都忘了。
-// 现在打完包直接算：安装包一份、绿色版目录包一份，两个文件不一样，所以清单里是两组
-// 字段。只留一组的话，绿色版更新拿安装包的哈希去比，必然对不上。
-//
-// 流式算，不把 100 多兆的包整个读进内存。
-function digest(file) {
-  return new Promise((resolve, reject) => {
-    const h = crypto.createHash('sha256');
-    let bytes = 0;
-    const rs = fs.createReadStream(file);
-    rs.on('data', (c) => { bytes += c.length; h.update(c); });
-    rs.on('end', () => resolve({ sha256: h.digest('hex'), size: bytes }));
-    rs.on('error', reject);
-  });
-}
-
-const manifestPath = path.join(root, 'update.json');
-let manifest = {};
-try {
-  manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-} catch {
-  console.warn('[dist] update.json 读不出来，跳过校验字段回填');
-  manifest = null;
-}
-
-if (manifest && writeUpdateManifest) {
-  // 读 release/ 里的那份。上面已经把资产从 outRoot 拷过来并删了源文件，
-  // 这里再按 outRoot 找会全部落空，哈希就一直停在上一轮的值上。
-  const setup = path.join(relDir, `AgentChat-${VERSION}-setup.exe`);
-  const zip = path.join(relDir, `AgentChat-${VERSION}-win.zip`);
-  if (fs.existsSync(setup)) {
-    const d = await digest(setup);
-    manifest.sha256 = d.sha256;
-    manifest.size = d.size;
+// 两种当轮附件都存在且通过大小/类型校验才计算SHA并回填官方固定tag地址。
+// 不拿 release/ 内上轮残留文件补数；候选隔离构建仍可显式跳过正式清单。
+if (writeUpdateManifest) {
+  const manifestPath = path.join(root, 'update.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const next = await buildUpdateManifest({ manifest, copied, releaseDir: relDir, version: VERSION, build: BUILD });
+  const temp = manifestPath + '.tmp-' + process.pid;
+  let fd = null;
+  let ownedTemp = false;
+  try {
+    fd = fs.openSync(temp, 'wx');
+    ownedTemp = true;
+    fs.writeFileSync(fd, `${JSON.stringify(next, null, 2)}\n`, 'utf8');
+    fs.closeSync(fd);
+    fd = null;
+    fs.renameSync(temp, manifestPath);
+  } catch (e) {
+    if (fd !== null) try { fs.closeSync(fd); } catch {}
+    if (ownedTemp) try { fs.unlinkSync(temp); } catch {}
+    throw e;
   }
-  if (fs.existsSync(zip)) {
-    const d = await digest(zip);
-    manifest.sha256Zip = d.sha256;
-    manifest.sizeZip = d.size;
-  }
-  // 版本和 build 以 build-meta 为准，避免清单和产物对不上
-  manifest.version = VERSION;
-  manifest.build = BUILD;
-  fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
   log(`update.json 校验字段已回填（build ${BUILD}）`);
-  if (manifest.sha256) log(`  安装包 ${manifest.sha256.slice(0, 16)}… ${manifest.size} 字节`);
-  if (manifest.sha256Zip) log(`  绿色包 ${manifest.sha256Zip.slice(0, 16)}… ${manifest.sizeZip} 字节`);
-} else if (!writeUpdateManifest) {
+  log(`  安装包 ${next.sha256.slice(0, 16)}… ${next.size} 字节`);
+  log(`  绿色包 ${next.sha256Zip.slice(0, 16)}… ${next.sizeZip} 字节`);
+} else {
   log('已跳过 update.json 回填（候选隔离构建，避免改动正式更新清单）');
 }
-

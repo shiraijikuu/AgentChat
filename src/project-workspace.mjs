@@ -253,6 +253,21 @@ export class ProjectWorkspace {
     return projects;
   }
 
+  // Work list grouping uses the same visible directory-name binding, without
+  // listing history or allocating project IDs / reading-position state.
+  visibleProjectKeyForChannelDir(dir) {
+    if (typeof dir !== 'string' || !dir || dir.startsWith('_') || SKIP_DIRS.has(dir)) return null;
+    const matches = new Set();
+    for (const ws of this.roots) {
+      try {
+        if (fs.readdirSync(ws.root, { withFileTypes: true }).some(e => e.isDirectory() && e.name === dir))
+          matches.add(norm(path.join(ws.root, dir)));
+      } catch { /* an unavailable workspace has no visible binding */ }
+    }
+    if (matches.size > 1) throw Object.assign(new Error('Channel directory binding matches more than one project workspace'), { code: 'TASK_CONFLICT' });
+    return matches.size === 1 ? dir : null;
+  }
+
   latestIn(projectPath, rule) {
     for (const dir of categoryDirs(projectPath, rule)) {
       const files = listTextFiles(dir, { limit: 20 });

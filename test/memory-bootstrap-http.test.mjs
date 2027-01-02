@@ -130,3 +130,31 @@ test('初始化、准则编辑、提示词和目录配置通过 HTTP 可用', as
   const status = await fetch(`${base}/api/memory-bootstrap/status`).then((r) => r.json());
   assert.equal(path.resolve(status.memoryDir), nextMemory);
 });
+
+test('HTTP locale reaches all generation routes and never retranslates saved Markdown', async () => {
+  const japanese = path.join(root, 'ja-new');
+  const init = await fetch(base + '/api/memory-bootstrap/init', {
+    method:'POST', headers:{'content-type':'application/json'},
+    body:JSON.stringify({memoryDir:japanese, projectName:'actual-project', locale:'ja'}),
+  }).then(r=>r.json());
+  assert.equal(init.ok, true);
+  const file = path.join(japanese,'_agentchat','全局Agent提示词.md');
+  const before = fs.readFileSync(file);
+  assert.match(before.toString('utf8'), /統一プロジェクト記憶/);
+  assert.match(fs.readFileSync(init.projects[0].summaryFile,'utf8'), /プロジェクト要約/);
+  const query = new URLSearchParams({ memoryDir:japanese, locale:'ko', identity:'test' });
+  const saved = await fetch(base + '/api/memory-bootstrap/prompt?' + query).then(r=>r.json());
+  assert.equal(saved.prompt, before.toString('utf8'));
+  query.set('regenerate','1');
+  const generated = await fetch(base + '/api/memory-bootstrap/prompt?' + query).then(r=>r.json());
+  assert.match(generated.prompt, /통합 프로젝트 기억/);
+  assert.deepEqual(fs.readFileSync(file), before);
+  const english = path.join(root,'en-new');
+  const config = await fetch(base + '/api/memory-bootstrap/config',{
+    method:'POST',headers:{'content-type':'application/json'},
+    body:JSON.stringify({agentsDir:english,locale:'en'}),
+  }).then(r=>r.json());
+  assert.equal(config.ok,true);
+  assert.match(fs.readFileSync(path.join(english,'AGENTS.md'),'utf8'), /Project memory entry/);
+  assert.match(fs.readFileSync(path.join(english,'_agentchat','全局Agent提示词.md'),'utf8'), /Unified project memory/);
+});

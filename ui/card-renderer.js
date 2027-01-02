@@ -2,6 +2,7 @@
 // 不使用 innerHTML 拼接 Agent 内容，不执行卡片中的脚本。
 import { validateCard } from '/vendor/card-protocol.mjs';
 import { createImage } from './image-viewer.js';
+import { t,bindText,bindAttr } from './i18n.mjs';
 
 const CSS_HREF = './cards.css';
 const processed = new WeakSet();
@@ -46,8 +47,8 @@ async function postOpen(pathValue, action) {
       body: JSON.stringify({ path: pathValue, action }),
     });
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(data.error || `打开失败 ${r.status}`);
-    toast(data.message || (action === 'browser' ? '已用系统默认程序打开' : '已打开资源管理器'));
+    if (!r.ok) throw new Error(data.error || t('error.request',{status:r.status}));
+    toast(data.message || t(action==='browser'?'project.openedDefault':'project.openedExplorer'));
   } catch (e) {
     toast(e.message);
   }
@@ -55,17 +56,17 @@ async function postOpen(pathValue, action) {
 
 function runAction(action) {
   if (!action || !action.type) {
-    toast('按钮动作无效：卡片协议缺少 action.type');
+    toast(t('card.badAction'));
     return;
   }
   if (action.type === 'openUrl') {
-    if (!action.url) return toast('链接无效或不是 http(s) 地址');
+    if (!action.url) return toast(t('card.badLink'));
     const win = window.open(action.url, '_blank', 'noopener,noreferrer');
-    if (!win) toast('浏览器拦截了新窗口，请允许弹出窗口后重试');
+    if (!win) toast(t('card.blockedPopup'));
   } else if (action.type === 'copy') {
     const text = action.text || '';
-    if (!text) return toast('没有可复制的内容');
-    const done = () => toast('已复制到剪贴板');
+    if (!text) return toast(t('card.nothingCopy'));
+    const done = () => toast(t('card.copyDone'));
     const fail = () => {
       try {
         const ta = document.createElement('textarea');
@@ -78,26 +79,26 @@ function runAction(action) {
         ta.remove();
         done();
       } catch {
-        toast('复制失败，请手动选择文本复制');
+        toast(t('card.copyFailed'));
       }
     };
     if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(done, fail);
     else fail();
   } else if (action.type === 'revealPath') {
-    if (!action.path) return toast('缺少要定位的路径');
+    if (!action.path) return toast(t('card.missingReveal'));
     postOpen(action.path, 'reveal');
   } else if (action.type === 'openBrowser') {
-    if (!action.path) return toast('缺少要打开的路径');
+    if (!action.path) return toast(t('card.missingOpen'));
     postOpen(action.path, 'browser');
   } else if (action.type === 'sendDraft') {
     const input = document.querySelector('#msgBody');
-    if (!input) return toast('当前页面没有消息输入框');
+    if (!input) return toast(t('card.noInput'));
     input.value = action.text || '';
     input.focus();
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    toast('已填入输入框，确认后手动发送');
+    toast(t('card.prefilled'));
   } else {
-    toast(`暂不支持的卡片动作：${action.type}`);
+    toast(t('card.unsupportedAction',{type:action.type}));
   }
 }
 
@@ -193,18 +194,17 @@ function renderComponent(c, ctx) {
         onClick: () => runAction(c.action),
       }, c.label);
     case 'file':
-      return h('div', {
+      return bindAttr(h('div', {
         class: 'ac-file',
         role: 'button',
         tabindex: '0',
-        title: '在资源管理器中定位',
         onClick: () => postOpen(c.path, 'reveal'),
         onKeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); postOpen(c.path, 'reveal'); } },
-      }, ['📄 ', h('span', { text: c.label })]);
+      }, ['📄 ', h('span', { text: c.label })]),'title','project.reveal');
     case 'unsupported':
-      return h('div', { class: 'ac-unsupported', text: `暂不支持的组件：${c.originalType || c.reason || 'unknown'}` });
+      return bindText(h('div',{class:'ac-unsupported'}),'card.unsupportedComponent',{type:c.originalType||c.reason||'unknown'});
     default:
-      return h('div', { class: 'ac-unsupported', text: '未知卡片组件' });
+      return bindText(h('div',{class:'ac-unsupported'}),'card.unknownComponent');
   }
 }
 
@@ -240,10 +240,10 @@ function scanStream(root = document) {
       replaceCodeBlock(codeEl, result.card, messageId, sameMessageCards);
     } else if (result.supported === false) {
       processed.add(pre);
-      pre.replaceWith(h('div', { class: 'ac-error', text: `卡片协议版本不受支持，已保留原始文本：${result.error}` }));
+      pre.replaceWith(bindText(h('div',{class:'ac-error'}),'card.protocolError',{error:result.error}));
       // 原始代码仍在 DOM 中被替换掉了；为降级保留可展开原文。
       const details = h('details', { style: 'margin-top:8px' }, [
-        h('summary', { text: '查看原始消息' }),
+        bindText(h('summary'),'card.showOriginal'),
         h('pre', { class: 'ac-code', text: codeEl.textContent || '' }),
       ]);
       pre.after(details);

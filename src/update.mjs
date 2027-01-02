@@ -123,12 +123,66 @@ export function compareSemver(a, b) {
   return 0;
 }
 
+// 对 URL 解析后检查同源及路径段边界，避免仅凭字符串前缀认错站点。
 export function resolveDownloadUrl(raw, allowedPrefixes) {
   const list = allowedPrefixes?.length ? allowedPrefixes : DEFAULT_ALLOWED_PREFIXES;
-  if (typeof raw !== 'string') return '';
+  if (typeof raw !== 'string' || !raw.trim()) return '';
   const trimmed = raw.trim();
-  if (!trimmed) return '';
-  return list.some((prefix) => trimmed.startsWith(prefix)) ? trimmed : '';
+  try {
+    const u = new URL(trimmed);
+    if (!['https:', 'http:'].includes(u.protocol) || u.username || u.password || u.hash) return '';
+    if (list.some((prefix) => {
+      try {
+        const p = new URL(prefix);
+        return u.origin === p.origin && !p.username && !p.password &&
+          (u.pathname === p.pathname || u.pathname.startsWith(p.pathname.endsWith('/') ? p.pathname : p.pathname + '/')) &&
+          (!p.search || u.search === p.search);
+      } catch { return false; }
+    })) return trimmed;
+  } catch {}
+  return '';
+}
+
+function shaField(raw, label) {
+  const value = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
+  if (!/^[0-9a-f]{64}$/.test(value)) throw new Error(label + '缺少有效 SHA256，不能自动更新');
+  return value;
+}
+
+function integerField(raw, label, minimum = 0) {
+  const value = typeof raw === 'number' || (typeof raw === 'string' && /^\d+$/.test(raw.trim())) ? Number(raw) : NaN;
+  if (!Number.isSafeInteger(value) || value < minimum) throw new Error(label + '不合法');
+  return value;
+}
+
+function pinnedAsset(raw, version, type, source) {
+  const official = source.origin === 'default' || source.url === DEFAULT_UPDATE_URL ||
+    source.downloadPrefix === DEFAULT_DOWNLOAD_PREFIX;
+  if (raw == null || raw === '') {
+    if (official) throw new Error('官方更新清单缺少 ' + type + ' 附件');
+    return '';
+  }
+  const allowed = official ? [DEFAULT_DOWNLOAD_PREFIX] : source.downloadPrefix ? [source.downloadPrefix] : null;
+  const url = resolveDownloadUrl(raw, allowed);
+  if (!url) throw new Error('更新附件地址不可信');
+  if (official) {
+    const name = 'AgentChat-' + version + (type === 'setup' ? '-setup.exe' : '-win.zip');
+    const matches = ['V', 'v'].map((prefix) => DEFAULT_DOWNLOAD_PREFIX + 'download/' + prefix + version + '/' + name);
+    if (!matches.includes(url)) throw new Error('官方更新附件必须指向与版本一致的固定 Release tag');
+  } else {
+    const u = new URL(url);
+    if (u.hostname === 'github.com') {
+      // 自定义 GitHub 仓库仍固定 tag；允许其不同附件名。显式非 GitHub 镜像沿用用户配置域和路径。
+      const parts = u.pathname.split('/');
+      const ext = type === 'setup' ? '.exe' : '.zip';
+      if (u.search || u.pathname !== url.slice(u.origin.length) || parts.length !== 7 ||
+          parts[3] !== 'releases' || parts[4] !== 'download' ||
+          !['V' + version, 'v' + version].includes(parts[5]) || !parts[6].toLowerCase().endsWith(ext)) {
+        throw new Error('GitHub 更新附件必须指向与版本一致的固定 Release tag');
+      }
+    }
+  }
+  return url;
 }
 
 export function readUpdateSource(file) {
@@ -163,7 +217,9 @@ export async function checkForUpdate({ localVersion, localBuild, source, fetchIm
 
   const doFetch = fetchImpl || globalThis.fetch;
   // CDN 会缓存，加个时间戳绕过去。清单很小，每次都取新的也无所谓。
-  const u = new URL(source.url);
+  let u;
+  try { u = new URL(source.url); }
+  catch { return { kind: 'error', message: '更新源地址不合法' }; }
   u.searchParams.set('t', String(Date.now()));
 
   // 网络这一段单独兜。连不上和「清单内容不合法」是两回事，报错要分得开，
@@ -186,114 +242,110 @@ export async function checkForUpdate({ localVersion, localBuild, source, fetchIm
   if (!j) return { kind: 'error', message: describeFetchError(lastErr, source.url, candidates.length) };
 
   try {
-    const remoteVersion = String(j.version || '').trim();
-    if (!/^\d+(\.\d+){2}/.test(remoteVersion)) throw new Error('清单里的 version 不合法');
-
-    const remoteBuild = Number(j.build || 0);
-    if (!Number.isFinite(remoteBuild) || remoteBuild < 0) throw new Error('清单里的 build 不合法');
-
-    const notes = j.notes?.zh || j.notes?.en || '';
-    const allowed = source.downloadPrefix ? [source.downloadPrefix] : null;
-    const downloadUrl = resolveDownloadUrl(j.downloads?.windows ?? j.download_url, allowed);
-    // 绿色版更新要的是整个目录包，不是安装程序
-    const zipUrl = resolveDownloadUrl(j.downloads?.windowsZip, allowed);
-    const sha256 = typeof j.sha256 === 'string' ? j.sha256.trim() : '';
-    const size = Number(j.size || 0) || 0;
-    // 绿色版下的是目录包，跟安装包不是同一个文件，哈希也不一样。
-    // 只留一组字段的话，绿色版更新拿安装包的哈希去比，必然校验失败。
-    const sha256Zip = typeof j.sha256Zip === 'string' ? j.sha256Zip.trim() : '';
-    const sizeZip = Number(j.sizeZip || 0) || 0;
+    const remoteVersion = typeof j.version === 'string' ? j.version.trim() : '';
+    if (!/^\d+\.\d+\.\d+$/.test(remoteVersion)) throw new Error('清单里的 version 不合法');
+    const remoteBuild = integerField(j.build ?? 0, '清单里的 build');
 
     const cmp = compareSemver(remoteVersion, localVersion);
-    if (cmp > 0) {
-      return { kind: 'newer', version: remoteVersion, build: remoteBuild, notes, downloadUrl, zipUrl, sha256, size, sha256Zip, sizeZip };
-    }
-    if (cmp === 0 && remoteBuild > localBuild) {
-      return { kind: 'rebuilt', version: remoteVersion, build: remoteBuild, notes, downloadUrl, zipUrl, sha256, size, sha256Zip, sizeZip };
-    }
-    return { kind: 'latest', version: localVersion, build: localBuild };
+    const kind = cmp > 0 ? 'newer' : cmp === 0 && remoteBuild > localBuild ? 'rebuilt' : 'latest';
+    if (kind === 'latest') return { kind, version: localVersion, build: localBuild };
+
+    const notes = j.notes?.zh || j.notes?.en || '';
+    const downloadUrl = pinnedAsset(j.downloads?.windows ?? j.download_url, remoteVersion, 'setup', source);
+    const zipUrl = pinnedAsset(j.downloads?.windowsZip, remoteVersion, 'zip', source);
+    if (!downloadUrl && !zipUrl) throw new Error('更新清单没有可信的下载附件');
+    const sha256 = downloadUrl ? shaField(j.sha256, '安装包') : '';
+    const size = downloadUrl ? integerField(j.size, '安装包大小', 1) : 0;
+    const sha256Zip = zipUrl ? shaField(j.sha256Zip, '绿色包') : '';
+    const sizeZip = zipUrl ? integerField(j.sizeZip, '绿色包大小', 1) : 0;
+    return { kind, version: remoteVersion, build: remoteBuild, notes, downloadUrl, zipUrl, sha256, size, sha256Zip, sizeZip };
   } catch (e) {
     return { kind: 'error', message: e.message || String(e) };
   }
 }
 
-/**
- * 把安装包下到本地。
- *
- * 清单里给了 sha256 就校验，没给就至少确认是 PE 文件（开头两个字节是 MZ）。
- * 没有签名的情况下这两道能挡住下到半截和拿到错误页的情况，挡不住有人主动换包，
- * 所以清单本身要放在自己能控制的地方。
- */
-export async function downloadUpdate({ url, dest, expectedSha256, expectMagic = 'MZ', onProgress, fetchImpl }) {
+// 验证下载完成之后的确切普通文件；从文件描述符流式复算，不信任此前状态或文件名。
+export function verifyUpdateFile({ file, expectedSha256, expectedSize, expectMagic = 'MZ' }) {
+  const digest = shaField(expectedSha256, '更新附件');
+  const size = integerField(expectedSize, '更新附件大小', 1);
+  if (!['MZ', 'PK'].includes(expectMagic)) throw new Error('更新附件类型不合法');
+  const info = fs.lstatSync(file);
+  if (!info.isFile() || info.isSymbolicLink() || info.size !== size) throw new Error('更新附件路径或大小不符');
+  const fd = fs.openSync(file, 'r');
+  try {
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile() || stat.size !== size) throw new Error('更新附件大小不符');
+    const h = crypto.createHash('sha256');
+    const buffer = Buffer.allocUnsafe(1024 * 1024);
+    let bytes = 0;
+    let head = '';
+    for (;;) {
+      const n = fs.readSync(fd, buffer, 0, buffer.length, null);
+      if (!n) break;
+      if (!bytes) head = buffer.subarray(0, Math.min(2, n)).toString('ascii');
+      h.update(buffer.subarray(0, n));
+      bytes += n;
+      if (bytes > size) throw new Error('更新附件大小不符');
+    }
+    if (bytes !== size || fs.fstatSync(fd).size !== size || h.digest('hex') !== digest) {
+      throw new Error('安装包校验不通过，文件不完整或被换过');
+    }
+    if (head !== expectMagic) throw new Error('下载到的不是预期的文件类型');
+    return { file, bytes, sha256: digest };
+  } finally { fs.closeSync(fd); }
+}
+
+/** 只把大小、SHA256、类型均匹配的附件落盘；强制校验并不是数字签名。 */
+export async function downloadUpdate({ url, dest, expectedSha256, expectedSize, expectMagic = 'MZ', onProgress, fetchImpl }) {
+  const digest = shaField(expectedSha256, '更新附件');
+  const size = integerField(expectedSize, '更新附件大小', 1);
+  if (!['MZ', 'PK'].includes(expectMagic)) throw new Error('更新附件类型不合法');
   const doFetch = fetchImpl || globalThis.fetch;
   fs.mkdirSync(path.dirname(dest), { recursive: true });
-
-  const part = `${dest}.part`;
-  const r = await doFetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
-  if (!r.ok) throw new Error(`下载失败 ${r.status}`);
-  if (!r.body) throw new Error('下载失败，响应里没有内容');
-
-  const total = Number(r.headers.get('content-length') || 0);
-  const hash = crypto.createHash('sha256');
-  let received = 0;
-
-  // 不用 Readable.fromWeb 转成 node 流：在 Electron 主进程里传大文件会把进程直接干掉，
-  // 没有任何 JS 报错，日志里也看不到。手动读 reader 再写盘就没这问题。
-  const ws = fs.createWriteStream(part);
-  const reader = r.body.getReader();
-
+  const part = `${dest}.part-${crypto.randomUUID()}`;
+  let fd = null;
+  let ownedPart = false;
+  let reader = null;
   try {
+    const r = await doFetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
+    if (!r.ok) throw new Error(`下载失败 ${r.status}`);
+    if (!r.body) throw new Error('下载失败，响应里没有内容');
+    reader = r.body.getReader();
+    fd = fs.openSync(part, 'wx');
+    ownedPart = true;
+    const hash = crypto.createHash('sha256');
+    let received = 0;
+    let head = Buffer.alloc(0);
+    // 手动读 reader 及分块写盘，保持 Electron 主进程原有流式下载路线。
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
       received += value.length;
+      if (received > size) throw new Error('更新附件大小超过清单');
+      if (head.length < 2) head = Buffer.concat([head, Buffer.from(value.subarray(0, 2 - head.length))]);
       hash.update(value);
-      // 写不进去就等 drain，别把整个文件堆在内存里
-      if (!ws.write(value)) {
-        await new Promise((resolve, reject) => {
-          ws.once('drain', resolve);
-          ws.once('error', reject);
-        });
+      for (let offset = 0; offset < value.length;) {
+        const n = fs.writeSync(fd, value, offset, value.length - offset);
+        if (n <= 0) throw new Error('更新附件写入失败');
+        offset += n;
       }
-      if (onProgress) {
-        onProgress(total > 0 ? Math.min(99, Math.round((received / total) * 100)) : 0, received, total);
-      }
+      onProgress?.(Math.min(99, Math.round(received / size * 100)), received, size);
     }
-    await new Promise((resolve, reject) => {
-      ws.end(() => resolve());
-      ws.once('error', reject);
-    });
-  } catch (e) {
-    ws.destroy();
-    try { fs.unlinkSync(part); } catch {}
-    throw new Error(`下载中断：${e.message}`);
-  }
-
-  const actual = hash.digest('hex');
-  if (expectedSha256 && actual.toLowerCase() !== String(expectedSha256).toLowerCase()) {
-    try { fs.unlinkSync(part); } catch {}
-    throw new Error('安装包校验不通过，文件不完整或被换过');
-  }
-
-  // 至少得是个真文件。安装包看 MZ，绿色版目录包看 PK（zip）。
-  // 下到错误页或者半截文件时这里能拦住。
-  let head = '';
-  try {
-    const fd = fs.openSync(part, 'r');
-    const buf = Buffer.alloc(2);
-    fs.readSync(fd, buf, 0, 2, 0);
     fs.closeSync(fd);
-    head = buf.toString('ascii');
-  } catch {}
-  if (head !== expectMagic) {
-    try { fs.unlinkSync(part); } catch {}
-    throw new Error(`下载到的不是预期的文件（开头是 ${head || '空'}，应该是 ${expectMagic}）`);
+    fd = null;
+    if (received !== size || fs.statSync(part).size !== size) throw new Error('更新附件大小不符');
+    if (hash.digest('hex') !== digest) throw new Error('安装包校验不通过，文件不完整或被换过');
+    if (head.toString('ascii') !== expectMagic) throw new Error('下载到的不是预期的文件类型');
+    // 最终路径由当前更新事务确定，拒绝覆盖非普通文件。
+    let existing = null;
+    try { existing = fs.lstatSync(dest); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    if (existing && (!existing.isFile() || existing.isSymbolicLink())) throw new Error('更新附件落盘路径不合法');
+    fs.renameSync(part, dest);
+    return { file: dest, bytes: received, sha256: digest };
+  } catch (e) {
+    if (fd !== null) try { fs.closeSync(fd); } catch {}
+    if (reader) try { await reader.cancel(); } catch {}
+    if (ownedPart) try { fs.unlinkSync(part); } catch {}
+    throw e;
   }
-
-  try { fs.renameSync(part, dest); } catch (e) {
-    try { fs.unlinkSync(part); } catch {}
-    throw new Error(`安装包落盘失败：${e.message}`);
-  }
-
-  return { file: dest, bytes: received, sha256: actual };
 }

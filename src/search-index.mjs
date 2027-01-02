@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { messageSearchText } from './card-protocol.mjs';
+import { completeJsonlRows } from './store.mjs';
 
 // node:sqlite 是 Electron 44 / Node 22+ 内置模块，无需原生依赖、无需额外打包。
 // 用动态 import 是为了在不支持的运行时里也能让服务主流程正常启动（搜索降级）。
@@ -90,6 +91,7 @@ export class SearchIndex {
     this.ready = false;
     this.building = false;
     this._syncing = null;
+    this._syncAgain = false;
     this._timer = null;
     this.status = {
       state: DatabaseSync ? 'opening' : 'unsupported',
@@ -340,38 +342,51 @@ export class SearchIndex {
 
   // 扫描数据目录：增量追新文件、全量对账被截断/改名/删除的频道。
   async syncAll() {
-    if (!this.ready) return;
-    if (this._syncing) return this._syncing;
-    this._syncing = (async () => {
+    if (!this.ready || !this.db) return;
+    if (this._syncing) {
+      // Coalesce requests during a scan, but revisit files which appeared after its directory snapshot.
+      this._syncAgain = true;
+      return this._syncing;
+    }
+    const task = (async () => {
+      // Publish the promise before any empty scan can finish and run its cleanup.
+      await Promise.resolve();
       const t0 = Date.now();
       try {
-        const names = this._listProjectNames();
-        const nameSet = new Set(names);
-        for (const project of names) {
-          try { await this.syncProject(project); } catch (e) { this.onError(`sync:${project}`, e); }
-          // 每个频道后让出事件循环，避免大目录连续同步卡住收发。
-          await new Promise((r) => setImmediate(r));
-        }
-        // 磁盘上已消失的频道（删除/改名前的旧名）：清掉其全部索引。
-        try {
-          const rows = this.db.prepare('SELECT DISTINCT project FROM messages').all();
-          for (const { project } of rows) {
-            if (!nameSet.has(project)) this._deleteProjectIndex(project);
+        do {
+          this._syncAgain = false;
+          const names = this._listProjectNames();
+          const nameSet = new Set(names);
+          for (const project of names) {
+            try { await this.syncProject(project); } catch (e) { this.onError(`sync:${project}`, e); }
+            // 每个频道后让出事件循环，避免大目录连续同步卡住收发。
+            await new Promise((r) => setImmediate(r));
           }
-          const filesRows = this.db.prepare('SELECT project FROM files').all();
-          for (const { project } of filesRows) {
-            if (!nameSet.has(project)) this.stmts.delFile.run(project);
-          }
-        } catch (e) { this.onError('prune', e); }
-
-        this.status.lastSyncAt = Date.now();
-        this.refreshCounts();
+          // 磁盘上已消失的频道（删除/改名前的旧名）：清掉其全部索引。
+          try {
+            const rows = this.db.prepare('SELECT DISTINCT project FROM messages').all();
+            for (const { project } of rows) {
+              if (!nameSet.has(project)) this._deleteProjectIndex(project);
+            }
+            const filesRows = this.db.prepare('SELECT project FROM files').all();
+            for (const { project } of filesRows) {
+              if (!nameSet.has(project)) this.stmts.delFile.run(project);
+            }
+          } catch (e) { this.onError('prune', e); }
+  
+          this.status.lastSyncAt = Date.now();
+          this.refreshCounts();
+        } while (this._syncAgain && this.ready && this.db);
       } finally {
-        this._syncing = null;
+        if (this._syncing === task) {
+          this._syncing = null;
+          this._syncAgain = false;
+        }
       }
       return { ms: Date.now() - t0 };
     })();
-    return this._syncing;
+    this._syncing = task;
+    return task;
   }
 
   async syncProject(project) {
@@ -415,15 +430,11 @@ export class SearchIndex {
     }
     const complete = buf.subarray(0, lastNl + 1);
     const newOffset = offset + complete.length;
-    const lines = complete.toString('utf8').split('\n');
     let count = 0;
     let lastMsg = null;
     this.db.exec('BEGIN');
     try {
-      for (const line of lines) {
-        if (!line) continue;
-        let m;
-        try { m = JSON.parse(line); } catch { continue; }
+      for (const m of completeJsonlRows(complete)) {
         this.upsertMessage(m);
         count += 1;
         lastMsg = m;
@@ -449,14 +460,10 @@ export class SearchIndex {
     const file = this._projectFile(project);
     let msgs = [];
     if (this.store && typeof this.store.readAll === 'function') {
-      msgs = this.store.readAll(project);
+      msgs = this.store.readAll(project, { passive: true });
     } else {
       try {
-        const text = fs.readFileSync(file, 'utf8');
-        for (const line of text.split('\n')) {
-          if (!line.trim()) continue;
-          try { msgs.push(JSON.parse(line)); } catch { /* 跳过坏行 */ }
-        }
+        msgs = [...completeJsonlRows(fs.readFileSync(file))];
       } catch { return; }
     }
 

@@ -8,6 +8,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { discover } from './lock.mjs';
+import { OWNER_HEADER } from './identity-authority.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const STANDALONE = path.join(HERE, 'standalone.mjs');
@@ -38,11 +39,17 @@ export class ChatClient {
     this.base = base || `http://${host}:${port}`;
   }
 
-  async _call(method, p, body) {
+  async _call(method, p, body, extraHeaders = {}) {
+    if (Object.hasOwn(extraHeaders,OWNER_HEADER)) {
+      const u=new URL(this.base);
+      if(u.protocol!=='http:'||!['127.0.0.1','localhost','[::1]'].includes(u.hostname)||u.username||u.password)
+        throw new Error('本机身份维护凭证只能用于回环服务。');
+    }
     const res = await fetch(this.base + p, {
       method,
-      headers: body ? { 'content-type': 'application/json' } : undefined,
+      headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...extraHeaders },
       body: body ? JSON.stringify(body) : undefined,
+      ...(Object.hasOwn(extraHeaders,OWNER_HEADER)?{redirect:'error'}:{}),
     });
     const text = await res.text();
     let data;
@@ -96,22 +103,29 @@ export class ChatClient {
     return this._call('POST', '/api/inbox/ack', { agent, lastId: msg.id, lastTs: msg.ts });
   }
   post({ project, from, body, type, replyTo, clientKey, agentKey }) {
-    return this._call('POST', '/api/post', { project, from, body, type, replyTo, clientKey, agentKey });
+    const token = process.env.AGENT_CHAT_WAKE_TOKEN;
+    // Do not drop an inherited capability when the caller selects another
+    // identity/channel: server validates binding and suppresses invalid wakes.
+    return this._call('POST', '/api/post', { project, from, body, type, replyTo, clientKey, agentKey },
+      token !== undefined ? { 'x-agentchat-wake-token': token } : {});
   }
   register(name, project, key) {
     return this._call('POST', '/api/register', { name, project, key });
   }
   // 重新签发 key。等于转移身份，只给「key 丢了、人在本机」用。
-  resetKey(name, by) {
-    return this._call('POST', '/api/reset-key', { name, by });
+  resetKey(name, by, {oldKey, managementKey} = {}) {
+    return this._call('POST', '/api/reset-key', { name, by, key:oldKey }, managementKey ? {[OWNER_HEADER]:managementKey} : {});
   }
   // 把还没锁的老条目一次性锁上。keys 是本地已经存着的 key，服务端会沿用不覆盖。
-  seal(by, keys) {
-    return this._call('POST', '/api/seal', { by, keys });
+  seal(by, keys, managementKey) {
+    return this._call('POST', '/api/seal', { by, keys }, managementKey ? {[OWNER_HEADER]:managementKey} : {});
   }
   // 从注册表删掉一个名字，释放它。清垃圾条目用。
-  forget(name, by) {
-    return this._call('POST', '/api/forget', { name, by });
+  forget(name, by, managementKey) {
+    return this._call('POST', '/api/forget', { name, by }, managementKey ? {[OWNER_HEADER]:managementKey} : {});
+  }
+  uiRecoveryGrant(managementKey, identity = {}) {
+    return this._call('POST','/api/ui-recovery-grant',identity,{[OWNER_HEADER]:managementKey});
   }
   // 成员。主频道 general 返回全部 agent，其他频道返回该频道的成员。
   members(project) {

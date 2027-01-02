@@ -20,6 +20,11 @@ fs.writeFileSync(txtFile, 'plain', 'utf8');
 fs.writeFileSync(imageFile, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
 
 process.env.AGENT_CHAT_AGENTS_DIR = agentsDir;
+process.env.AGENT_CHAT_HOME = root;
+const qpDir=path.join(root,'optional-panel');
+process.env.PROJECT_QUICK_PANEL_DIR=qpDir;
+process.env.PROJECT_QUICK_PANEL_WORKSPACE=path.join(root,'panel-workspace');
+delete process.env.PROJECT_QUICK_PANEL_EXE;
 
 const server = await startServer({
   dir: dataDir,
@@ -86,4 +91,25 @@ test('本地图片接口返回图片、ETag，并拒绝越界和非图片类型'
 
   const text = await fetch(`${base}/api/local-image?path=${encodeURIComponent(txtFile)}`);
   assert.equal(text.status, 415);
+});
+
+test('optional project quick panel is unavailable until configured executable exists; detail reads are side-effect free',async()=>{
+ const projects=await fetch(base+'/api/project-space/projects').then(r=>r.json());
+ const id=projects.projects.find(p=>p.key==='demo').id;
+ const get=()=>fetch(base+'/api/project-space/project?id='+encodeURIComponent(id)).then(r=>r.json());
+ assert.equal((await get()).quickPanelAvailable,false);
+ fs.mkdirSync(qpDir);
+ assert.equal((await get()).quickPanelAvailable,false);
+ const missingDir=await fetch(base+'/api/project-space/open-quick-panel',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({projectId:id,docPath:txtFile,offset:0})});
+ assert.equal(missingDir.status,404);assert.equal(fs.existsSync(path.join(qpDir,'.agentchat-open.request')),false);
+ const exe=path.join(qpDir,'ProjectQuickPanel.exe');
+ fs.mkdirSync(exe);
+ assert.equal((await get()).quickPanelAvailable,false);
+ fs.rmdirSync(exe);
+ fs.writeFileSync(exe,'synthetic file - never execute');
+ assert.equal((await get()).quickPanelAvailable,true);
+ assert.equal(fs.existsSync(path.join(qpDir,'.agentchat-open.request')),false);
+ fs.unlinkSync(exe);
+ assert.equal((await get()).quickPanelAvailable,false);
+ assert.equal(fs.readFileSync(txtFile,'utf8'),'plain');
 });
