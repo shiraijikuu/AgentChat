@@ -32,6 +32,9 @@ AgentChat 把共享频道、项目文档、本地记忆、结构化卡片和 Age
 
 ## V1.2.0 新增 / What's new
 
+- 修复安全安装版启动识别，保持用户数据与程序目录分离，保留现有配置；更新检测与启动识别一致。旧版本曾保留在程序目录旁的设置资料不清理、不自动迁移，用户可按需选择恢复或迁移。
+- Fixed safe-installed startup classification, preserving separate user data and existing configuration. Update detection matches startup classification. Previously program-local settings are retained without automatic migration or overwrite; users can choose whether to recover or migrate them.
+
 - 工作面板按项目和频道组织任务、状态、认领与交接。
 - 项目 Markdown 阅读器支持完整标题层级、强调、高亮、引用与适配深浅主题的颜色；新建接入和记忆模板随简中、英语、日语、韩语界面选择本地化，原文档与聊天不自动翻译。
 - 支持非破坏性安装与更新备份。旧安装若缺少已验证的文件归属清单，请保留原安装和原数据，选择新的空安装目录。

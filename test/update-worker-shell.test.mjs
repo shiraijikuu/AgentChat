@@ -14,7 +14,7 @@ delete process.env.PORTABLE_EXECUTABLE_DIR;
 const main=fs.readFileSync(new URL('../electron/main.mjs',import.meta.url),'utf8');
 const begin=main.indexOf('function createUpdater('),end=main.indexOf('\nconst gotLock',begin);
 assert(begin>0&&end>begin);
-const factory=Function('app','fs','path','buildNumber','updateCacheDir','readUpdateSource','checkForUpdate','downloadUpdate','spawn','setTimeout','verifyUpdateFile',main.slice(begin,end)+'\nreturn createUpdater;');
+const factory=Function('app','fs','path','buildNumber','updateCacheDir','readUpdateSource','checkForUpdate','downloadUpdate','spawn','setTimeout','verifyUpdateFile','installationMode',main.slice(begin,end)+'\nreturn createUpdater;');
 const q=s=>String(s).replace(/'/g,"''");
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 async function scenario(t,{green=false,exitCode=0,alter=false}={}){
@@ -35,7 +35,7 @@ async function scenario(t,{green=false,exitCode=0,alter=false}={}){
     x=>checkForUpdate({...x,fetchImpl:async()=>new Response(JSON.stringify(manifest),{status:200})}),
     x=>downloadUpdate({...x,fetchImpl:async()=>new Response(green?zip:setup,{status:200})}),
     (name,args,options)=>{launched.push({name,args,options});return{unref(){}}},
-    ()=>1,verifyUpdateFile);
+    ()=>1,verifyUpdateFile,green?'green':'legacy');
   const updater=create({quit:()=>{throw Error('not actually quit')}});
   await updater.check();await updater.download();
   const file=updater.snapshot().file;

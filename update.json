@@ -1,17 +1,17 @@
 {
   "version": "1.2.0",
-  "build": 38,
+  "build": 39,
   "releaseDate": "2027-01-02",
   "downloads": {
     "windows": "https://github.com/shiraijikuu/AgentChat/releases/download/V1.2.0/AgentChat-1.2.0-setup.exe",
     "windowsZip": "https://github.com/shiraijikuu/AgentChat/releases/download/V1.2.0/AgentChat-1.2.0-win.zip"
   },
-  "sha256": "836693a090d7a5437de783833e834d3268b165508c82d9af362a181e8f83c34d",
-  "size": 124444265,
-  "sha256Zip": "4637577f196f9cdf6d7ca3956479139e06e01624b78b5c0e7c63cb90f7e5968a",
-  "sizeZip": 156754411,
+  "sha256": "1841c7cf4b50113b3d62ce3553598bbab56638bd5a9928daa1d9bdee8c97a98d",
+  "size": 124452169,
+  "sha256Zip": "87c6a6c3431bf12647d225fe79f49150b8f50d7ee9501cc3514cf61ba1ac5e87",
+  "sizeZip": 156754750,
   "notes": {
-    "zh": "新增项目工作面板、四语接入与记忆准则、富文本 Markdown、搜索与导出、成员管理、后台唤醒和非破坏性更新备份。",
-    "en": "Work panel, localized onboarding and memory guides, rich Markdown, search and export, channel membership, background wake and recoverable local update backups."
+    "zh": "新增项目工作面板、四语接入与记忆准则、富文本 Markdown、搜索与导出、成员管理、后台唤醒和非破坏性更新备份。 修复安全安装版启动与更新识别，保持用户数据独立并保留现有配置，旧程序旁设置资料保留且不自动迁移覆盖。",
+    "en": "Work panel, localized onboarding and memory guides, rich Markdown, search and export, channel membership, background wake and recoverable local update backups. Fixed safe-installed startup and update classification, retaining separate user data and existing configuration. Prior program-local settings are retained without automatic migration or overwrite."
   }
 }

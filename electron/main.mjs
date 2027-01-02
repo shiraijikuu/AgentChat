@@ -10,7 +10,7 @@ import { app, BrowserWindow, Menu, Tray, shell, dialog, clipboard, nativeTheme, 
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
-import { verifyOwnedInstallation, installOwnershipGuard } from './update-install-safety.mjs';
+import { verifyOwnedInstallation, installOwnershipGuard, classifyInstallation } from './update-install-safety.mjs';
 import { createUpdateBackups } from './update-backup.mjs';
 import { agentsRoot } from '../src/agentsDirs.mjs';
 import { spawn, spawnSync } from 'node:child_process';
@@ -97,9 +97,9 @@ const DEFAULT_USER_DATA = app.getPath('userData');
 const appRoot = app.isPackaged ? path.dirname(app.getPath('exe')) : path.join(HERE, '..');
 const exeDir = app.isPackaged ? path.dirname(app.getPath('exe')) : appRoot;
 const isPortableBuild = Boolean(process.env.PORTABLE_EXECUTABLE_DIR);
-const isInstalledBuild = app.isPackaged
-  && fs.existsSync(path.join(exeDir, 'Uninstall AgentChat.exe'));
-const isGreenBuild = app.isPackaged && !isPortableBuild && !isInstalledBuild;
+const installationMode = classifyInstallation({ exeDir, isPackaged: app.isPackaged, isPortable: isPortableBuild });
+const isInstalledBuild = ['safe', 'legacy', 'uncertain'].includes(installationMode);
+const isGreenBuild = installationMode === 'green';
 const exeDataDir = path.join(appRoot, 'data');
 const exeChatDir = path.join(exeDataDir, 'chat');
 
@@ -179,7 +179,7 @@ function createUpdater({ quit = () => app.quit(), backups, confirmBackupDelete, 
   // 没有就是绿色版。这种更新要下整个目录包解压覆盖自己，不能跑安装程序，
   // 否则会在别处凭空装一份，手里这个文件夹还是旧的。
   const exeDir = path.dirname(app.getPath('exe'));
-  const isGreen = !isPortable && !fs.existsSync(path.join(exeDir, 'Uninstall AgentChat.exe'));
+  const isGreen = installationMode === 'green';
 
   const state = {
     phase: 'idle', // idle | checking | downloading | ready | installing | error | disabled
@@ -197,7 +197,7 @@ function createUpdater({ quit = () => app.quit(), backups, confirmBackupDelete, 
     portable: isPortable,
     green: isGreen,
     packaged: app.isPackaged,
-    canInstall: app.isPackaged && !isPortable && !isGreen,
+    canInstall: installationMode === 'safe' || installationMode === 'legacy',
   });
 
   // readiness 是一次成功下载的私有凭证，不来自文件是否存在。任何新的检查或下载都会失效旧凭证，
@@ -458,7 +458,7 @@ if (!gotLock) {
       // 独有消息/身份合并，同名身份或频道绑定冲突不覆盖，完整备份并写迁移报告。
       // 仅在默认兜底目录执行；env/config 显式数据目录由 resolveDataDirEx 优先，不介入。
       if (shouldReconcile({
-        installed: isInstalledBuild,
+        installed: installationMode === 'legacy',
         source: dirSource,
         dir,
         fallback: chatFallback,

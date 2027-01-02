@@ -16,6 +16,37 @@ function sha(file){
  try{let n;while((n=fs.readSync(fd,buf,0,buf.length,null)))h.update(buf.subarray(0,n));}finally{fs.closeSync(fd);}
  return h.digest('hex');
 }
+/** Startup classification is not permission to update: that still requires the full ownership guard.
+ * An incomplete safe-install record must never make the app write portable data into its own tree.
+ */
+export function classifyInstallation({exeDir,isPackaged,isPortable}) {
+ if(!isPackaged)return 'development';
+ if(isPortable)return 'portable';
+ const root=path.resolve(exeDir), mpath=path.join(root,marker);
+ const uninstaller=path.join(root,'AgentChat-uninstall.exe');
+ const legacy=path.join(root,'Uninstall AgentChat.exe');
+ const present=p=>{try{fs.lstatSync(p);return true;}catch(e){return e?.code!=='ENOENT';}};
+ if(present(mpath)||present(uninstaller)){
+  try{
+   if(!safe(root).isDirectory())return 'uncertain';
+   const ms=safe(mpath),us=safe(uninstaller);
+   if(!ms.isFile()||ms.nlink!==1||ms.size>8*1024*1024||!us.isFile()||us.nlink!==1)return 'uncertain';
+   const m=JSON.parse(fs.readFileSync(mpath,'utf8'));
+   if(m?.format!==1||!Array.isArray(m.files)||!m.files.length||m.files.length>30000)return 'uncertain';
+   const entries=new Map();
+   for(const f of m.files){
+    if(!valid(f?.path)||!/^[a-f0-9]{64}$/.test(f.sha256)||entries.has(f.path.toLowerCase())||/^(data|cache|user-data)[/\\]/i.test(f.path))return 'uncertain';
+    entries.set(f.path.toLowerCase(),f);
+   }
+   if(!entries.has('agentchat.exe')||!entries.has('resources/app.asar')||entries.get('agentchat-uninstall.exe')?.sha256!==sha(uninstaller))return 'uncertain';
+   return 'safe';
+  }catch{return 'uncertain';}
+ }
+ if(present(legacy)){
+  try{return safe(legacy).isFile()?'legacy':'uncertain';}catch{return 'uncertain';}
+ }
+ return 'green';
+}
 export function verifyOwnedInstallation(root){
  try {
   root=path.resolve(root); if(!safe(root).isDirectory())fail();

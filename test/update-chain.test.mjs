@@ -6,12 +6,13 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { checkForUpdate, downloadUpdate } from '../src/update.mjs';
+import {classifyInstallation} from '../electron/update-install-safety.mjs';
 const main = fs.readFileSync(new URL('../electron/main.mjs', import.meta.url), 'utf8');
 const start = main.indexOf('function createUpdater(');
 const end = main.indexOf('\nconst gotLock', start);
 assert(start > 0 && end > start);
 const factoryCode = main.slice(start, end);
-const create = Function('app','fs','path','buildNumber','updateCacheDir','readUpdateSource','checkForUpdate','downloadUpdate','spawn','setTimeout','verifyUpdateFile',
+const create = Function('app','fs','path','buildNumber','updateCacheDir','readUpdateSource','checkForUpdate','downloadUpdate','spawn','setTimeout','verifyUpdateFile','installationMode',
   factoryCode + '\nreturn createUpdater;');
 const unit = await import('../src/update.mjs');
 const sha = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -50,7 +51,7 @@ function fixture(t,green=false,opts={}){
     args=>downloadUpdate({...args,fetchImpl:async()=>{network++;if(gate)await gate;if(downloadFail)throw Error('synthetic download failure');return asset(bytes)}}),
     (program,args,options)=>{launches.push({program,args,options});if(opts.spawnThrows)throw Error('stub synchronous startup failure');return{unref(){},once(event,callback){if(event==='error')spawnError=callback}}},
     (callback,ms)=>{timers.push(ms);callbacks.push(callback);return 1},
-    unit.verifyUpdateFile);
+    unit.verifyUpdateFile,classifyInstallation({exeDir,isPackaged:app.isPackaged,isPortable:Boolean(process.env.PORTABLE_EXECUTABLE_DIR)}));
   const updater=f({quit:()=>{quitCalls++},backups:opts.backups||{create(){if(opts.backupFails)throw Error('synthetic backup failure');}},confirmBackupDelete:opts.confirmBackupDelete,openBackupFolder:opts.openBackupFolder,ownershipCheck(){if(opts.ownershipFails)throw Error('synthetic layout failure');return {workerGuard:'$null'};}});
   return {updater,cache,launches,timers,get network(){return network;},get quitCalls(){return quitCalls},fireSpawnError:()=>spawnError?.(Error('stub spawn failure')),fireTimers:()=>callbacks.forEach(f=>f()),setManifest:j=>{man=j},setBytes:b=>{bytes=b},failCheck:()=>{checkFail=true},failDownload:()=>{downloadFail=true},gateDownload:p=>{gate=p}};
 }

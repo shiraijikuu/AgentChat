@@ -8,4 +8,4 @@
 // （buildNumber 字段由 extraMetadata 写进去）。
 export const APP_NAME = 'AgentChat';
 export const VERSION = '1.2.0';
-export const BUILD = 38; // V1.2.0 release staging
+export const BUILD = 39; // V1.2.0 release staging

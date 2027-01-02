@@ -99,3 +99,8 @@ V1.1.0 最初发布的安装包、压缩包和对应 tag 源码按发布时的 M
 ## 从源码运行
 
 见 README 的「快速开始」一节：`npm install` 后 `npm start`，或 `npm run serve` 只启动服务端。
+
+## 安装识别修正 / Installation classification fix
+
+- 修复安全安装版启动识别，保持用户数据与程序目录分离，保留现有配置；更新检测与启动识别一致。旧版本曾保留在程序目录旁的设置资料不清理、不自动迁移，用户可按需选择恢复或迁移。
+- Fixed safe-installed startup classification, preserving separate user data and existing configuration. Update detection matches startup classification. Previously program-local settings are retained without automatic migration or overwrite; users can choose whether to recover or migrate them.
